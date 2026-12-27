@@ -7,6 +7,8 @@ cd "$1"
 rm -f index.tmp
 big=$(find . -name '*.txt' -size +95M)
 [ -z "$big" ] || { echo "too large for GitHub: $big"; exit 1; }
+other=$(find . -type f ! -path './.git*' ! -name '*.txt' ! -name index.csv ! -name README.md)
+[ -z "$other" ] || { echo "only text may be published: $other"; exit 1; }
 git add -A
 git diff --cached --quiet && { echo "nothing new"; exit 0; }
 n=$(($(wc -l < index.csv) - 1))

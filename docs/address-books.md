@@ -9,6 +9,9 @@ example, need to be added by hand).
 Status: `tools/fetch_address_books.py` downloads what sites offer and their robots.txt allows:
 full text from Goobi viewer sites, PDFs from SLUB Dresden and some towns. Nothing is matched yet.
 
+Only text is published (branch `address-books`), never page images. DigiBib (CompGen) has the
+most books but no text, and a bot check guards its page images, so we do not fetch from it.
+
 ## What a match may do
 
 - **Settle a tie.** If readers disagree between Zwarg and Zwang, and the 1935 Halle book

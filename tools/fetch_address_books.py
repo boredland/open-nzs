@@ -29,6 +29,8 @@ from pathlib import Path
 AGENT = "kartei-tools/0.1"
 MIN_FREE = 100 << 30  # never fill the disk
 MAX_BOOK = 3 << 30
+# DigiBib (CompGen) has no text and guards its page images with a bot check: leave it alone.
+NO_BOTS = {"www.digibib.genealogy.net"}
 
 
 class Refused(Exception):
@@ -111,6 +113,8 @@ def plan(link: str) -> tuple[str, str, str] | None:
     """(kind, id, url) for links we know how to use."""
     link = link.replace("ub-goobi-pr2.ub.uni-greifswald.de", "www.digitale-bibliothek-mv.de")
     p = urllib.parse.urlsplit(link)
+    if p.hostname in NO_BOTS:
+        return None
     if p.path.lower().endswith(".pdf"):
         return "pdf", Path(urllib.parse.unquote(p.path, errors="replace")).stem, link
     if p.hostname == "digital.slub-dresden.de" and (m := re.fullmatch(r"/(id[\w-]+)/?", p.path)):
