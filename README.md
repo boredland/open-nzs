@@ -26,6 +26,7 @@ publish it as open data and searchable DjVu files.
 - `catalog/address_books.csv`: online address books, for checking names and places
   (rules in `docs/address-books.md`)
 - `tools/`: maintenance scripts
+- `docs/grounding.md`: which other evidence may settle disagreements, and how
 - `docs/model.md`: plan for training and releasing a small card-reading model
 
 ## Development
