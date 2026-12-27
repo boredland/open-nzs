@@ -69,3 +69,10 @@ def test_empty_and_single():
     assert decide("gau", [R("a", "x")]) == ("empty", None)
     assert decide("gau", [R("a", "x", gau="Baden")]) == ("single", "Baden")
     assert decide("gau", [R("a", "x", gau="Baden"), R("b", "y")])[0] == "disputed"
+
+
+def test_lookalike_letters_and_roman_months():
+    a = Reading("a", "qwen", {"nachname": "Zweigl\u0435", "geb_datum": "9. V. 84"})  # Cyrillic e
+    b = Reading("b", "google", {"nachname": "Zweigle", "geb_datum": "9.5.84"})
+    assert decide("nachname", [a, b]) == ("agreed", "Zweigle")
+    assert decide("geb_datum", [a, b])[0] == "agreed"

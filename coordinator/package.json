@@ -1,0 +1,16 @@
+{
+  "name": "open-nzs-coordinator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8790",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "dependencies": { "hono": "^5.0.6" },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.177.0"
+  }
+}

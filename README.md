@@ -21,7 +21,10 @@ publish it as open data and searchable DjVu files.
 
 - `client/`: Python package `kartei`: scan access, cropping, frame classification,
   field comparison rules, card reader
+- `coordinator/`: Cloudflare Worker that hands out work and collects results
 - `catalog/reels.csv`: all 5,443 known reels
+- `catalog/address_books.csv`: online address books, for checking names and places
+  (rules in `docs/address-books.md`)
 - `tools/`: maintenance scripts
 - `docs/model.md`: plan for training and releasing a small card-reading model
 
@@ -32,6 +35,28 @@ cd client
 uv sync
 uv run pytest -n auto
 ```
+
+### Run the whole thing locally
+
+```bash
+cd coordinator && npm install
+printf 'ADMIN_TOKEN=%s\nDEV_LOGIN=1\n' "$(openssl rand -hex 24)" > .dev.vars
+npm run dev                      # http://127.0.0.1:8790, test accounts without GitHub
+npm test                         # in another terminal
+
+cd ../client
+export KARTEI_ADMIN_TOKEN=...    # the same token
+uv run kartei judge --server http://127.0.0.1:8790 --add-reels A3340-MFKL-H0165 --push-gold --folder ../gold
+
+# as a volunteer, in another terminal
+uv run kartei login --server http://127.0.0.1:8790 --agree-cc0 --dev anna
+uv run kartei run prep --once
+uv run kartei run read --once --backend local --model <vision model>
+```
+
+A second volunteer needs another account and another kind of model; set `KARTEI_CONFIG`
+to a different file for each. Never set `DEV_LOGIN` on a public server: it lets anyone
+sign in under any name.
 
 ### Read some cards
 

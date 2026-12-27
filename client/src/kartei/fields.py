@@ -30,10 +30,15 @@ MONTHS = {
 }
 
 
+ROMAN = {r: i + 1 for i, r in enumerate("i ii iii iv v vi vii viii ix x xi xii".split())}
+# Models sometimes answer with Cyrillic or Greek letters that look Latin.
+LOOKALIKES = str.maketrans("АВЕКМНОРСТХІЈаеорсухіјΑΒΕΖΗΙΚΜΝΟΡΤΥΧο", "ABEKMHOPCTXIJaeopcyxijABEZHIKMNOPTYXo")
+
+
 def parse_date(raw: str, birth: bool = False) -> tuple[int, int | None, int | None] | None:
     """Parse '14.2.99', '1. Mai 1933', '05.1933' or '1933' to (year, month, day)."""
     s = raw.strip().lower()
-    s = re.sub(r"[a-zä]+", lambda m: f" {MONTHS.get(m[0][:3], 'x')} ", s)
+    s = re.sub(r"[a-zä]+", lambda m: f" {ROMAN.get(m[0]) or MONTHS.get(m[0][:3], 'x')} ", s)
     if "x" in s:
         return None
     n = re.findall(r"\d+", s)
@@ -60,6 +65,7 @@ def normalise(field: str, raw: str | None) -> str | None:
     """Canonical form used only for comparing readings, never for publication."""
     if raw is None or not raw.strip() or "[unclear]" in raw.lower():
         return None
+    raw = raw.translate(LOOKALIKES)
     if field in DATE_FIELDS:
         d = parse_date(raw, birth=field == "geb_datum")
         if d:
@@ -138,7 +144,7 @@ def decide(field: str, readings: list[Reading]) -> tuple[str, str | None]:
 
     ok = [rs for rs in groups.values() if supported(rs)]
     if len(ok) == 1:
-        return "agreed", ok[0][0].card[field].strip()
+        return "agreed", ok[0][0].card[field].strip().translate(LOOKALIKES)
     if len(readings) == 1:
-        return "single", readings[0].card[field].strip()
+        return "single", readings[0].card[field].strip().translate(LOOKALIKES)
     return "disputed", None

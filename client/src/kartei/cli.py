@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import threading
 import webbrowser
 from pathlib import Path
 
 import pypdfium2
 
-from . import gold, imaging, reader
+from . import gold, imaging, judge, reader, work
 from .nara import HttpRangeFile, reel_url
 
 
@@ -123,6 +124,33 @@ def score(args) -> None:
                 print(f"  {f:16}{100 * right / n:6.1f}%  ({right}/{n})")
 
 
+def run_work(args) -> None:
+    api = work.saved_api()
+    while True:
+        if args.kind == "prep":
+            more = work.run_prep(api, args.workers)
+        else:
+            if not args.model:
+                raise SystemExit("reading needs --model")
+            more = work.run_read(api, args.backend, args.model, args.base_url, args.groups)
+        if args.once or not more:
+            return
+
+
+def run_judge(args) -> None:
+    token = os.environ.get("KARTEI_ADMIN_TOKEN")
+    if not token:
+        raise SystemExit("set KARTEI_ADMIN_TOKEN")
+    api = work.Api(args.server, token)
+    if args.add_reels:
+        for i in range(0, len(args.add_reels), 500):
+            print(api("/admin/reels", {"reels": args.add_reels[i : i + 500]}))
+    if args.push_gold:
+        judge.push_gold(api, args.folder)
+    if not args.setup_only:
+        judge.loop(api, args.folder, args.once)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="kartei")
     sub = p.add_subparsers(required=True)
@@ -159,7 +187,43 @@ def main() -> None:
     b.set_defaults(run=label)
     c = sub.add_parser("score", help="compare model readings with the checked cards")
     c.set_defaults(run=score)
-    for x in (s, g, b, c):
+    n = sub.add_parser("login", help="sign in to a coordinator")
+    n.add_argument("--server", required=True)
+    n.add_argument("--agree-cc0", action="store_true", required=True, help="publish your contributions as CC0")
+    n.add_argument("--dev", metavar="NAME", help="local test servers only")
+    n.set_defaults(run=lambda a: work.login(a.server, a.dev))
+    w = sub.add_parser("run", help="take work and do it, until there is none left")
+    w.add_argument("kind", choices=["prep", "read"])
+    w.add_argument("--once", action="store_true")
+    w.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="processes for prep")
+    w.add_argument("--backend", choices=["local", "openai", "doubleword"], default="local")
+    w.add_argument("--model")
+    w.add_argument("--base-url")
+    w.add_argument("--groups", type=int, default=12, help="card groups to take at once (up to 12)")
+    w.set_defaults(run=run_work)
+    m = sub.add_parser("next", help="take a few cards to read yourself (for agents)")
+    m.add_argument("--model", required=True, help="the model doing the reading")
+    m.add_argument("--groups", type=int, default=2)
+    m.add_argument("--work", type=Path, default=Path("work"))
+    m.set_defaults(run=lambda a: work.next_folder(work.saved_api(), a.model, a.groups, a.work))
+    for name, text in (("submit", "hand in a folder from `next`"), ("extend", "keep a folder reserved for longer")):
+        f = sub.add_parser(name, help=text)
+        f.add_argument("folder_", metavar="folder", type=Path)
+        if name == "submit":
+            f.set_defaults(run=lambda a: work.submit_folder(work.saved_api(), a.folder_))
+        else:
+            f.set_defaults(run=lambda a: print(work.saved_api()(
+                f"/api/lease/{json.loads((a.folder_ / 'lease.json').read_text())['lease']}/heartbeat", {})))
+    sub.add_parser("status", help="your recent work").set_defaults(
+        run=lambda a: print(json.dumps(work.saved_api()("/api/me"), indent=1)))
+    j = sub.add_parser("judge", help="check submissions (project owner only)")
+    j.add_argument("--server", required=True)
+    j.add_argument("--once", action="store_true")
+    j.add_argument("--add-reels", nargs="+", metavar="REEL")
+    j.add_argument("--push-gold", action="store_true", help="activate fully checked test groups")
+    j.add_argument("--setup-only", action="store_true")
+    j.set_defaults(run=run_judge)
+    for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
     args = p.parse_args()
     args.run(args)

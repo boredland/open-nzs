@@ -1,0 +1,6 @@
+{
+  "gemma": "google", "gemini": "google", "qwen": "qwen", "mistral": "mistral",
+  "pixtral": "mistral", "glm": "glm", "minimax": "minimax", "kimi": "moonshot",
+  "internvl": "internvl", "lighton": "lighton", "kurrent": "lighton",
+  "gpt": "openai", "claude": "anthropic"
+}

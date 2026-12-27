@@ -1,0 +1,435 @@
+import { DurableObject } from "cloudflare:workers";
+import families from "../../client/src/kartei/families.json";
+
+export interface Env {
+	HUB: DurableObjectNamespace<Hub>;
+	RESULTS: R2Bucket;
+	ADMIN_TOKEN?: string;
+	GITHUB_CLIENT_ID?: string;
+	GITHUB_URL?: string; // tests point these at a fake GitHub
+	GITHUB_API_URL?: string;
+	DEV_LOGIN?: string;
+	LEASE_SECONDS?: string; // tests shorten the lease
+}
+
+export type Kind = "prep" | "read";
+export interface FrameRef {
+	frame: number;
+	crop: number[];
+}
+export interface Item {
+	id: string;
+	reel: string;
+	frames?: FrameRef[];
+}
+interface Work extends Item {
+	task: string | null; // null: a hidden test group
+}
+export interface User {
+	id: string;
+	handle: string;
+	trust: "new" | "blocked";
+}
+
+/** An error the client should see. RPC keeps only the message, so the status goes in front. */
+export const fail = (status: number, message: string): never => {
+	throw new Error(`${status}|${message}`);
+};
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const GROUP = 4; // frames per read group; test groups have the same size
+const GROUPS_PER_LEASE = 12;
+const MAX_READINGS = 4;
+const MAX_PREP_LEASES = 8; // whole-reel downloads from NARA at the same time
+
+export function familyOf(model: string): string {
+	const name = model.toLowerCase();
+	for (const [key, family] of Object.entries(families)) if (name.includes(key)) return family;
+	return fail(400, `unknown model family: ${model}`);
+}
+
+const id = () => {
+	const b = crypto.getRandomValues(new Uint8Array(15));
+	return Array.from(b, (x) => "0123456789abcdefghjkmnpqrstvwxyz"[x % 32]).join("");
+};
+
+/**
+ * All shared state. Queries on ctx.storage.sql are synchronous, so a method without
+ * `await` runs start to finish without another request in between. Keep it that way:
+ * an await inside a lease decision would allow handing the same work out twice.
+ */
+export class Hub extends DurableObject<Env> {
+	private sql = this.ctx.storage.sql;
+
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		this.sql.exec(`
+			CREATE TABLE IF NOT EXISTS users (
+				id TEXT PRIMARY KEY, handle TEXT NOT NULL UNIQUE COLLATE NOCASE, github_id INTEGER UNIQUE,
+				token_hash TEXT UNIQUE, trust TEXT NOT NULL DEFAULT 'new', agreed_at INTEGER NOT NULL,
+				created_at INTEGER NOT NULL);
+			CREATE TABLE IF NOT EXISTS tasks (
+				id TEXT PRIMARY KEY, kind TEXT NOT NULL, reel TEXT NOT NULL, frames TEXT,
+				needed INTEGER NOT NULL, open_slots INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+				priority INTEGER NOT NULL DEFAULT 0, shuffle INTEGER NOT NULL);
+			CREATE INDEX IF NOT EXISTS tasks_next ON tasks (kind, priority, shuffle) WHERE open_slots > 0;
+			CREATE INDEX IF NOT EXISTS tasks_reel ON tasks (reel, kind);
+			CREATE INDEX IF NOT EXISTS tasks_status ON tasks (kind, status);
+			CREATE TABLE IF NOT EXISTS leases (
+				id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
+				family TEXT NOT NULL, model TEXT NOT NULL, work TEXT NOT NULL, created_at INTEGER NOT NULL,
+				expires_at INTEGER NOT NULL, latest INTEGER NOT NULL, r2_key TEXT, reason TEXT,
+				gold_right INTEGER, gold_total INTEGER, submitted_at INTEGER);
+			CREATE INDEX IF NOT EXISTS leases_status ON leases (status, expires_at);
+			CREATE INDEX IF NOT EXISTS leases_user ON leases (user_id, status);
+			CREATE TABLE IF NOT EXISTS claims (
+				task_id TEXT NOT NULL, lease_id TEXT NOT NULL, user_id TEXT NOT NULL, family TEXT NOT NULL,
+				state TEXT NOT NULL, PRIMARY KEY (task_id, lease_id));
+			CREATE INDEX IF NOT EXISTS claims_lease ON claims (lease_id);
+			CREATE TABLE IF NOT EXISTS gold (
+				id TEXT PRIMARY KEY, reel TEXT NOT NULL, frames TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS gold_seen (
+				user_id TEXT NOT NULL, gold_id TEXT NOT NULL, PRIMARY KEY (user_id, gold_id));
+			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
+		`);
+	}
+
+	private one<T>(query: string, ...args: SqlStorageValue[]): T | undefined {
+		return this.sql.exec(query, ...args).toArray()[0] as T | undefined;
+	}
+	private all<T>(query: string, ...args: SqlStorageValue[]): T[] {
+		return this.sql.exec(query, ...args).toArray() as T[];
+	}
+
+	// --- people -------------------------------------------------------------
+
+	userByToken(tokenHash: string): User | null {
+		return this.one<User>("SELECT id, handle, trust FROM users WHERE token_hash = ?", tokenHash) ?? null;
+	}
+
+	/** Signing in again replaces the old token. */
+	signIn(handle: string, githubId: number | null, tokenHash: string): void {
+		const now = Date.now();
+		this.ctx.storage.transactionSync(() => {
+			const known =
+				githubId === null
+					? this.one<{ id: string }>("SELECT id FROM users WHERE handle = ? AND github_id IS NULL", handle)
+					: this.one<{ id: string }>("SELECT id FROM users WHERE github_id = ?", githubId);
+			// GitHub names can be renamed and reused; the number is the identity.
+			const holder = this.one<{ id: string }>("SELECT id FROM users WHERE handle = ?", handle);
+			if (holder && holder.id !== known?.id) {
+				if (githubId === null) fail(409, "that name is taken");
+				this.sql.exec("UPDATE users SET handle = handle || '-' || substr(id, 1, 6) WHERE id = ?", holder.id);
+			}
+			if (known) {
+				this.sql.exec("UPDATE users SET handle = ?, token_hash = ? WHERE id = ?", handle, tokenHash, known.id);
+			} else {
+				this.sql.exec(
+					"INSERT INTO users (id, handle, github_id, token_hash, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+					id(), handle, githubId, tokenHash, now, now,
+				);
+			}
+		});
+	}
+
+	// --- leases -------------------------------------------------------------
+
+	private free(leaseId: string): void {
+		this.sql.exec(
+			`UPDATE tasks SET open_slots = open_slots + 1 WHERE status = 'open'
+			 AND id IN (SELECT task_id FROM claims WHERE lease_id = ?)`, leaseId);
+		this.sql.exec("DELETE FROM claims WHERE lease_id = ?", leaseId);
+	}
+
+	private expire(): void {
+		const late = this.all<{ id: string }>(
+			"SELECT id FROM leases WHERE status = 'active' AND expires_at <= ?", Date.now());
+		for (const { id } of late) {
+			this.free(id);
+			this.sql.exec("UPDATE leases SET status = 'expired' WHERE id = ?", id);
+		}
+	}
+
+	lease(user: User, kind: Kind, model: string, batch: boolean, groups: number) {
+		return this.ctx.storage.transactionSync(() => {
+			this.expire();
+			if (user.trust === "blocked") fail(403, "this account is blocked");
+			const mine = this.one<{ active: number; waiting: number }>(
+				`SELECT count(*) FILTER (WHERE status = 'active') active,
+				        count(*) FILTER (WHERE status = 'submitted') waiting
+				 FROM leases WHERE user_id = ? AND status IN ('active', 'submitted')`, user.id)!;
+			// New people wait for a first verdict before they can take much work. Trust is
+			// per kind, and reading earns it only with test cards.
+			const known = this.one(`SELECT 1 x FROM leases WHERE user_id = ? AND kind = ? AND status = 'accepted'
+				AND (kind = 'prep' OR gold_total > 0) LIMIT 1`, user.id, kind);
+			const [maxActive, maxWaiting] = known ? [4, 200] : [1, 3];
+			if (mine.active >= maxActive) fail(429, "finish or release your current work first");
+			if (mine.waiting >= maxWaiting) fail(429, "your earlier work is still waiting to be checked");
+
+			const family = kind === "read" ? familyOf(model) : "";
+			let work: Work[];
+			if (kind === "prep") {
+				const running = this.one<{ n: number }>(
+					"SELECT count(*) n FROM leases WHERE kind = 'prep' AND status = 'active'")!.n;
+				if (running >= MAX_PREP_LEASES) return null;
+				work = this.all<{ id: string; reel: string }>(
+					`SELECT id, reel FROM tasks WHERE kind = 'prep' AND open_slots > 0
+					 ORDER BY priority, shuffle LIMIT 1`).map((t) => ({ id: t.id, reel: t.reel, task: t.id }));
+			} else {
+				work = this.pickRead(user, family, Math.min(Math.max(1, groups || GROUPS_PER_LEASE), GROUPS_PER_LEASE));
+			}
+			if (!work.some((w) => w.task)) return null; // never hand out test cards alone
+
+			const now = Date.now();
+			const first = Number(this.env.LEASE_SECONDS ?? 1800) * 1000;
+			const leaseId = id();
+			// The 24-hour batch service cannot answer sooner, so those leases run longer.
+			const expires = now + (batch ? 26 * HOUR : first);
+			const latest = now + (batch ? 26 * HOUR : 6 * HOUR);
+			this.sql.exec(
+				`INSERT INTO leases (id, user_id, kind, status, family, model, work, created_at, expires_at, latest)
+				 VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
+				leaseId, user.id, kind, family, model, JSON.stringify(work), now, expires, latest);
+			for (const { task } of work) {
+				if (!task) continue;
+				this.sql.exec("INSERT INTO claims VALUES (?, ?, ?, ?, 'held')", task, leaseId, user.id, family);
+				this.sql.exec("UPDATE tasks SET open_slots = open_slots - 1 WHERE id = ?", task);
+			}
+			const items: Item[] = work.map(({ task: _, ...item }) => item); // never reveal which are tests
+			return { lease: leaseId, kind, expires_at: expires, items };
+		});
+	}
+
+	private pickRead(user: User, family: string, count: number): Work[] {
+		const work: Work[] = this.all<{ id: string; reel: string; frames: string }>(
+			`SELECT id, reel, frames FROM tasks t WHERE kind = 'read' AND open_slots > 0
+			 AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.task_id = t.id
+			                 AND (c.user_id = ? OR c.family = ?))
+			 ORDER BY priority, shuffle LIMIT ?`, user.id, family, count,
+		).map((t) => ({ id: id(), reel: t.reel, frames: JSON.parse(t.frames), task: t.id }));
+		if (!work.length) return work;
+		const real = work.map((w) => JSON.stringify(w.frames));
+		// About one group in six is a test, and nobody gets the same test twice.
+		const tests = this.all<{ id: string; reel: string; frames: string }>(
+			`SELECT id, reel, frames FROM gold g
+			 WHERE NOT EXISTS (SELECT 1 FROM gold_seen s WHERE s.user_id = ? AND s.gold_id = g.id)
+			 ORDER BY random() LIMIT ?`, user.id, Math.max(1, Math.round(count / 6)));
+		for (const t of tests) {
+			this.sql.exec("INSERT INTO gold_seen VALUES (?, ?)", user.id, t.id);
+			// Ordinary groups shrink as frames are settled, so tests copy the size of one of them.
+			const size = JSON.parse(real[Math.floor(Math.random() * real.length)]).length;
+			const at = Math.floor(Math.random() * (work.length + 1));
+			work.splice(at, 0, { id: id(), reel: t.reel, frames: JSON.parse(t.frames).slice(0, size), task: null });
+		}
+		return work;
+	}
+
+	private activeLease(user: User, leaseId: string) {
+		this.expire();
+		const l = this.one<{ status: string; kind: Kind; work: string; expires_at: number; latest: number; model: string }>(
+			"SELECT * FROM leases WHERE id = ? AND user_id = ?", leaseId, user.id);
+		if (!l) return fail(404, "no such lease");
+		if (l.status !== "active") return fail(409, `this lease is ${l.status}`);
+		return l;
+	}
+
+	heartbeat(user: User, leaseId: string): number {
+		const l = this.activeLease(user, leaseId);
+		const until = Math.min(l.latest, Math.max(l.expires_at, Date.now() + 20 * MINUTE));
+		this.sql.exec("UPDATE leases SET expires_at = ? WHERE id = ?", until, leaseId);
+		return until;
+	}
+
+	release(user: User, leaseId: string): void {
+		this.activeLease(user, leaseId);
+		this.ctx.storage.transactionSync(() => {
+			this.free(leaseId);
+			this.sql.exec("UPDATE leases SET status = 'released' WHERE id = ?", leaseId);
+		});
+	}
+
+	/** What the lease asked for, so the Worker can validate an upload before storing it. */
+	expected(user: User, leaseId: string): { kind: Kind; items: Item[] } {
+		const l = this.activeLease(user, leaseId);
+		return { kind: l.kind, items: (JSON.parse(l.work) as Work[]).map(({ task: _, ...i }) => i) };
+	}
+
+	submit(user: User, leaseId: string, key: string): void {
+		this.activeLease(user, leaseId); // checked again: the upload took time
+		this.sql.exec("UPDATE leases SET status = 'submitted', r2_key = ?, submitted_at = ? WHERE id = ?",
+			key, Date.now(), leaseId);
+	}
+
+	mine(user: User) {
+		this.expire();
+		return {
+			handle: user.handle, trust: user.trust,
+			leases: this.all(`SELECT id, kind, status, reason, expires_at FROM leases WHERE user_id = ?
+				ORDER BY created_at DESC LIMIT 20`, user.id),
+		};
+	}
+
+	// --- judge --------------------------------------------------------------
+
+	addReels(reels: string[], priority: number): number {
+		return this.ctx.storage.transactionSync(() => {
+			let added = 0;
+			for (const reel of reels) {
+				if (this.one("SELECT 1 x FROM tasks WHERE reel = ? AND kind = 'prep'", reel)) continue;
+				this.sql.exec(
+					"INSERT INTO tasks VALUES (?, 'prep', ?, NULL, 1, 1, 'open', ?, ?)",
+					id(), reel, priority, Math.floor(Math.random() * 2 ** 31));
+				added++;
+			}
+			return added;
+		});
+	}
+
+	setGold(groups: { id: string; reel: string; frames: FrameRef[] }[]): void {
+		this.ctx.storage.transactionSync(() => {
+			this.sql.exec("DELETE FROM gold");
+			for (const g of groups) {
+				this.sql.exec("INSERT INTO gold VALUES (?, ?, ?)", g.id, g.reel, JSON.stringify(g.frames));
+			}
+		});
+	}
+
+	pending() {
+		this.expire();
+		return this.all<{ work: string }>(
+			`SELECT l.id, l.kind, l.model, l.family, l.work, l.r2_key, u.id user_id, u.handle, u.trust,
+			   (SELECT coalesce(sum(gold_right), 0) FROM leases p WHERE p.user_id = l.user_id AND p.model = l.model) past_right,
+			   (SELECT coalesce(sum(gold_total), 0) FROM leases p WHERE p.user_id = l.user_id AND p.model = l.model) past_total
+			 FROM leases l JOIN users u ON u.id = l.user_id
+			 WHERE l.status = 'submitted' ORDER BY l.submitted_at LIMIT 50`,
+		).map((r) => ({ ...r, work: JSON.parse(r.work) as Work[] }));
+	}
+
+	submission(leaseId: string): { kind: Kind; key: string; work: Work[] } {
+		const l = this.one<{ kind: Kind; r2_key: string; work: string }>(
+			"SELECT kind, r2_key, work FROM leases WHERE id = ? AND r2_key IS NOT NULL", leaseId);
+		return l ? { kind: l.kind, key: l.r2_key, work: JSON.parse(l.work) } : fail(404, "no such submission");
+	}
+
+	/** `redo` lists tasks within an accepted lease that still need another reader. */
+	verdict(leaseId: string, v: { accept: boolean; reason?: string; redo?: string[]; gold_right?: number; gold_total?: number },
+		prep: { reel: string; frames: FrameRef[] } | null): void {
+		this.ctx.storage.transactionSync(() => {
+			const l = this.one<{ user_id: string; kind: Kind; status: string }>(
+				"SELECT user_id, kind, status FROM leases WHERE id = ?", leaseId);
+			if (!l) return fail(404, "no such lease");
+			if (l.status !== "submitted") fail(409, `already ${l.status}`);
+			this.sql.exec(
+				"UPDATE leases SET status = ?, reason = ?, gold_right = ?, gold_total = ? WHERE id = ?",
+				v.accept ? "accepted" : "rejected", v.reason ?? null, v.gold_right ?? null, v.gold_total ?? null, leaseId);
+			if (!v.accept) return this.free(leaseId);
+			for (const task of v.redo ?? []) {
+				const gone = this.sql.exec("DELETE FROM claims WHERE task_id = ? AND lease_id = ?", task, leaseId);
+				if (gone.rowsWritten) this.sql.exec("UPDATE tasks SET open_slots = open_slots + 1 WHERE id = ?", task);
+			}
+			this.sql.exec("UPDATE claims SET state = 'accepted' WHERE lease_id = ?", leaseId);
+			if (l.kind === "prep" && prep) {
+				this.sql.exec("UPDATE tasks SET status = 'done' WHERE reel = ? AND kind = 'prep'", prep.reel);
+				// Shuffled, so that ordinary groups look just like test groups.
+				const f = [...prep.frames];
+				for (let i = f.length - 1; i > 0; i--) {
+					const j = Math.floor(Math.random() * (i + 1));
+					[f[i], f[j]] = [f[j], f[i]];
+				}
+				for (let i = 0; i < f.length; i += GROUP) {
+					this.sql.exec("INSERT INTO tasks VALUES (?, 'read', ?, ?, 2, 2, 'open', 0, ?)",
+						id(), prep.reel, JSON.stringify(f.slice(i, i + GROUP)), Math.floor(Math.random() * 2 ** 31));
+				}
+			}
+		});
+	}
+
+	/** Read groups with all their readings in, ready to compare. */
+	ready() {
+		return this.all<{ id: string; reel: string; frames: string; needed: number; leases: string }>(
+			`SELECT t.id, t.reel, t.frames, t.needed, json_group_array(json_object(
+			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
+			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+			 WHERE t.kind = 'read' AND t.status = 'open' AND t.open_slots = 0
+			 GROUP BY t.id HAVING count(*) >= t.needed LIMIT 200`,
+		).map((t) => ({
+			...t,
+			frames: JSON.parse(t.frames) as FrameRef[],
+			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[],
+		}));
+	}
+
+	round(taskId: string): number {
+		return this.one<{ needed: number }>("SELECT needed FROM tasks WHERE id = ? AND kind = 'read'", taskId)?.needed
+			?? fail(404, "no such group");
+	}
+
+	/** Close the agreed frames of a group and ask for one more reading of the open ones. */
+	settle(taskId: string, open: number[]): string {
+		const t = this.one<{ needed: number; status: string; frames: string }>(
+			"SELECT needed, status, frames FROM tasks WHERE id = ? AND kind = 'read'", taskId);
+		if (!t) return fail(404, "no such group");
+		if (t.status !== "open") return t.status;
+		const all = JSON.parse(t.frames) as FrameRef[];
+		const left = all.filter((f) => open.includes(f.frame));
+		return this.ctx.storage.transactionSync(() => {
+			this.sql.exec("INSERT INTO counts VALUES ('frames_agreed', ?1) ON CONFLICT (name) DO UPDATE SET n = n + ?1",
+				all.length - left.length);
+			if (left.length && t.needed < MAX_READINGS) {
+				this.sql.exec(`UPDATE tasks SET frames = ?, needed = needed + 1, open_slots = open_slots + 1, priority = -1
+					WHERE id = ?`, JSON.stringify(left), taskId);
+				return "open";
+			}
+			const status = left.length ? "human" : "done";
+			this.sql.exec("UPDATE tasks SET status = ?, frames = ?, open_slots = 0 WHERE id = ?",
+				status, JSON.stringify(left.length ? left : all), taskId);
+			return status;
+		});
+	}
+
+	/** Block someone and send everything of theirs that is not settled yet to other readers. */
+	block(userId: string): void {
+		this.ctx.storage.transactionSync(() => {
+			this.sql.exec("UPDATE users SET trust = 'blocked' WHERE id = ?", userId);
+			const open = this.all<{ id: string }>(
+				`SELECT DISTINCT l.id FROM leases l WHERE l.user_id = ? AND l.kind = 'read'
+				 AND l.status IN ('active', 'submitted', 'accepted')`, userId);
+			for (const { id: lease } of open) {
+				this.sql.exec(
+					`UPDATE tasks SET open_slots = open_slots + 1 WHERE status = 'open'
+					 AND id IN (SELECT task_id FROM claims WHERE lease_id = ?)`, lease);
+				this.sql.exec(
+					`DELETE FROM claims WHERE lease_id = ?
+					 AND task_id IN (SELECT id FROM tasks WHERE status = 'open')`, lease);
+				this.sql.exec("UPDATE leases SET status = 'rejected', reason = 'account blocked' WHERE id = ? AND status != 'accepted'", lease);
+			}
+		});
+	}
+
+	// --- public numbers -----------------------------------------------------
+
+	stats() {
+		this.expire();
+		const tasks: Record<string, number> = {};
+		for (const r of this.all<{ k: string; n: number }>(
+			"SELECT kind || '_' || status k, count(*) n FROM tasks GROUP BY kind, status")) tasks[r.k] = r.n;
+		return {
+			reels_total: (tasks.prep_open ?? 0) + (tasks.prep_done ?? 0),
+			reels_prepared: tasks.prep_done ?? 0,
+			groups_open: tasks.read_open ?? 0,
+			frames_agreed: this.one<{ n: number }>("SELECT n FROM counts WHERE name = 'frames_agreed'")?.n ?? 0,
+			groups_agreed: tasks.read_done ?? 0,
+			groups_for_people: tasks.read_human ?? 0,
+			working_now: this.one<{ n: number }>("SELECT count(DISTINCT user_id) n FROM leases WHERE status = 'active'")!.n,
+			waiting_for_check: this.one<{ n: number }>("SELECT count(*) n FROM leases WHERE status = 'submitted'")!.n,
+			// Only accepted work earns credit.
+			board: this.all<{ handle: string; groups: number; reels: number }>(
+				`SELECT u.handle, count(*) FILTER (WHERE l.kind = 'read') groups,
+				   count(*) FILTER (WHERE l.kind = 'prep') reels
+				 FROM claims c JOIN leases l ON l.id = c.lease_id JOIN users u ON u.id = c.user_id
+				 WHERE c.state = 'accepted' AND u.trust != 'blocked'
+				 GROUP BY u.id ORDER BY groups + 20 * reels DESC LIMIT 100`),
+		};
+	}
+}

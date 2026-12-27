@@ -1,0 +1,165 @@
+"""Checks what volunteers hand in. Runs on a trusted machine with the admin token.
+
+The answers to the hidden test cards stay in the local gold folder; the coordinator
+only knows which frames are tests.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import time
+from pathlib import Path
+
+import pypdfium2
+
+from . import gold, imaging
+from .fields import FIELDS, Reading, decide
+from .nara import HttpRangeFile, reel_url
+from .work import Api
+
+# A group is finished when these agree. Other fields are published with their own status.
+CORE = ("nachname", "vorname", "geb_datum", "nsdap_mitgl_nr")
+
+# Deliberately low: tests catch junk and copied or invented answers, not honest
+# mistakes. Weak models are outvoted later. Tune once real test results exist.
+REJECT_BELOW = 0.25
+BLOCK_BELOW, BLOCK_AFTER = 0.35, 40
+
+
+def push_gold(api: Api, folder: Path) -> None:
+    """Tell the coordinator which fully checked groups may be used as tests."""
+    if gold.purpose(folder) != "test":
+        raise SystemExit("that folder holds training cards")
+    store = gold.Store(folder)
+    cache = folder / "crops.json"
+    boxes = json.loads(cache.read_text()) if cache.exists() else {}
+    reels: dict[str, list[int]] = {}
+    for r in store.rows:
+        if store.label(r["id"]):
+            reels.setdefault(r["reel"], []).append(r["frame"])
+    groups = []
+    for reel, frames in reels.items():
+        if len(frames) != 4:  # ordinary groups have four frames; anything else would stand out
+            continue
+        if reel not in boxes:
+            pdf = pypdfium2.PdfDocument(HttpRangeFile(reel_url(reel)))
+            boxes[reel] = {str(n): imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI)).crop for n in frames}
+            gold.write_json(cache, boxes)
+        order = random.sample(frames, len(frames))
+        groups.append({"id": reel, "reel": reel, "frames": [{"frame": n, "crop": boxes[reel][str(n)]} for n in order]})
+    print(f"{api('/admin/gold', {'groups': groups})['groups']} test groups active")
+
+
+def check_prep(reel: str, data: dict, sample: int = 8) -> str | None:
+    """Redo a few random frames. Returns a reason to reject, or None."""
+    pdf = pypdfium2.PdfDocument(HttpRangeFile(reel_url(reel)))
+    if len(pdf) != data["pages"]:
+        return f"{data['pages']} frames reported, the reel has {len(pdf)}"
+    for n in random.sample(range(1, len(pdf) + 1), min(sample, len(pdf))):
+        want = imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI))
+        kind, box = data["frames"][n - 1]
+        if kind != want.kind or max(abs(a - b) for a, b in zip(box, want.crop)) > 0.02:
+            return f"frame {n} does not match"
+    return None
+
+
+def check_read(work: list[dict], data: dict, store: gold.Store | None) -> dict:
+    right = total = 0
+    redo = []
+    for item in work:
+        rows = data["results"][item["id"]]
+        if item["task"]:
+            if any("error" in r for r in rows.values()):
+                redo.append(item["task"])
+            continue
+        for frame, r in rows.items():
+            label = store.label(f"{item['reel']}-{int(frame):05d}") if store else None
+            if not label or "error" in r:
+                continue
+            if label["status"] == "no_card":
+                total += 1
+                right += not r["cards"]
+                continue
+            for truth, read in gold.pair_cards(label["cards"], r["cards"]):
+                for f in CORE:
+                    if truth.get(f) and "[unclear]" not in truth[f].lower():
+                        total += 1
+                        right += gold.same(f, truth, read)
+    return {"redo": redo, "gold_right": right, "gold_total": total}
+
+
+def compare(frames: list[int], readings: list[tuple[str, str, dict]]) -> dict:
+    """Compare readings of one group: (user, family, {frame: {"cards": [...]}}).
+
+    Returns {frame: {"agreed": bool, "cards": [...]}}.
+    """
+    result = {}
+    for n in frames:
+        lists = [(u, fam, rows[str(n)]["cards"]) for u, fam, rows in readings]
+        longest = max((cards for _, _, cards in lists), key=len)
+        aligned = [[Reading(u, fam, c) for c in (x[1] for x in gold.pair_cards(longest, cards))] if longest else []
+                   for u, fam, cards in lists]
+        agreed, cards = True, []
+        for k in range(len(longest)):
+            card = {}
+            for f in FIELDS:
+                status, value = decide(f, [a[k] for a in aligned])
+                if status != "empty":
+                    card[f] = {"status": status, "value": value,
+                               "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
+                if f in CORE and status not in ("agreed", "empty"):
+                    agreed = False
+            cards.append(card)
+        result[n] = {"agreed": agreed, "cards": cards}
+    return result
+
+
+def run_once(api: Api, folder: Path | None) -> int:
+    store = gold.Store(folder) if folder and (folder / "sample.json").exists() else None
+    done = 0
+    for p in api("/admin/pending"):
+        data = api(f"/admin/submission/{p['id']}")["data"]
+        if p["kind"] == "prep":
+            reason = check_prep(p["work"][0]["reel"], data)
+            verdict = {"accept": reason is None, "reason": reason}
+        else:
+            verdict = check_read(p["work"], data, store)
+            right, total = verdict["gold_right"], verdict["gold_total"]
+            all_right, all_total = p["past_right"] + right, p["past_total"] + total
+            ok = not total or right / total >= REJECT_BELOW
+            verdict |= {"accept": ok, "reason": None if ok else "too many errors on test cards"}
+            if all_total >= BLOCK_AFTER and all_right / all_total < BLOCK_BELOW:
+                api(f"/admin/block/{p['user_id']}", {})
+                print(f"  blocked {p['handle']}: {all_right} of {all_total} test fields right")
+                done += 1
+                continue
+        api(f"/admin/verdict/{p['id']}", verdict)
+        tests = f", tests {verdict['gold_right']}/{verdict['gold_total']}" if p["kind"] == "read" else ""
+        print(f"  {p['kind']} by {p['handle']}: {'accepted' if verdict['accept'] else 'rejected, ' + verdict['reason']}{tests}")
+        done += 1
+
+    cache: dict = {}
+    for t in api("/admin/ready"):
+        readings = []
+        for ref in t["leases"]:
+            s = cache.setdefault(ref["lease"], None) or api(f"/admin/submission/{ref['lease']}")
+            cache[ref["lease"]] = s
+            item = next(w for w in s["work"] if w["task"] == t["id"])
+            readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
+        frames = compare([f["frame"] for f in t["frames"]], readings)
+        status = api(f"/admin/settle/{t['id']}", {
+            "open": [n for n, f in frames.items() if not f["agreed"]],
+            "result": {"reel": t["reel"], "frames": frames}})["status"]
+        print(f"  group in {t['reel']}: {sum(f['agreed'] for f in frames.values())} of {len(frames)} frames agreed -> {status}")
+        done += 1
+    return done
+
+
+def loop(api: Api, folder: Path | None, once: bool) -> None:
+    while True:
+        n = run_once(api, folder)
+        if once:
+            return
+        if not n:
+            time.sleep(15)

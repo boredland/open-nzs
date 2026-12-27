@@ -17,6 +17,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from importlib.resources import files
 
 import cv2
 import numpy as np
@@ -44,11 +45,7 @@ DOUBLEWORD_URL = "https://api.doubleword.ai/v1"
 
 # Models from one lineage tend to make the same mistakes, so they never confirm
 # each other. Gemini produced the Kern & Vanberg dataset, hence Gemma = google.
-FAMILIES = {
-    "gemma": "google", "gemini": "google", "qwen": "qwen", "mistral": "mistral",
-    "pixtral": "mistral", "glm": "glm", "minimax": "minimax", "kimi": "moonshot",
-    "internvl": "internvl", "lighton": "lighton", "kurrent": "lighton", "gpt": "openai", "claude": "anthropic",
-}
+FAMILIES = json.loads((files("kartei") / "families.json").read_text())  # shared with the coordinator
 
 
 def family(model: str) -> str:

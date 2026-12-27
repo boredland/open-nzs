@@ -28,7 +28,7 @@ class HttpRangeFile(io.RawIOBase):
     """Seekable read-only file over HTTP ranges, so a client can read a few
     frames without downloading the whole reel (50-360 MB)."""
 
-    def __init__(self, url: str, block: int = 1 << 18, max_blocks: int = 256):
+    def __init__(self, url: str, block: int = 1 << 16, max_blocks: int = 512):
         self.url, self.block, self.max_blocks = url, block, max_blocks
         self.fetched = 0
         self._pos = 0
