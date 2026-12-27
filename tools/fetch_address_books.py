@@ -74,7 +74,7 @@ class Site:
 
     @staticmethod
     def _open(url: str):
-        return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=300)
+        return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT}), timeout=120)
 
     def open(self, url: str):
         if not self.allowed(url):
@@ -89,16 +89,21 @@ class Site:
         return r
 
 
-sites: dict[str, Site] = {}
-sites_lock = threading.Lock()
+sites: dict[str, Site | Exception] = {}
+locks: dict[str, threading.Lock] = defaultdict(threading.Lock)  # per host: a dead site must not hold up the others
 
 
 def site(url: str) -> Site:
     host = urllib.parse.urlsplit(url).hostname
-    with sites_lock:
+    with locks[host]:
         if host not in sites:
-            sites[host] = Site(host)
-        return sites[host]
+            try:
+                sites[host] = Site(host)
+            except (Refused, OSError) as e:
+                sites[host] = e
+    if isinstance(sites[host], Exception):
+        raise sites[host]
+    return sites[host]
 
 
 def plan(link: str) -> tuple[str, str, str] | None:
