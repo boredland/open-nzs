@@ -62,7 +62,21 @@ def test_rejects_bad_requests(call):
     assert call("/image/../sample.json")[0] == 404
 
 
+def test_no_suggestions_on_test_cards(call, folder):
+    row = {"reel": ID[:-6], "frame": 200, "model": "m", "cards": [{"nachname": "Zwang"}]}
+    (folder / "readings.jsonl").write_text(json.dumps(row))
+    assert json.loads(call(f"/api/card/{ID}")[1])["readings"] == []
+    call(f"/api/card/{ID}", {"status": "ok", "cards": [{"nachname": "Zwarg"}]})
+    label = gold.Store(folder).label(ID)
+    assert label["shown"] == []
+    # A card checked with suggestions keeps that record when it is saved again.
+    gold.write_json(folder / "labels" / f"{ID}.json", label | {"shown": [[{"nachname": "Zwang"}]]})
+    call(f"/api/card/{ID}", {"status": "ok", "cards": [{"nachname": "Zwarg"}]})
+    assert gold.Store(folder).label(ID)["shown"] == [[{"nachname": "Zwang"}]]
+
+
 def test_suggestions_hide_the_model(call, folder):
+    (folder / "purpose").write_text("train\n")
     row = {"reel": ID[:-6], "frame": 200, "model": "secret-model", "cards": [{"nachname": "Zwang"}]}
     (folder / "readings.jsonl").write_text(json.dumps(row))
     raw = call(f"/api/card/{ID}")[1]

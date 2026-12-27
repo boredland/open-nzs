@@ -82,7 +82,8 @@ uv run kartei label --folder ../gold     # opens the page in your browser
 uv run kartei score --folder ../gold     # accuracy of each model, per field
 ```
 
-`gold/` holds hidden test cards: never commit or train on it. For training data, use a
+`gold/` holds hidden test cards: never commit or train on it. The page shows no model
+suggestions for them, so the scores stay fair. For training data, use a
 second folder: `kartei sample --purpose train --avoid ../gold --folder ../training ...`,
 then `kartei export-training`.
 

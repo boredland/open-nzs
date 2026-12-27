@@ -9,7 +9,7 @@ There are two kinds of folder, and they never mix:
   gold/purpose              "test" or "train"
   gold/sample.json          which frames were drawn
   gold/images/<id>.png      cropped 300 dpi frames
-  gold/readings.jsonl       optional model readings, shown as suggestions
+  gold/readings.jsonl       optional model readings; suggestions on the page for training cards only
   gold/labels/<id>.json     one file per checked frame
 """
 
@@ -150,7 +150,12 @@ class Store:
         return json.loads(p.read_text()) if p.exists() else None
 
     def readings(self, name: str) -> list[list[dict]]:
-        """Model readings without model names, so nobody favours a model."""
+        """Suggestions for the page, without model names so nobody favours a model.
+
+        Test cards get none: a suggested value steers the person towards the very
+        models that the card is meant to measure."""
+        if purpose(self.folder) != "train":
+            return []
         out = []
         p = self.folder / "readings.jsonl"
         for line in p.read_text().splitlines() if p.exists() else []:
@@ -163,7 +168,8 @@ class Store:
     def save(self, name: str, data: dict) -> dict:
         label = clean_label(data)
         # What the person saw, so each correction (model said X, card says Y) is kept.
-        label["shown"] = self.readings(name)
+        # Someone who once saw suggestions has seen them, also when correcting later.
+        label["shown"] = self.readings(name) or (self.label(name) or {}).get("shown", [])
         label["saved"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         write_json(self.folder / "labels" / f"{name}.json", label)
         return label
