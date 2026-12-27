@@ -2,7 +2,7 @@ import type { Item, Kind } from "./hub";
 import { fail } from "./hub";
 
 const FIELDS = new Set(["nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand", "nsdap_mitgl_nr",
-	"aufn_beantragt", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau"]);
+	"nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau"]);
 const KINDS = new Set(["front", "back", "photo", "agency", "blank"]);
 
 type Obj = Record<string, unknown>;

@@ -156,7 +156,7 @@ class Store:
 
         Test cards get none for the main fields: a suggested value steers the person
         towards the very models that the card is meant to measure."""
-        hidden = () if purpose(self.folder) == "train" else CORE
+        hidden = () if purpose(self.folder) == "train" else (*CORE, "nsdap_mitgl_nr_alt")
         out = []
         p = self.folder / "readings.jsonl"
         for line in p.read_text().splitlines() if p.exists() else []:

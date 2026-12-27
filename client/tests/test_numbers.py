@@ -51,3 +51,20 @@ def test_date_does_not_choose_between_very_different_numbers():
 
 def test_one_digit_apart():
     assert judge.one_digit_apart("8631508", "8931508") and not judge.one_digit_apart("8631508", "8634508")
+
+
+def test_new_number_counts_when_the_old_one_is_struck_out():
+    def settle(*cards):
+        rows = [(f"u{i}", f"family{i}", {"1": {"cards": [C | c]}}) for i, c in enumerate(cards)]
+        out = judge.compare([1], rows)[1]
+        return out["agreed"], out["cards"][0]["nsdap_mitgl_nr"]
+    old = {"nsdap_mitgl_nr": "444037"}
+    new = {"nsdap_mitgl_nr": "9009330"}
+    both = new | {"nsdap_mitgl_nr_alt": "444 037"}
+    assert settle(old, old)[0] is False  # 1938: the date objects
+    agreed, n = settle(old, old, both)
+    assert not agreed and n["status"] == "single"  # nobody has confirmed the new number yet
+    agreed, n = settle(old, old, both, new)
+    assert agreed and n["value"] == "9009330"
+    swapped = old | {"nsdap_mitgl_nr_alt": "9009330"}
+    assert not settle(both, swapped)[0] and not settle(old, old, swapped, both)[0]

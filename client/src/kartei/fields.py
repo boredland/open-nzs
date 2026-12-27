@@ -11,9 +11,11 @@ from dataclasses import dataclass
 
 FIELDS = (
     "nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand",
-    "nsdap_mitgl_nr", "aufn_beantragt", "aufn_eingetr",
+    "nsdap_mitgl_nr", "nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr",
     "wohnort", "strasse", "hausnummer", "ortsgr", "gau",
 )
+# Some people were given a new number; the struck-out one goes into nsdap_mitgl_nr_alt.
+NUMBERS = ("nsdap_mitgl_nr", "nsdap_mitgl_nr_alt")
 # The fields that identify a person; accuracy is judged on these.
 CORE = ("nachname", "vorname", "geb_datum", "nsdap_mitgl_nr")
 DATE_FIELDS = {"geb_datum", "aufn_beantragt", "aufn_eingetr"}
@@ -72,7 +74,7 @@ def normalise(field: str, raw: str | None) -> str | None:
         d = parse_date(raw, birth=field == "geb_datum")
         if d:
             return "-".join(f"{p:02d}" for p in d if p is not None)
-    if field == "nsdap_mitgl_nr":
+    if field in NUMBERS:
         return re.sub(r"\D", "", raw).lstrip("0") or None
     s = raw.lower()
     for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):

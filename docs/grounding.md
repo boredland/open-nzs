@@ -137,6 +137,12 @@ least two readers give the same admission date:
 - For readings that differ, the only number inside the range wins (`supported`), if another
   reading differs from it in one leading digit or only lacks the first one.
 
+If a number was struck out and replaced, the new one counts (`nsdap_mitgl_nr`) and the old one
+goes into `nsdap_mitgl_nr_alt` (prompt `read-2`). A reader who gave the old number has no say
+about the new one, so the new number still needs two readers. The date is not used on such cards,
+because it may belong to either number. In a trial Sonnet separated the two on all five cards tried.
+If every reader misses the replacement, nothing notices it.
+
 The last condition came from looking at cards. Without it, 10 of 30 chosen numbers were
 wrong: the date preferred a struck-out old number (3 cards), or a digit in the middle had been
 read by one model only. With it, 28 of 30 were right. One of the two errors was a last digit that two
@@ -163,8 +169,8 @@ most often the first name.
 
 Blind check of 16 newly finished frames (26 cards, 103 main fields): two wrong. A handwritten
 number 9100408 was read as 3100408 by two models, and three models read Paul as Emil (Sonnet did not). One more
-card shows a struck-out number and a new one, and the struck-out one was taken. The prompt
-does not say yet which of the two counts. One further number was too worn to judge.
+card shows a struck-out number and a new one, and the struck-out one was taken. The
+prompt `read-1` did not say which of the two counts. One further number was too worn to judge.
 
 ## Web search
 

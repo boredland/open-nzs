@@ -116,7 +116,12 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
         for k in range(len(longest)):
             card = {}
             for f in FIELDS:
-                status, value = decide(f, [a[k] for a in aligned])
+                seen = [a[k] for a in aligned]
+                status, value = decide(f, seen)
+                if f == "nsdap_mitgl_nr" and status != "empty":
+                    status, value = decide(f, without_old_number(seen))
+                    if status == "empty":  # readers contradict each other about which one is old
+                        status = "disputed"
                 if status != "empty":
                     card[f] = {"status": status, "value": value,
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
@@ -164,6 +169,15 @@ def consult(name: dict, readings: list[dict], frame: int, books, film: Film | No
         name["hints"] = hits[:5]
 
 
+def without_old_number(readings: list[Reading]) -> list[Reading]:
+    """Leave out readings that give a number which another reader saw as the struck-out old one.
+
+    The new number counts. Two others who only saw the old one must not outvote it."""
+    old = {normalise("nsdap_mitgl_nr_alt", r.card.get("nsdap_mitgl_nr_alt")) for r in readings
+           if normalise("nsdap_mitgl_nr", r.card.get("nsdap_mitgl_nr"))} - {None}
+    return [r for r in readings if normalise("nsdap_mitgl_nr", r.card.get("nsdap_mitgl_nr")) not in old]
+
+
 def one_digit_apart(a: str, b: str) -> bool:
     """One leading digit differs, or the first is missing. All other digits were then read twice."""
     if len(a) == len(b):
@@ -177,7 +191,10 @@ def check_number(number: dict, readings: list[dict]) -> None:
     The only number that fits wins ("supported") if another reading is one digit away from it.
     Otherwise it may be a struck-out old number, or have a wrong digit the date cannot show.
     An agreed number that does not fit becomes "doubtful" and gets another reader, unless three
-    already agree: some people kept an old number."""
+    already agree: some people kept an old number. If somebody saw two numbers on the card, the
+    date says nothing: it may belong to either."""
+    if any(r.get("nsdap_mitgl_nr_alt") for r in readings):
+        return
     dates = Counter(d for r in readings if (d := parse_date(r.get("aufn_eingetr") or "")))
     top = dates.most_common(2)
     if not top or top[0][1] < 2 or (len(top) > 1 and top[1][1] == top[0][1]):

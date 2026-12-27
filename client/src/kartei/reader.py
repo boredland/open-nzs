@@ -26,7 +26,7 @@ import numpy as np
 from .claude import ClaudeCode
 from .fields import FIELDS, flags
 
-PROMPT_VERSION = "read-1"
+PROMPT_VERSION = "read-2"
 PROMPT = f"""\
 The image is a microfilm frame with one or two German NSDAP membership cards (1920s-1940s), \
 typed or handwritten, partly in Kurrent or Sütterlin script.
@@ -37,6 +37,8 @@ Allowed keys: {", ".join(FIELDS)}.
 - Transcribe exactly what is written. Do not modernise, translate or complete anything.
 - geb_datum is the birth date, aufn_beantragt the date admission was requested, \
 aufn_eingetr the admission date. Write dates as on the card.
+- If a member number is struck out or replaced by another one, nsdap_mitgl_nr is the new, valid \
+number and nsdap_mitgl_nr_alt the old one. If the only number is struck out, it is still nsdap_mitgl_nr.
 - If an address was changed, use the first one.
 - Leave a key out if its field is empty. Use "[unclear]" if there is writing you cannot read.
 - Ignore printed labels, card backs, photos and neighbouring frames cut off at the edge.

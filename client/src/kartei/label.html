@@ -55,7 +55,7 @@ button:hover{border-color:var(--accent)}
   </div>
 </form>
 <script>
-const FIELDS=[["nachname","Surname"],["vorname","First name"],["geb_datum","Birth date"],["geb_ort","Birthplace"],["beruf_stand","Occupation"],["nsdap_mitgl_nr","Member no."],["aufn_beantragt","Applied on"],["aufn_eingetr","Admitted on"],["wohnort","Residence"],["strasse","Street"],["hausnummer","House no."],["ortsgr","Ortsgruppe"],["gau","Gau"]];
+const FIELDS=[["nachname","Surname"],["vorname","First name"],["geb_datum","Birth date"],["geb_ort","Birthplace"],["beruf_stand","Occupation"],["nsdap_mitgl_nr","Member no."],["nsdap_mitgl_nr_alt","Old no. (struck out)"],["aufn_beantragt","Applied on"],["aufn_eingetr","Admitted on"],["wohnort","Residence"],["strasse","Street"],["hausnummer","House no."],["ortsgr","Ortsgruppe"],["gau","Gau"]];
 const WHY={unreadable_date:"is not a date I can read",under_18_in_1945:"means under 18 in 1945",birth_too_early:"is very early",outside_party_years:"is outside 1919-1945",joined_under_17:"means they joined before 17",too_many_digits:"has too many digits"};
 const $=id=>document.getElementById(id),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 let list=[],pos=0,readings=[],confirmed=false,dirty=false,busy=false;
