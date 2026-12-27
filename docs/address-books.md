@@ -81,6 +81,23 @@ in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in 
 - **The later Berlin books matter most.** In the first trial 1925 and 1926 confirmed nobody there.
 - The eye check was done by the assistant (Claude) that wrote the search, not by an independent person.
 
+## In the judge
+
+`kartei books` turns the texts into one local file (107 books: 31 million entries, 3 GB).
+
+- `kartei judge --books FILE` looks up disputed surnames. If exactly one of the surnames that
+  were read has a full match (first name, street, house number) and is not common in that book,
+  the field gets the status `supported`, with the book, year and image as evidence. The frame
+  then needs no further reader, provided the other main fields agree. All other matches are
+  stored as `hints` and decide nothing.
+- `kartei label --books FILE` shows matches on training cards, never on test cards, because
+  they would give the surname away.
+
+Measured on 2,295 frames read by two models: 7 of about 1,190 disputed surnames were backed, all
+7 matching the card. With surnames swapped at random there were 0 matches in 1,660 tries. Only 2
+more frames were finished, since other main fields were often disputed too. The rules were tuned
+on mostly the same cards, so check them again on new ones.
+
 ## Order of work
 
 1. Structured entries already typed by volunteers (CompGen, about 14 million). Ask CompGen

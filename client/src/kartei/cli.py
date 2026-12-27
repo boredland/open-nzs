@@ -103,8 +103,22 @@ def read_gold(args) -> None:
     print(f"done: {len(rows) - failed} read, {failed} failed")
 
 
+def open_books(args):
+    if not args.books:
+        return None
+    from .books import Books
+
+    return Books(args.books)
+
+
+def build_books(args) -> None:
+    from .books import build
+
+    print("{books} books, {entries} entries".format(**build(args.texts, args.out, args.first, args.last)))
+
+
 def label(args) -> None:
-    server = gold.make_server(args.folder, args.port)
+    server = gold.make_server(args.folder, args.port, open_books(args))
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"open {url}  (Ctrl+C to stop; every card is saved as you go)", flush=True)
     if not args.no_browser:
@@ -161,7 +175,7 @@ def run_judge(args) -> None:
     if args.push_gold:
         judge.push_gold(api, args.folder)
     if not args.setup_only:
-        judge.loop(api, args.folder, args.once)
+        judge.loop(api, args.folder, args.once, open_books(args))
 
 
 def main() -> None:
@@ -198,6 +212,12 @@ def main() -> None:
     b.add_argument("--port", type=int, default=8765)
     b.add_argument("--no-browser", action="store_true")
     b.set_defaults(run=label)
+    k = sub.add_parser("books", help="turn address book texts into a file for --books")
+    k.add_argument("--texts", type=Path, required=True, help="checkout of the address-books branch")
+    k.add_argument("--out", type=Path, required=True)
+    k.add_argument("--first", type=int, default=1930, help="earliest year")
+    k.add_argument("--last", type=int, default=1955, help="latest year")
+    k.set_defaults(run=build_books)
     c = sub.add_parser("score", help="compare model readings with the checked cards")
     c.set_defaults(run=score)
     n = sub.add_parser("login", help="sign in to a coordinator")
@@ -238,6 +258,8 @@ def main() -> None:
     j.add_argument("--push-gold", action="store_true", help="activate fully checked test groups")
     j.add_argument("--setup-only", action="store_true")
     j.set_defaults(run=run_judge)
+    for x in (b, j):
+        x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
     args = p.parse_args()

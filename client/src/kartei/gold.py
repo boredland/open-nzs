@@ -177,7 +177,19 @@ class Store:
         return label
 
 
-def make_server(folder: Path, port: int) -> ThreadingHTTPServer:
+def book_hints(store: Store, name: str, books) -> list[dict]:
+    """Address book matches for a training card. Never for a test card: they show the surname."""
+    if books is None or purpose(store.folder) != "train":
+        return []
+    lists = [r[:4] for r in store.readings(name)]
+    longest = max(lists, key=len, default=[])
+    hits = []
+    for people in zip(*([c for _, c in pair_cards(longest, r)] for r in lists)) if longest else []:
+        hits += books.find([c for c in people if c])[:4]
+    return hits
+
+
+def make_server(folder: Path, port: int, books=None) -> ThreadingHTTPServer:
     store = Store(folder)
     page = (files("kartei") / "label.html").read_bytes()
 
@@ -215,7 +227,8 @@ def make_server(folder: Path, port: int) -> ThreadingHTTPServer:
                 self.send(200, [{"id": r["id"], "done": store.label(r["id"]) is not None}
                                 for r in store.rows])
             elif name := self.target("/api/card/"):
-                self.send(200, {"label": store.label(name), "readings": store.readings(name)})
+                self.send(200, {"label": store.label(name), "readings": store.readings(name),
+                                "books": book_hints(store, name, books)})
             elif name := self.target("/image/"):
                 self.send(200, (folder / "images" / f"{name}.png").read_bytes(), "image/png")
             else:

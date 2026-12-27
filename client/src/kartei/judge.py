@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2
 
 from . import gold, imaging, script
-from .fields import CORE, FIELDS, Reading, decide
+from .fields import CORE, FIELDS, Reading, decide, normalise
 from .nara import HttpRangeFile, reel_url
 from .work import Api
 
@@ -95,10 +95,12 @@ def check_read(work: list[dict], data: dict, store: gold.Store | None) -> dict:
     return {"redo": redo, "gold_right": right, "gold_total": total}
 
 
-def compare(frames: list[int], readings: list[tuple[str, str, dict]]) -> dict:
+def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None) -> dict:
     """Compare readings of one group: (user, family, {frame: {"cards": [...]}}).
 
-    Returns {frame: {"agreed": bool, "cards": [...]}}.
+    Returns {frame: {"agreed": bool, "cards": [...]}}. With `books`, an address book may
+    decide between surnames that were read: the field becomes "supported", never "agreed",
+    and carries the match as evidence. Other matches are kept as hints for people.
     """
     result = {}
     for n in frames:
@@ -114,14 +116,30 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]]) -> dict:
                 if status != "empty":
                     card[f] = {"status": status, "value": value,
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
-                if f in CORE and status not in ("agreed", "empty"):
-                    agreed = False
+            if card.get("nachname", {}).get("status") == "disputed" and books:
+                consult(books, card, [a[k].card for a in aligned])
+            if any(card.get(f, {}).get("status", "empty") not in ("agreed", "supported", "empty") for f in CORE):
+                agreed = False
             cards.append(card)
         result[n] = {"agreed": agreed, "cards": cards}
     return result
 
 
-def run_once(api: Api, folder: Path | None) -> int:
+def consult(books, card: dict, readings: list[dict]) -> None:
+    """Look a disputed surname up in address books and note the result in `card`."""
+    from .books import backed
+
+    hits = books.find([r for r in readings if r])
+    values = {normalise("nachname", v): v for r in readings
+              if (v := r.get("nachname")) and normalise("nachname", v)}
+    name = card["nachname"]
+    if found := backed(list(values.values()), hits):
+        name |= {"status": "supported", "value": found[0], "evidence": found[1]}
+    elif hits:
+        name["hints"] = hits[:5]
+
+
+def run_once(api: Api, folder: Path | None, books=None) -> int:
     store = gold.Store(folder) if folder and (folder / "sample.json").exists() else None
     done = 0
     for p in api("/admin/pending"):
@@ -153,18 +171,20 @@ def run_once(api: Api, folder: Path | None) -> int:
             cache[ref["lease"]] = s
             item = next(w for w in s["work"] if w["task"] == t["id"])
             readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
-        frames = compare([f["frame"] for f in t["frames"]], readings)
+        frames = compare([f["frame"] for f in t["frames"]], readings, books)
+        helped = sum(c.get("nachname", {}).get("status") == "supported" for f in frames.values() for c in f["cards"])
         status = api(f"/admin/settle/{t['id']}", {
             "open": [n for n, f in frames.items() if not f["agreed"]],
             "result": {"reel": t["reel"], "frames": frames}})["status"]
-        print(f"  group in {t['reel']}: {sum(f['agreed'] for f in frames.values())} of {len(frames)} frames agreed -> {status}")
+        print(f"  group in {t['reel']}: {sum(f['agreed'] for f in frames.values())} of {len(frames)} frames agreed"
+              f"{f', {helped} surnames backed by address books' if helped else ''} -> {status}")
         done += 1
     return done
 
 
-def loop(api: Api, folder: Path | None, once: bool) -> None:
+def loop(api: Api, folder: Path | None, once: bool, books=None) -> None:
     while True:
-        n = run_once(api, folder)
+        n = run_once(api, folder, books)
         if once:
             return
         if not n:

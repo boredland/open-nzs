@@ -119,4 +119,15 @@ suggestions for name, birth date and member number, so those scores stay fair. F
 second folder: `kartei sample --purpose train --avoid ../gold --folder ../training ...`,
 then `kartei export-training`.
 
+### Use address books as evidence
+
+```bash
+git worktree add ../data/address-books-branch address-books
+uv run --extra books kartei books --texts ../data/address-books-branch --out ../data/books.sqlite
+uv run --extra books kartei judge --server ... --books ../data/books.sqlite
+uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
+```
+
+What a match may and may not decide: `docs/address-books.md`.
+
 Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).
