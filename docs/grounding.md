@@ -25,6 +25,34 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Closed list of Gaue**, with places per Gau. | Gau, Ortsgruppe | Not measured. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
+## Order on the film, measured (27 December 2026)
+
+100 random reels, 20 frames each, read by GLM-5.3-Flash and Qwen4 35B. Neighbours were
+often over 100 frames apart; once whole reels are read they will be much closer.
+
+**The order:** alphabetical by surname, with ä = ae = a. Names that sound alike are often mixed
+(Heyden, Haidn; Lencke among Lemke). The first three letters lay between those of the nearest
+agreed neighbours in 95-96% of cases.
+
+**Rule tested:** take the longest run of agreed names that is in order, so that single misread
+names drop out. A disputed surname is decided if, by its first three letters, one reading fits
+between its neighbours and the other does not, in both plain and phonetic spelling.
+
+| | Result |
+|---|---|
+| Disputed surnames decided | 298 of 924 (32%) |
+| Blind check of 36 of them on the card | 33 exactly right, 3 where neither reading was exact but the closer one was chosen, 0 wrong |
+| Frames with all main fields settled | 712 before, 770 after, of 1,991 |
+
+**Also finds errors both models share.** 35 agreed surnames did not fit their place. On the 30 that
+could be checked, 28 were misread by both models (König for Hönig, Föckel for Jäckel, Schumann for
+Lehmann), one was a struck-out former name, and only one was right (Lencke). Two
+different model families agreeing is therefore not proof, least of all for typed capitals.
+
+So an agreed surname that is out of order should get another reader. Like all evidence here, the
+order only chooses between readings; it never supplies a name. The assistant (Claude) that wrote
+the rule also did the checking.
+
 ## Web search
 
 - **Not for people.** A search can find the Kern & Vanberg transcription of the same card,
