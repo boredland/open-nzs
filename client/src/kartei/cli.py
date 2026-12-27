@@ -180,11 +180,24 @@ def run_work(args) -> None:
             return
 
 
-def run_judge(args) -> None:
+def admin_api(args) -> work.Api:
     token = os.environ.get("KARTEI_ADMIN_TOKEN")
     if not token:
         raise SystemExit("set KARTEI_ADMIN_TOKEN")
-    api = work.Api(args.server, token)
+    return work.Api(args.server, token)
+
+
+def submit_review(args) -> None:
+    from . import review
+
+    r = review.submit(admin_api(args), args.folder, args.by, open_books(args))
+    print("{answered} images answered in full, {settled} of them settled now".format(**r))
+    if r["do_not_fit"]:
+        print(f"{r['do_not_fit']} left open: the coordinator has other readings than this folder")
+
+
+def run_judge(args) -> None:
+    api = admin_api(args)
     if args.add_reels:
         for i in range(0, len(args.add_reels), 500):
             print(api("/admin/reels", {"reels": args.add_reels[i : i + 500]}))
@@ -215,7 +228,7 @@ def main() -> None:
     s.add_argument("--avoid", type=Path, help="test folder whose reels must not be used")
     s.set_defaults(run=lambda a: gold.sample(a.folder, a.reels, a.count, kind=a.purpose, avoid=a.avoid))
     t = sub.add_parser("export-training", help="turn checked training cards into training data")
-    t.add_argument("folder", type=Path)
+    t.add_argument("folder", type=Path, nargs="+", help="folders of `label` (training) or `review`")
     t.add_argument("--test", type=Path, default=Path("gold"), help="test folder, to rule out overlap")
     t.add_argument("--out", type=Path, required=True)
     t.set_defaults(run=lambda a: print(gold.export_training(a.folder, a.test, a.out)))
@@ -237,6 +250,10 @@ def main() -> None:
     v.add_argument("--port", type=int, default=8766)
     v.add_argument("--no-browser", action="store_true")
     v.set_defaults(run=run_review)
+    y = sub.add_parser("review-submit", help="hand those answers to the coordinator (project owner only)")
+    y.add_argument("--server", required=True)
+    y.add_argument("--by", required=True, help="name to record with the answers")
+    y.set_defaults(run=submit_review)
     k = sub.add_parser("books", help="turn address book texts into a file for --books")
     k.add_argument("--texts", type=Path, required=True, help="checkout of the address-books branch")
     k.add_argument("--out", type=Path, required=True)
@@ -283,11 +300,11 @@ def main() -> None:
     j.add_argument("--push-gold", action="store_true", help="activate fully checked test groups")
     j.add_argument("--setup-only", action="store_true")
     j.set_defaults(run=run_judge)
-    for x in (b, j, q):
+    for x in (b, j, q, y):
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
-    for x in (q, v):
+    for x in (q, v, y):
         x.add_argument("--folder", type=Path, default=Path("review"))
     args = p.parse_args()
     args.run(args)

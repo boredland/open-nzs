@@ -75,7 +75,8 @@ def purpose(folder: Path) -> str:
 
 
 def reels_in(folder: Path) -> set[str]:
-    return {r["reel"] for r in json.loads((folder / "sample.json").read_text())}
+    index = folder / "sample.json"
+    return {r["reel"] for r in json.loads((index if index.exists() else folder / "review.json").read_text())}
 
 
 def sample(folder: Path, reels_csv: Path, count: int, per_reel: int = 4,
@@ -274,39 +275,54 @@ def make_server(folder: Path, port: int, books=None) -> ThreadingHTTPServer:
 # --- training export --------------------------------------------------------
 
 
-def export_training(folder: Path, test: Path, out: Path) -> dict[str, int]:
+def export_training(folders: list[Path], test: Path, out: Path) -> dict[str, int]:
     """Write image/answer pairs in the reader's own output format.
 
+    Takes folders of fully checked cards and of settled fields (`kartei review`). `fields`
+    names what an answer covers: a field that is not listed was not asked, not empty.
     Validation cards come from other reels than training cards."""
-    if purpose(folder) != "train":
-        raise SystemExit(f"{folder} holds test cards; training on them would make scores meaningless")
-    overlap = reels_in(folder) & reels_in(test)
-    if overlap:
-        raise SystemExit(f"reels in both folders: {', '.join(sorted(overlap)[:5])}")
-    store = Store(folder)
+    from . import review
+
+    rows = []
+    for folder in folders:
+        settled = (folder / "review.json").exists()
+        if not settled and purpose(folder) != "train":
+            raise SystemExit(f"{folder} holds test cards; training on them would make scores meaningless")
+        if overlap := reels_in(folder) & reels_in(test):
+            raise SystemExit(f"reels in both folders: {', '.join(sorted(overlap)[:5])}")
+        rows += review.training_rows(folder) if settled else training_rows(folder)
+    # A fully checked frame says more than one of which only some fields were settled.
+    best = {}
+    for r in sorted(rows, key=lambda r: len(r["fields"])):
+        best[r["reel"], r["frame"]] = r
     out.mkdir(parents=True, exist_ok=True)
     counts = {"train": 0, "validation": 0, "corrected_fields": 0}
     files_ = {k: (out / f"{k}.jsonl").open("w") for k in ("train", "validation")}
+    for _, r in sorted(best.items()):
+        # Stable split by reel: a reel keeps its side when more cards are added.
+        split = "validation" if zlib.crc32(r["reel"].encode()) % 10 == 0 else "train"
+        files_[split].write(json.dumps(r, ensure_ascii=False) + "\n")
+        counts[split] += 1
+        counts["corrected_fields"] += len(r["corrections"])
+    for f in files_.values():
+        f.close()
+    return counts
+
+
+def training_rows(folder: Path):
+    store = Store(folder)
     for r in store.rows:
         label = store.label(r["id"])
         if not label:
             continue
-        # Stable split by reel: a reel keeps its side when more cards are added.
-        split = "validation" if zlib.crc32(r["reel"].encode()) % 10 == 0 else "train"
         fixes = []
         for shown in label.get("shown", []) if label["cards"] else []:
             for i, (truth, read) in enumerate(pair_cards(label["cards"], shown[:4])):
                 fixes += [{"card": i, "field": f, "model": read[f], "human": truth.get(f, "")}
                           for f in FIELDS if read.get(f) and not same(f, truth, read)]
-        row = {"image": str((folder / "images" / f"{r['id']}.png").resolve()),
-               "reel": r["reel"], "frame": r["frame"], "by": label.get("by", ""),
+        yield {"image": str((folder / "images" / f"{r['id']}.png").resolve()),
+               "reel": r["reel"], "frame": r["frame"], "by": label.get("by", ""), "fields": list(FIELDS),
                "answer": {"cards": label["cards"]}, "corrections": fixes}
-        files_[split].write(json.dumps(row, ensure_ascii=False) + "\n")
-        counts[split] += 1
-        counts["corrected_fields"] += len(fixes)
-    for f in files_.values():
-        f.close()
-    return counts
 
 
 # --- scoring ----------------------------------------------------------------

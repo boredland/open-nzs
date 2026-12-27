@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
-from kartei import review
+from kartei import gold, review
 
 REEL = "A3340-MFOK-Z0001"
 ID = f"{REEL}-00010"
@@ -93,3 +93,76 @@ def test_page(folder):
         assert json.loads(call("/api/list")[1])[0]["answers"]["no_card"] == []
     finally:
         server.shutdown()
+
+
+def test_answers_become_training_data(folder):
+    build(folder)
+    store, out = review.Store(folder / "review"), folder / "out"
+    assert gold.export_training([folder / "review"], folder / "gold", out)["corrected_fields"] == 0  # not answered yet
+    store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
+    store.save(ID, {"card": 0, "field": "nachname", "value": "Zwang"})  # all models were wrong
+    counts = gold.export_training([folder / "review"], folder / "gold", out)
+    assert counts["train"] + counts["validation"] == 1
+    line = json.loads("".join(p.read_text() for p in out.glob("*.jsonl")))
+    assert line["answer"] == {"cards": [A | {"nachname": "Zwang"}]} and "gau" not in line["fields"]
+    assert {(c["model"], c["human"]) for c in line["corrections"]} == {("Emil", "Erich"), ("Zwarg", "Zwang")}
+    (folder / "gold" / "sample.json").write_text(json.dumps([{"id": "x", "reel": REEL, "frame": 99}]))
+    with pytest.raises(SystemExit, match="both folders"):
+        gold.export_training([folder / "review"], folder / "gold", out)
+
+
+class Coordinator:
+    """Has the three readings of both frames; frame 10 waits for a person."""
+
+    def __init__(self, folder):
+        self.rows = [json.loads(x) for x in (folder / "readings.jsonl").read_text().splitlines()]
+        self.settled, self.waiting = [], [10, 12]
+
+    def __call__(self, path, body=None):
+        if path.startswith("/admin/names/"):
+            return []
+        if path.startswith("/admin/people/"):
+            return [{"id": "t", "frames": [{"frame": n} for n in self.waiting],
+                     "leases": [{"lease": f, "user": f"u-{f}", "family": f} for f in ("glm", "qwen", "moonshot")]}]
+        if path.startswith("/admin/submission/"):
+            fam = path.rsplit("/", 1)[1]
+            found = {str(r["frame"]): {"cards": r["cards"]} for r in self.rows if r["family"] == fam}
+            return {"work": [{"id": "i", "task": "t"}], "data": {"results": {"i": found | {"12": {"cards": [A]}}}}}
+        self.settled.append((path, body))
+        self.waiting = body["open"]
+        return {"status": "human"}
+
+
+def test_answers_go_to_the_coordinator(folder):
+    build(folder)
+    store, api = review.Store(folder / "review"), Coordinator(folder)
+    assert review.submit(api, folder / "review", "me")["settled"] == 0 and not api.settled
+    store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "settled": 1, "do_not_fit": 0}
+    (path, body), = api.settled
+    card, = body["result"]["frames"][10]["cards"]
+    assert path == "/admin/settle/t" and body["open"] == [12] and body["names"] == [(10, "Zwarg")] and body["person"]
+    assert card["vorname"]["status"] == "checked" and card["vorname"]["by"] == "me"
+    assert card["nachname"]["status"] == "agreed"
+    assert review.submit(api, folder / "review", "me")["settled"] == 0  # nothing twice
+
+
+def test_submit_with_other_readings_or_no_card(folder):
+    build(folder)
+    store, api = review.Store(folder / "review"), Coordinator(folder)
+    store.save(ID, {"card": 0, "no_card": True})
+    for r in api.rows:
+        r["cards"] = r["cards"] * 2
+    assert review.submit(api, folder / "review", "me")["do_not_fit"] == 1 and not api.settled
+    api = Coordinator(folder)
+    assert review.submit(api, folder / "review", "me")["settled"] == 1
+    assert api.settled[0][1]["result"]["frames"][10]["cards"] == [] and api.settled[0][1]["names"] == []
+
+
+def test_unreadable_closes_a_field(folder):
+    build(folder)
+    store, api = review.Store(folder / "review"), Coordinator(folder)
+    store.save(ID, {"card": 0, "field": "vorname", "value": "[unclear]"})
+    review.submit(api, folder / "review", "me")
+    card, = api.settled[0][1]["result"]["frames"][10]["cards"]
+    assert card["vorname"]["status"] == "unreadable" and card["vorname"]["value"] is None

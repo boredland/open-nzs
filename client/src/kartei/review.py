@@ -147,6 +147,101 @@ class Store:
         return {}
 
 
+def decided(row: dict, answers: dict) -> list[dict | None] | None:
+    """Main fields per card as {field: (value, by a person)}, None for what is no card front.
+
+    None instead of the list while a question of the frame is still open."""
+    out: list[dict | None] = []
+    for i, card in enumerate(row["cards"]):
+        if i in answers["no_card"]:
+            out.append(None)
+            continue
+        fields = {}
+        for f in CORE:
+            if given := answers["fields"].get(f"{i}.{f}"):
+                fields[f] = (given["value"], True)
+            elif (asked := card["fields"].get(f)) and asked["open"]:
+                return None
+            elif asked:
+                fields[f] = (asked["value"], False)
+        out.append(fields)
+    return out
+
+
+def training_rows(folder: Path):
+    """Frames with every question answered. Values that models agreed on are used as they are."""
+    store = Store(folder)
+    for name, row in store.rows.items():
+        answers = store.answers(name)
+        cards = decided(row, answers)
+        if not cards or not (answers["fields"] or answers["no_card"]):
+            continue
+        fixes = [{"card": int(i), "field": f, "model": shown, "human": given["value"]}
+                 for key, given in answers["fields"].items() for i, f in [key.split(".")]
+                 if int(i) not in answers["no_card"]
+                 for shown in given["shown"] if normalise(f, shown) != normalise(f, given["value"])]
+        yield {"image": str((folder / "images" / f"{name}.png").resolve()), "reel": row["reel"], "frame": row["frame"],
+               "by": "", "fields": list(CORE), "corrections": fixes,
+               "answer": {"cards": [{f: v for f, (v, _) in c.items() if v} for c in cards if c]}}
+
+
+def overlay(result: dict, row: dict, answers: dict, by: str) -> dict | None:
+    """The comparison of a frame with a person's answers put in, or None if they do not fit together."""
+    if len(result["cards"]) != len(row["cards"]):
+        return None
+    cards = []
+    for i, (card, asked) in enumerate(zip(result["cards"], row["cards"])):
+        if i in answers["no_card"]:
+            continue
+        # The same card? Then the readers' values for it are the ones the person was shown.
+        same = [f for f in CORE if f in card and {normalise(f, v) for v in card[f]["readings"].values()}
+                & {normalise(f, v) for v in asked["fields"].get(f, {}).get("choices", [])} - {None}]
+        if not same:
+            return None
+        card = dict(card)
+        for f in CORE:
+            if (given := answers["fields"].get(f"{i}.{f}")) is not None:
+                value = given["value"]
+                card[f] = {"readings": card.get(f, {}).get("readings", {}), "by": by, "saved": given["saved"],
+                           "status": "unreadable" if value == "[unclear]" else "checked",
+                           "value": None if value == "[unclear]" else value}
+        if any(card.get(f, {}).get("status", "checked") not in (*SETTLED, "checked", "unreadable") for f in CORE):
+            return None
+        cards.append(card)
+    return {"agreed": True, "cards": cards}
+
+
+def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
+    """Hand a person's answers to the coordinator. Frames that are settled there already are left alone."""
+    store = Store(folder)
+    answers = {name: store.answers(name) for name in store.rows}
+    ready = {(r["reel"], r["frame"]): name for name, r in store.rows.items()
+             if (answers[name]["fields"] or answers[name]["no_card"]) and decided(r, answers[name]) is not None}
+    done, unfit, cache = 0, 0, {}
+    for reel in sorted({reel for reel, _ in ready}):
+        film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
+        for group in api(f"/admin/people/{reel}"):
+            waiting = [f["frame"] for f in group["frames"]]
+            if not any((reel, n) in ready for n in waiting):
+                continue
+            numbers, readings = judge.fetch(api, group, cache)
+            closed = {}
+            for n, result in judge.compare(numbers, readings, books, film).items():
+                if name := ready.get((reel, n)):
+                    if frame := overlay(result, store.rows[name], answers[name], by):
+                        closed[n] = frame
+                    else:
+                        unfit += 1
+            if closed:
+                names = [(n, c["nachname"]["value"]) for n, f in closed.items() for c in f["cards"]
+                         if c.get("nachname", {}).get("value")]
+                api(f"/admin/settle/{group['id']}", {
+                    "open": [n for n in waiting if n not in closed], "names": names, "person": True,
+                    "result": {"reel": reel, "frames": closed}})
+                done += len(closed)
+    return {"answered": len(ready), "settled": done, "do_not_fit": unfit}
+
+
 def make_server(folder: Path, port: int) -> ThreadingHTTPServer:
     store = Store(folder)
     page = (files("kartei") / "review.html").read_bytes()

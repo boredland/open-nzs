@@ -411,16 +411,22 @@ export class Hub extends DurableObject<Env> {
 			`SELECT reel FROM tasks p WHERE kind = 'prep' AND status = 'done'
 			 AND NOT EXISTS (SELECT 1 FROM finals f WHERE f.reel = p.reel)
 			 AND NOT EXISTS (SELECT 1 FROM tasks o WHERE o.reel = p.reel AND o.kind = 'read' AND o.status = 'open') LIMIT 3`);
-		return reels.map(({ reel }) => ({
-			reel,
-			groups: this.all<{ id: string; frames: string; leases: string }>(
-				`SELECT t.id, t.frames, json_group_array(json_object(
-				   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
-				 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
-				 WHERE t.reel = ? AND t.kind = 'read' AND t.status = 'human' GROUP BY t.id`, reel,
-			).map((t) => ({ id: t.id, frames: JSON.parse(t.frames) as FrameRef[],
-				leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[] })),
-		}));
+		return reels.map(({ reel }) => ({ reel, groups: this.waiting(reel) }));
+	}
+
+	/** Groups of a reel that wait for a person, once the final check can no longer change them. */
+	people(reel: string) {
+		return this.one("SELECT 1 x FROM finals WHERE reel = ?", reel) ? this.waiting(reel) : [];
+	}
+
+	private waiting(reel: string) {
+		return this.all<{ id: string; frames: string; leases: string }>(
+			`SELECT t.id, t.frames, json_group_array(json_object(
+			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
+			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+			 WHERE t.reel = ? AND t.kind = 'read' AND t.status = 'human' GROUP BY t.id`, reel,
+		).map((t) => ({ id: t.id, frames: JSON.parse(t.frames) as FrameRef[],
+			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[] }));
 	}
 
 	/** End the final check of a reel. Settled frames in `reopen` get one more reading, or a person. */

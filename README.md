@@ -142,7 +142,23 @@ uv run kartei review --folder ../data/review     # opens the page in your browse
 Keys: `1`-`9` choose a value, `E` type another, `U` unreadable, `0` nothing written there,
 `B` back, `S` skip. Each answer is saved at once in `answers/`, together with the values that were
 shown, so it can be used for training. Reels with test cards are refused, because suggestions
-for these fields are shown. The coordinator does not take these answers yet.
+for these fields are shown.
+
+To hand the answers to the coordinator (needs `KARTEI_ADMIN_TOKEN`), as often as you like:
+
+```bash
+uv run --extra books kartei review-submit --server ... --by NAME --folder ../data/review --books ../data/books.sqlite
+```
+
+Only images with every question answered are sent, and only if they still wait for a person there.
+Fields are marked `checked` with that name, or `unreadable`. Images that the coordinator has
+already finished are not changed, even if the person's answer differs.
+
+To turn the answers into training data, alone or together with fully checked cards:
+
+```bash
+uv run kartei export-training ../training ../data/review --test ../gold --out ../data/training-export
+```
 
 What a match may and may not decide: `docs/address-books.md`.
 

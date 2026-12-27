@@ -109,7 +109,7 @@ def test_training_export_keeps_corrections(folder, tmp_path):
     row = {"reel": ID[:-6], "frame": 200, "model": "m", "cards": [{"nachname": "Zwang", "vorname": "Erich"}]}
     (folder / "readings.jsonl").write_text(json.dumps(row))
     gold.Store(folder).save(ID, {"status": "ok", "cards": [{"nachname": "Zwarg", "vorname": "Erich"}]})
-    counts = gold.export_training(folder, test, tmp_path / "out")
+    counts = gold.export_training([folder], test, tmp_path / "out")
     assert counts["train"] + counts["validation"] == 1 and counts["corrected_fields"] == 1
     line = json.loads("".join(p.read_text() for p in (tmp_path / "out").glob("*.jsonl")))
     assert line["answer"] == {"cards": [{"nachname": "Zwarg", "vorname": "Erich"}]}
@@ -118,9 +118,9 @@ def test_training_export_keeps_corrections(folder, tmp_path):
 
 def test_test_cards_are_never_exported(folder, tmp_path):
     with pytest.raises(SystemExit, match="test cards"):  # no marker counts as test
-        gold.export_training(folder, folder, tmp_path / "out")
+        gold.export_training([folder], folder, tmp_path / "out")
     (folder / "purpose").write_text("train\n")
     with pytest.raises(SystemExit, match="both folders"):
-        gold.export_training(folder, folder, tmp_path / "out")
+        gold.export_training([folder], folder, tmp_path / "out")
     with pytest.raises(SystemExit, match="--avoid"):
         gold.sample(tmp_path / "new", tmp_path / "none.csv", 4, kind="train")

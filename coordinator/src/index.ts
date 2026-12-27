@@ -163,6 +163,8 @@ app.get("/admin/names/:reel", async (c) => c.json(await hub(c.env).names(c.req.p
 
 app.get("/admin/finished", async (c) => c.json(await hub(c.env).finished()));
 
+app.get("/admin/people/:reel", async (c) => c.json(await hub(c.env).people(c.req.param("reel"))));
+
 app.post("/admin/finish/:reel", async (c) => {
 	const b = await body(c.req.raw);
 	if (!Array.isArray(b.reopen) || !b.reopen.every(Number.isInteger)) fail(400, "reopen must list frames");
@@ -202,7 +204,9 @@ app.post("/admin/settle/:id", async (c) => {
 	if (!Array.isArray(names) || !names.every((n: unknown) => Array.isArray(n) && Number.isInteger(n[0])
 		&& typeof n[1] === "string" && n[1].length <= 200)) fail(400, "names must list [frame, surname]");
 	// One file per round: later rounds hold only the frames that were still open.
-	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}${b.final ? "-final" : ""}.json`, JSON.stringify(b.result));
+	// A person may hand in a group bit by bit, so each time gets its own file.
+	const suffix = b.person ? `-person-${Date.now()}` : b.final ? "-final" : "";
+	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}${suffix}.json`, JSON.stringify(b.result));
 	return c.json({ status: await hub(c.env).settle(task, b.open, names) });
 });
 

@@ -23,6 +23,10 @@ LightOnOCR-3-1B itself (Apache-2.0) avoids that, but needs more training data.
 | [Kurrent 19th century, Bern](https://huggingface.co/datasets/dh-unibe/image-text_kurrent-xix) | general handwriting | MIT, per its card |
 | Hidden test cards (`gold/`) | **measuring only, never training** | not published |
 
+Answers from `kartei review` cover only the four main fields. Each exported row lists its
+`fields`, so training must ask for those and not treat the others as empty. The fields nobody
+disputed on such a card come from agreeing models, not from a person.
+
 `kartei export-training` refuses test cards and any reel that also appears in the test set.
 
 ## Release cycle

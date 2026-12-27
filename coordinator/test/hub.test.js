@@ -255,7 +255,15 @@ test("final check of a finished reel", async () => {
 	assert.deepEqual(await read(o, "glm"), [all[1]]); // someone else, only that frame
 	const [again] = await mine("ready");
 	assert.deepEqual([again.final, again.frames.map((f) => f.frame), again.leases.length], [1, [all[1]], 3]);
-	assert.equal((await admin(`settle/${again.id}`, { open: [], names: [[all[1], "Zweck"]], result: {} })).json.status, "done");
+	assert.equal((await admin(`settle/${again.id}`, { open: [all[1]], result: {} })).json.status, "open");
+	const people = async () => (await admin(`people/${reel}`)).json;
+	assert.deepEqual(await people(), []); // a fourth model comes first
+	assert.deepEqual(await read(await user("pia"), "claude"), [all[1]]);
+	assert.equal((await admin(`settle/${again.id}`, { open: [all[1]], result: {} })).json.status, "human");
+	const [group] = await people();
+	assert.deepEqual([group.id, group.frames.map((f) => f.frame), group.leases.length], [again.id, [all[1]], 4]);
+	assert.equal((await admin(`settle/${again.id}`, { open: [], names: [[all[1], "Zweck"]], person: true, result: {} })).json.status, "done");
+	assert.deepEqual(await people(), []);
 	assert.equal((await admin(`names/${reel}`)).json.length, 4);
 	assert.equal((await mine("finished")).length, 0); // no endless rounds
 });
