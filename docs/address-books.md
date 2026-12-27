@@ -37,6 +37,29 @@ different street name is not evidence against a match.
 - **Rate common names low.** "Müller, Karl, Berlin" matches somebody in any book. Weight a
   match by how rare it is: name plus street plus occupation is strong, name alone is weak.
 
+## First trial (27 December 2026)
+
+Cards from our 304 test images with an address in a town for which we had a usable book of
+1930-45: only 6 people. Each was looked up by similar surname, first name, street and house
+number, then compared with the card itself.
+
+| Outcome | People |
+|---|---|
+| Name, street and number all match; for one it settled a disputed surname, for another swapped names | 3 |
+| Found by eye: same name and trade, but another house number or street | 2 |
+| Not found | 1 |
+
+- **For one of the two found by eye, both models had misread the street,** and only the book
+  shows the right one. So search by name first, and never require the street to match.
+- **Chance matches:** the same names at random real addresses matched with first name in 9 of
+  5,160 tries (0.2%), and by similar surname alone in 307 (6%). Only the full match is evidence.
+- **Berlin:** of about a dozen people, the 1925 and 1926 books confirmed none in full; for one,
+  a namesake lived at the same address. The books are too early and the text too poor.
+- **Badly read books still help:** one match came from a book with misread Fraktur, because the
+  comparison tolerates wrong letters.
+
+Six people are far too few for a rate. Repeat this with more cards before anything relies on it.
+
 ## Order of work
 
 1. Structured entries already typed by volunteers (CompGen, about 14 million). Ask CompGen
