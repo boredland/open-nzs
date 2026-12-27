@@ -227,8 +227,8 @@ app.post("/admin/settle/:id", async (c) => {
 	if (!Array.isArray(b.open) || !b.open.every(Number.isInteger)) fail(400, "open must list frames");
 	const [names, checked] = [pairs(b.names), pairs(b.checked)];
 	// One file per round: later rounds hold only the frames that were still open.
-	// A person may hand in a group bit by bit, so each time gets its own file.
-	const suffix = checked.length ? `-person-${Date.now()}` : b.final ? "-final" : "";
+	// A person or the order on film may finish a group bit by bit, so each time gets its own file.
+	const suffix = checked.length ? `-person-${Date.now()}` : b.final ? `-final-${Date.now()}` : "";
 	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}${suffix}.json`, JSON.stringify(b.result));
 	return c.json({ status: await hub(c.env).settle(task, b.open, names, checked) });
 });

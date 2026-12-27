@@ -156,6 +156,13 @@ Only images with every question answered are sent. Fields are marked `checked` w
 answer later, hand the answers in again: only what changed is sent. Finished images of a reel can
 be corrected once its final check is done.
 
+Every answer also makes the order on film clearer. Waiting images that this decides are finished
+by the same command, without a person.
+
+Afterwards, run `review-build` again with `--server ...`. The page then asks exactly what the
+coordinator still has open, plus the few finished images whose readings no longer clearly agree.
+Answers stay, and an image you have started gets any question that was missing.
+
 To turn the answers into training data, alone or together with fully checked cards:
 
 ```bash

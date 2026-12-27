@@ -73,7 +73,44 @@ def questions(frame: str, result: dict) -> list[dict]:
     return cards
 
 
-def build(folder: Path, readings: list[Path], images: Path, test: Path, books=None) -> dict[str, int]:
+def add_choices(result: dict, more: dict) -> dict:
+    """Offer values from readings the coordinator does not have. What is open stays its decision."""
+    if len(result["cards"]) != len(more["cards"]):
+        return result
+    cards = []
+    for card, extra in zip(result["cards"], more["cards"]):
+        def values(c, f):
+            return {normalise(f, v) for v in c.get(f, {}).get("readings", {}).values()} - {None}
+        if any(values(card, f) & values(extra, f) for f in CORE):  # the same card
+            card = card | {f: card[f] | {"readings": card[f]["readings"] | {("more", u): v for u, v in extra[f]["readings"].items()}}
+                           for f in CORE if f in card and f in extra}
+        cards.append(card)
+    return result | {"cards": cards}
+
+
+def on_coordinator(api, reel: str, frames: list[int], books) -> tuple[Film, dict[int, dict], set[int]]:
+    """Surnames, comparisons and waiting frames of a reel as the coordinator has them now."""
+    film, cache, results = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True), {}, {}
+    waiting = api(f"/admin/people/{reel}")
+    for group in waiting + api(f"/admin/closed/{reel}", {"frames": frames}):
+        numbers, readings = judge.fetch(api, group, cache)
+        results |= judge.compare(numbers, readings, books, film)
+    return film, results, {f["frame"] for g in waiting for f in g["frames"]}
+
+
+def ask_more(row: dict, result: dict, answers: dict) -> None:
+    """Open the fields of a started frame that the coordinator still needs. What was asked stays."""
+    now = questions(row["id"], result)
+    if len(now) != len(row["cards"]):
+        return
+    for i, (card, new) in enumerate(zip(row["cards"], now)):
+        for f, q in new["fields"].items():
+            if q["open"] and i not in answers["no_card"] and f"{i}.{f}" not in answers["fields"]:
+                card["fields"][f] = q
+
+
+def build(folder: Path, readings: list[Path], images: Path, test: Path, books=None, api=None) -> dict[str, int]:
+    """Collect the questions. With `api` they are what the coordinator still has open."""
     import cv2
 
     reels: dict = defaultdict(lambda: defaultdict(dict))
@@ -99,6 +136,15 @@ def build(folder: Path, readings: list[Path], images: Path, test: Path, books=No
                 for fam in sorted({fam for f in frames.values() for fam in f})]
         film = Film(judge.surnames(judge.compare(numbers, seen)), True)
         results = {f"{reel}-{n:05d}": (n, r) for n, r in judge.compare(numbers, seen, books, film).items() if r["cards"]}
+        if api:
+            film, there, waiting = on_coordinator(api, reel, numbers, books)
+            for name, (n, mine) in list(results.items()):
+                if n in there:
+                    results[name] = n, add_choices(there[n], mine)
+            for row in rows:
+                if row["reel"] == reel and row["frame"] in waiting and row["id"] in results:
+                    answers = json.loads((folder / "answers" / f"{row['id']}.json").read_text())
+                    ask_more(row, results[row["id"]][1], answers)
         todo = [name for name in results if name not in kept]
         with ThreadPoolExecutor(6) as pool:
             starts = pool.map(lambda name: views(cv2.imread(str(folder / "images" / f"{name}.png"), 0),
@@ -222,19 +268,23 @@ def overlay(result: dict, row: dict, answers: dict, by: str) -> dict | None:
 
 def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
     """Hand a person's answers to the coordinator: for frames that wait for a person and, as
-    corrections, for finished ones. An answer that was handed in before is not sent again."""
+    corrections, for finished ones. An answer that was handed in before is not sent again.
+
+    Every answer also tells more about the order on film. Waiting frames that nobody has started
+    and that need no person any more are finished as in the final check."""
     store = Store(folder)
     answers = {name: store.answers(name) for name in store.rows}
+    started = {name for name, a in answers.items() if a["fields"] or a["no_card"]}
     ready: dict[str, dict[int, str]] = defaultdict(dict)
     partly = 0
     for name, r in store.rows.items():
-        if not (answers[name]["fields"] or answers[name]["no_card"]):
+        if name not in started:
             continue
         if decided(r, answers[name]) is None:
             partly += 1
         else:
             ready[r["reel"]][r["frame"]] = name
-    count = {"answered": sum(map(len, ready.values())), "partly": partly, "settled": 0, "corrected": 0, "do_not_fit": 0}
+    count = {"answered": sum(map(len, ready.values())), "partly": partly, "settled": 0, "alone": 0, "corrected": 0, "do_not_fit": 0}
     cache: dict = {}
     for reel, frames in sorted(ready.items()):
         film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
@@ -262,6 +312,15 @@ def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
             else:
                 api(f"/admin/correct/{group['id']}", body)
             count[what] += len(closed)
+        film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
+        for group in api(f"/admin/people/{reel}"):
+            numbers, readings = judge.fetch(api, group, cache)
+            good = {n: r for n, r in judge.compare(numbers, readings, books, film).items()
+                    if r["agreed"] and f"{reel}-{n:05d}" not in started}
+            if good:
+                api(f"/admin/settle/{group['id']}", {"open": [n for n in numbers if n not in good], "final": True,
+                    "names": judge.surnames(good), "result": {"reel": reel, "frames": good}})
+                count["alone"] += len(good)
     return count
 
 

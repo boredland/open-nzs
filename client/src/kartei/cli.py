@@ -125,7 +125,8 @@ def build_review(args) -> None:
     from . import review
 
     print("{images} images with {questions} open questions, {finished} finished images".format(
-        **review.build(args.folder, args.readings, args.images, args.test, open_books(args))))
+        **review.build(args.folder, args.readings, args.images, args.test, open_books(args),
+                       admin_api(args) if args.server else None)))
 
 
 def run_review(args) -> None:
@@ -192,6 +193,8 @@ def submit_review(args) -> None:
 
     r = review.submit(admin_api(args), args.folder, args.by, open_books(args))
     print("{answered} images answered in full, {settled} settled now, {corrected} finished ones confirmed or corrected".format(**r))
+    if r["alone"]:
+        print(f"{r['alone']} more finished without a person: the order on film decides them now")
     if r["partly"]:
         print(f"{r['partly']} not sent: some of their questions are still open")
     if r["do_not_fit"]:
@@ -247,6 +250,7 @@ def main() -> None:
     q.add_argument("--readings", type=Path, nargs="+", required=True, help="readings.jsonl files; later ones win")
     q.add_argument("--images", type=Path, required=True)
     q.add_argument("--test", type=Path, default=Path("gold"), help="test folder, whose reels are refused")
+    q.add_argument("--server", help="ask what this coordinator still has open (project owner only)")
     q.set_defaults(run=build_review)
     v = sub.add_parser("review", help="open the local page for settling those fields")
     v.add_argument("--port", type=int, default=8766)

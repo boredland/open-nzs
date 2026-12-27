@@ -129,10 +129,10 @@ class Coordinator:
         if path.startswith("/admin/submission/"):
             fam = path.rsplit("/", 1)[1]
             found = {str(r["frame"]): {"cards": r["cards"]} for r in self.rows if r["family"] == fam}
-            return {"work": [{"id": "i", "task": "t"}], "data": {"results": {"i": found | {"12": {"cards": [A]}}}}}
+            return {"work": [{"id": "i", "task": "t"}], "data": {"results": {"i": found | {"12": {"cards": [A | {"vorname": fam}]}}}}}
         self.settled.append((path, body))
         self.waiting = body.get("open", self.waiting)
-        self.versions |= dict(body["checked"])
+        self.versions |= dict(body.get("checked", []))
         return {}
 
     def group(self, frames):
@@ -145,13 +145,13 @@ def test_answers_go_to_the_coordinator(folder):
     store, api = review.Store(folder / "review"), Coordinator(folder)
     assert review.submit(api, folder / "review", "me")["settled"] == 0 and not api.settled
     store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
-    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 1, "corrected": 0, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 1, "alone": 0, "corrected": 0, "do_not_fit": 0}
     (path, body), = api.settled
     card, = body["result"]["frames"][10]["cards"]
     assert path == "/admin/settle/t" and body["open"] == [12] and body["names"] == [(10, "Zwarg")] and body["checked"][0][0] == 10
     assert card["vorname"]["status"] == "checked" and card["vorname"]["by"] == "me"
     assert card["nachname"]["status"] == "agreed"
-    again = {"answered": 1, "partly": 0, "settled": 0, "corrected": 0, "do_not_fit": 0}
+    again = {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "corrected": 0, "do_not_fit": 0}
     assert review.submit(api, folder / "review", "me") == again and len(api.settled) == 1  # nothing twice
     store.save(ID, {"card": 0, "field": "vorname", "value": "Emil"})  # changed their mind
     assert review.submit(api, folder / "review", "me") == again | {"corrected": 1}
@@ -162,7 +162,7 @@ def test_finished_frames_can_be_corrected(folder):
     build(folder)
     store, api = review.Store(folder / "review"), Coordinator(folder)
     store.save(f"{REEL}-00011", {"card": 0, "field": "nachname", "value": "Zwang"})
-    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 0, "corrected": 1, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "corrected": 1, "do_not_fit": 0}
     (path, body), = api.settled
     assert path == "/admin/correct/t" and body["names"] == [(11, "Zwang")]
     assert body["result"]["frames"][11]["cards"][0]["nachname"]["value"] == "Zwang"
@@ -187,3 +187,37 @@ def test_unreadable_closes_a_field(folder):
     review.submit(api, folder / "review", "me")
     card, = api.settled[0][1]["result"]["frames"][10]["cards"]
     assert card["vorname"]["status"] == "unreadable" and card["vorname"]["value"] is None
+
+
+def test_questions_follow_the_coordinator(folder):
+    api = Coordinator(folder)
+    for r in api.rows:  # over there the first name is settled and the birth date open, with a reading less
+        r["cards"] = [r["cards"][0] | {"vorname": "Erich", "geb_datum": {"glm": "14.4.02", "qwen": "14.4.07"}.get(r["family"], "[unclear]")}] if r["frame"] == 10 else r["cards"]
+
+    def make():
+        return review.build(folder / "review", [folder / "readings.jsonl"], folder / "png", folder / "gold", api=api)
+
+    def fields():
+        row = next(r for r in json.loads((folder / "review" / "review.json").read_text()) if r["id"] == ID)
+        return row["cards"][0]["fields"]
+
+    build(folder)
+    review.Store(folder / "review").save(ID, {"card": 0, "field": "vorname", "value": "Emil"})
+    assert review.submit(api, folder / "review", "me")["do_not_fit"] == 1  # nobody asked for the birth date
+    make()  # a started frame gets the missing question and keeps the other
+    assert fields()["vorname"]["open"] and fields()["geb_datum"]["open"]
+    assert review.submit(api, folder / "review", "me")["partly"] == 1
+    (folder / "review" / "answers" / f"{ID}.json").unlink()
+    make()  # a new one only asks what is open there, but offers every value
+    assert [f for f, q in fields().items() if q["open"]] == ["geb_datum"]
+    assert sorted(fields()["geb_datum"]["choices"]) == ["14.4.02", "14.4.07"] and "Emil" in fields()["vorname"]["choices"]
+
+
+def test_what_needs_no_person_is_finished(folder):
+    build(folder)
+    store, api = review.Store(folder / "review"), Coordinator(folder)
+    api.waiting = [10, 11, 12]
+    store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
+    counts = review.submit(api, folder / "review", "me")
+    assert counts["settled"] == 1 and counts["alone"] == 1 and api.waiting == [12]
+    assert api.settled[-1][1]["final"] and set(api.settled[-1][1]["result"]["frames"]) == {11}
