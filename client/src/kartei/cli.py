@@ -6,11 +6,12 @@ import argparse
 import asyncio
 import json
 import threading
+import webbrowser
 from pathlib import Path
 
 import pypdfium2
 
-from . import imaging, reader
+from . import gold, imaging, reader
 from .nara import HttpRangeFile, reel_url
 
 
@@ -68,6 +69,60 @@ def read(args) -> None:
     print(f"done: {len(todo) - failed} read, {failed} failed -> {args.out}")
 
 
+def read_gold(args) -> None:
+    """Read all sampled test cards with one model, as suggestions and for scoring."""
+    import cv2
+
+    out_path = args.folder / "readings.jsonl"
+    done = set()
+    for line in out_path.read_text().splitlines() if out_path.exists() else []:
+        r = json.loads(line)
+        if r["model"] == args.model and "error" not in r:
+            done.add((r["reel"], r["frame"]))
+    rows = [r for r in json.loads((args.folder / "sample.json").read_text())
+            if (r["reel"], r["frame"]) not in done]
+    print(f"{len(rows)} cards to read, {len(done)} already done")
+    if not rows:
+        return
+    backend = reader.make_backend(args.backend, args.model, args.base_url)
+    failed = 0
+    with out_path.open("a") as out:
+
+        def save(row):
+            nonlocal failed
+            failed += "error" in row
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            out.flush()
+
+        def load(r):
+            return cv2.imread(str(args.folder / "images" / f"{r['id']}.png"), cv2.IMREAD_GRAYSCALE)
+
+        frames = [((r["reel"], r["frame"]), lambda r=r: load(r)) for r in rows]
+        asyncio.run(reader.read_all(backend, None, frames, save))
+    print(f"done: {len(rows) - failed} read, {failed} failed")
+
+
+def label(args) -> None:
+    server = gold.make_server(args.folder, args.port)
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"open {url}  (Ctrl+C to stop; every card is saved as you go)", flush=True)
+    if not args.no_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+def score(args) -> None:
+    for model, cells in gold.score(args.folder).items():
+        print(model)
+        for f in gold.FIELDS:
+            if f in cells:
+                right, n = cells[f]
+                print(f"  {f:16}{100 * right / n:6.1f}%  ({right}/{n})")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="kartei")
     sub = p.add_subparsers(required=True)
@@ -81,5 +136,30 @@ def main() -> None:
     r.add_argument("--out", type=Path, default=Path("readings.jsonl"))
     r.add_argument("--dry-run", action="store_true", help="prepare images but send nothing")
     r.set_defaults(run=read)
+
+    s = sub.add_parser("sample", help="draw random test cards for hand checking")
+    s.add_argument("--reels", type=Path, required=True, help="catalog/reels.csv")
+    s.add_argument("--count", type=int, default=300)
+    s.add_argument("--purpose", choices=["test", "train"], default="test")
+    s.add_argument("--avoid", type=Path, help="test folder whose reels must not be used")
+    s.set_defaults(run=lambda a: gold.sample(a.folder, a.reels, a.count, kind=a.purpose, avoid=a.avoid))
+    t = sub.add_parser("export-training", help="turn checked training cards into training data")
+    t.add_argument("folder", type=Path)
+    t.add_argument("--test", type=Path, default=Path("gold"), help="test folder, to rule out overlap")
+    t.add_argument("--out", type=Path, required=True)
+    t.set_defaults(run=lambda a: print(gold.export_training(a.folder, a.test, a.out)))
+    g = sub.add_parser("read-gold", help="read the test cards with a model")
+    g.add_argument("--backend", choices=["local", "openai", "doubleword"], default="local")
+    g.add_argument("--model", required=True)
+    g.add_argument("--base-url")
+    g.set_defaults(run=read_gold)
+    b = sub.add_parser("label", help="open the local page for checking cards")
+    b.add_argument("--port", type=int, default=8765)
+    b.add_argument("--no-browser", action="store_true")
+    b.set_defaults(run=label)
+    c = sub.add_parser("score", help="compare model readings with the checked cards")
+    c.set_defaults(run=score)
+    for x in (s, g, b, c):
+        x.add_argument("--folder", type=Path, default=Path("gold"))
     args = p.parse_args()
     args.run(args)

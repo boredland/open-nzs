@@ -23,6 +23,7 @@ publish it as open data and searchable DjVu files.
   field comparison rules, card reader
 - `catalog/reels.csv`: all 5,443 known reels
 - `tools/`: maintenance scripts
+- `docs/model.md`: plan for training and releasing a small card-reading model
 
 ## Development
 
@@ -46,5 +47,18 @@ uv run --extra doubleword kartei read A3340-MFOK-Z0097 200-216 \
 
 Add `--dry-run` to prepare the images without sending anything. Keep a batch run
 open until it finishes: results still in flight are lost if it stops.
+
+### Check cards by hand
+
+```bash
+cd client
+uv run kartei sample --reels ../catalog/reels.csv --count 300 --folder ../gold
+uv run kartei label --folder ../gold     # opens the page in your browser
+uv run kartei score --folder ../gold     # accuracy of each model, per field
+```
+
+`gold/` holds hidden test cards: never commit or train on it. For training data, use a
+second folder: `kartei sample --purpose train --avoid ../gold --folder ../training ...`,
+then `kartei export-training`.
 
 Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).

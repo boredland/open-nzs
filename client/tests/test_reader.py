@@ -109,6 +109,7 @@ def test_doubleword_uses_the_24h_batch_tier(api, monkeypatch):
 def test_families():
     assert reader.family("google/gemma-4-31B-it") == reader.family("gemini-3.1-flash-lite")
     assert reader.family("Qwen/Qwen4-35B-A3B-FP8") == "qwen"
+    assert reader.family("kurrent-transcriber-1b") == reader.family("LightOnOCR-3-1B")
     with pytest.raises(ValueError):
         reader.family("mystery-7b")
 

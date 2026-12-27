@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check cards</title>
+<style>
+:root{--bg:#f4f4f1;--panel:#fff;--ink:#1d1f21;--dim:#62676d;--line:#d4d6d2;--accent:#1f5f8b;--ok:#2d6a43;--warn:#8a4b00;--warnbg:#fff3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#191b1d;--panel:#232629;--ink:#e8e9ea;--dim:#a0a6ac;--line:#3b4045;--accent:#7dbce8;--ok:#82c99b;--warn:#f2bd72;--warnbg:#3a2d17}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template:auto 1fr/1fr 440px;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+header{grid-column:1/-1;display:flex;gap:14px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bar{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+#fill{height:100%;background:var(--ok);width:0}
+#view{overflow:hidden;position:relative;cursor:grab;touch-action:none;background:#777}
+#view:active{cursor:grabbing}
+#img{position:absolute;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+#hint{position:absolute;left:10px;bottom:10px;padding:3px 8px;border-radius:4px;background:#000a;color:#fff;font-size:13px;pointer-events:none}
+form{overflow:auto;padding:12px 16px;background:var(--panel);border-left:1px solid var(--line)}
+fieldset{border:0;margin:0 0 14px;padding:0}
+legend{font-weight:650;padding:0 0 4px;width:100%;display:flex;justify-content:space-between}
+.row{display:grid;grid-template-columns:100px 1fr auto;gap:3px 6px;margin-bottom:6px;align-items:center}
+.row label{color:var(--dim)}
+input,textarea{width:100%;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.flag input{border-color:var(--warn);background:var(--warnbg)}
+.chips:empty{display:none}
+.unclear{padding:5px 10px}
+.chips{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button{padding:1px 7px;font-size:13px}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.main{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-12px;padding:10px 0;background:var(--panel)}
+#msg{min-height:1.4em;color:var(--warn);flex-basis:100%}
+.help{color:var(--dim);font-size:13px;margin:0 0 12px}
+@media(max-width:900px){body{grid-template:auto 45vh 1fr/1fr;height:auto}form{border-left:0}}
+</style>
+<header>
+  <strong>Check cards</strong><span id="name"></span>
+  <div id="bar"><div id="fill"></div></div><span id="count"></span>
+  <button type="button" id="prev">Back</button><button type="button" id="next">Skip</button>
+</header>
+<div id="view"><img id="img" alt="Scanned card"><div id="hint">Scroll to zoom, drag to move, double-click to fit</div></div>
+<form id="form" autocomplete="off">
+  <p class="help">Type exactly what is on the card. Leave a field blank if the card has nothing there, and use <b>?</b> if there is writing you can't read. If the address was changed, enter the first one. Suggestions come from models and are often wrong.</p>
+  <div id="cards"></div>
+  <button type="button" id="add">Add second card</button>
+  <div class="row" style="margin-top:12px"><label for="note">Note</label><input id="note" style="grid-column:2/-1"></div>
+  <div class="actions">
+    <span id="msg" role="status"></span>
+    <button class="main" id="save">Save and next (Ctrl+Enter)</button>
+    <button type="button" id="none">No card here</button>
+  </div>
+</form>
+<script>
+const FIELDS=[["nachname","Surname"],["vorname","First name"],["geb_datum","Birth date"],["geb_ort","Birthplace"],["beruf_stand","Occupation"],["nsdap_mitgl_nr","Member no."],["aufn_beantragt","Applied on"],["aufn_eingetr","Admitted on"],["wohnort","Residence"],["strasse","Street"],["hausnummer","House no."],["ortsgr","Ortsgruppe"],["gau","Gau"]];
+const WHY={unreadable_date:"is not a date I can read",under_18_in_1945:"means under 18 in 1945",birth_too_early:"is very early",outside_party_years:"is outside 1919-1945",joined_under_17:"means they joined before 17",too_many_digits:"has too many digits"};
+const $=id=>document.getElementById(id),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+let list=[],pos=0,readings=[],confirmed=false,dirty=false,busy=false;
+const api=async(u,b)=>{const r=await fetch(u,b&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j};
+const changed=()=>{dirty=true;confirmed=false};
+function addCard(values={}){
+  const n=$("cards").children.length,box=el("fieldset"),head=el("legend",{},n?"Lower card":"Card");
+  if(n)head.append(el("button",{type:"button",textContent:"Remove",onclick:()=>{box.remove();changed();sync()}}));
+  box.append(head);
+  for(const [key,name] of FIELDS){
+    const id=`f${n}_${key}`,input=el("input",{id,value:values[key]||"",spellcheck:false,oninput:changed});input.dataset.key=key;
+    const chips=el("div",{className:"chips"}),seen=new Set(["[unclear]"]);
+    const set=v=>{input.value=v;changed();const all=[...document.querySelectorAll("[data-key]")];(all[all.indexOf(input)+1]||$("save")).focus()};
+    for(const cards of readings){const v=cards[n]?.[key];if(v&&!seen.has(v)){seen.add(v);chips.append(el("button",{type:"button",tabIndex:-1,textContent:v,onclick:()=>set(v)}))}}
+    const unclear=el("button",{type:"button",className:"unclear",tabIndex:-1,textContent:"?",title:"There is writing, but I can't read it",onclick:()=>set("[unclear]")});
+    box.append(el("div",{className:"row"},el("label",{htmlFor:id,textContent:name}),input,unclear,chips));
+  }
+  $("cards").append(box);sync();
+}
+const sync=()=>{$("add").hidden=$("cards").children.length>1};
+const collect=()=>[...$("cards").children].map(b=>Object.fromEntries([...b.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value.trim()]).filter(x=>x[1])));
+async function show(i){
+  if(dirty&&!confirm("Leave this card without saving?"))return;
+  pos=Math.max(0,Math.min(i,list.length-1));const c=list[pos];
+  const d=await api("/api/card/"+c.id);readings=d.readings;
+  $("cards").replaceChildren();$("msg").textContent=d.label?.status==="no_card"?"Marked as: no card here":"";
+  const saved=d.label?.cards?.length?d.label.cards:Array(Math.min(2,Math.max(1,...readings.map(r=>r.length)))).fill({});
+  saved.forEach(x=>addCard(x));$("note").value=d.label?.note||"";
+  $("img").onload=fit;$("img").src="/image/"+c.id;$("name").textContent=c.id;dirty=confirmed=false;
+  const done=list.filter(x=>x.done).length;$("count").textContent=`${done} of ${list.length} checked`;$("fill").style.width=100*done/list.length+"%";
+  $("form").scrollTop=0;document.querySelector("[data-key]").focus({preventScroll:true});
+}
+async function save(status){
+  if(busy)return;busy=true;
+  try{
+    const c=list[pos],r=await api("/api/card/"+c.id,{status,cards:status==="ok"?collect():[],note:$("note").value,confirmed});
+    if(!r.saved){
+      const out=[];document.querySelectorAll(".flag").forEach(x=>x.classList.remove("flag"));
+      r.flags.forEach((f,i)=>{for(const k in f){const inp=$("cards").children[i].querySelector(`[data-key=${k}]`);inp.parentNode.classList.add("flag");out.push(`"${inp.value}" ${WHY[f[k]]||f[k]}`)}});
+      $("msg").textContent=out.join("; ")+". Please look again, then save once more to keep it.";confirmed=true;return;
+    }
+    c.done=true;dirty=false;
+    const order=[...list.keys()].map(k=>(pos+1+k)%list.length),nx=order.find(k=>!list[k].done);
+    if(nx===undefined){await show(pos);$("msg").textContent="All cards are checked. Thank you!"}else await show(nx);
+  }catch(e){$("msg").textContent="Not saved: "+e.message}finally{busy=false}
+}
+let z=1,x=0,y=0,drag=null;const view=$("view"),img=$("img"),draw=()=>img.style.transform=`translate(${x}px,${y}px) scale(${z})`;
+function fit(){z=Math.min(view.clientWidth/img.naturalWidth,view.clientHeight/img.naturalHeight);x=(view.clientWidth-img.naturalWidth*z)/2;y=(view.clientHeight-img.naturalHeight*z)/2;draw()}
+view.addEventListener("wheel",e=>{e.preventDefault();const r=view.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,k=Math.min(6,Math.max(.1,z*Math.exp(-e.deltaY*.0015)))/z;x=px-(px-x)*k;y=py-(py-y)*k;z*=k;draw()},{passive:false});
+view.onpointerdown=e=>{drag=[e.clientX-x,e.clientY-y];view.setPointerCapture(e.pointerId)};view.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];draw()}};view.onpointerup=view.onpointercancel=()=>drag=null;view.ondblclick=fit;addEventListener("resize",fit);
+$("form").onsubmit=e=>{e.preventDefault();save("ok")};$("none").onclick=()=>save("no_card");$("add").onclick=()=>{addCard();changed()};$("note").oninput=changed;
+$("prev").onclick=()=>show(pos-1);$("next").onclick=()=>show(pos+1);
+addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();save("ok")}else if(e.key==="Enter"&&e.target.dataset?.key){e.preventDefault();const a=[...document.querySelectorAll("[data-key]")];(a[a.indexOf(e.target)+1]||$("save")).focus()}});
+addEventListener("beforeunload",e=>{if(dirty)e.preventDefault()});
+api("/api/list").then(l=>{list=l;const i=l.findIndex(c=>!c.done);return show(i<0?0:i)}).catch(e=>$("msg").textContent="Could not load: "+e.message);
+</script>

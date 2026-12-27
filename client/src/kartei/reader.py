@@ -47,7 +47,7 @@ DOUBLEWORD_URL = "https://api.doubleword.ai/v1"
 FAMILIES = {
     "gemma": "google", "gemini": "google", "qwen": "qwen", "mistral": "mistral",
     "pixtral": "mistral", "glm": "glm", "minimax": "minimax", "kimi": "moonshot",
-    "internvl": "internvl", "gpt": "openai", "claude": "anthropic",
+    "internvl": "internvl", "lighton": "lighton", "kurrent": "lighton", "gpt": "openai", "claude": "anthropic",
 }
 
 
@@ -165,13 +165,16 @@ async def read_frame(backend: Backend, reel: str, frame: int, img: np.ndarray) -
 
 
 async def read_all(backend: Backend, reel: str, frames, on_result) -> None:
-    """Read (frame, image) pairs; `on_result` runs as each one arrives."""
+    """Read (frame, image) pairs; `on_result` runs as each one arrives.
+
+    With reel=None each frame is a (reel, frame) pair."""
     slots = asyncio.Semaphore(backend.concurrency)
 
     async def one(frame, load):
         async with slots:
             img = await asyncio.to_thread(load)
-            on_result(await read_frame(backend, reel, frame, img))
+            r, n = (reel, frame) if reel else frame
+            on_result(await read_frame(backend, r, n, img))
 
     try:
         await asyncio.gather(*(one(f, load) for f, load in frames))
