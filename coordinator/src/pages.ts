@@ -16,7 +16,7 @@ h1{font-size:28px;margin:0 0 6px}h2{font-size:20px;margin:36px 0 8px}p{margin:0 
 .dim{color:var(--dim)}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid var(--line)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0 6px}.bar div{height:100%;background:var(--bar)}
-code{font-size:15px}
+code{font-size:15px}a{color:var(--bar)}
 </style></head><body>
 <h1>Reading the NSDAP card index together</h1>
 <p>Volunteers re-read 12 million membership cards, so that errors in the existing open transcription can be found and fixed. A value counts only when independent readers agree.</p>
