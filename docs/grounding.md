@@ -147,6 +147,25 @@ about half were real misreadings, mostly a pale digit that was dropped. 41 numbe
 by the date. The number of finished frames hardly changes (1,795 before, 1,773 after): the
 check finds errors, it does not save readings.
 
+## A fourth reader for what stays open
+
+With the number check, the replay of the complete reel ends at 1,199 of 2,155 finished frames
+(1,224 without it). 100 random frames that three models had left open were read by Claude
+Sonnet 5.6 through a subscription (`--backend claude`): no failures, 255 seconds, about 3,800
+tokens in and 500 out per frame. Judged with the film order of the finished reel:
+
+| | Three readers | With Sonnet |
+|---|---|---|
+| Finished, of 100 open frames | 1 | 48 |
+
+At that rate the reel would reach about three quarters. Of the 52 still open, 36 lack one field,
+most often the first name.
+
+Blind check of 16 newly finished frames (26 cards, 103 main fields): two wrong. A handwritten
+number 9100408 was read as 3100408 by two models, and three models read Paul as Emil (Sonnet did not). One more
+card shows a struck-out number and a new one, and the struck-out one was taken. The prompt
+does not say yet which of the two counts. One further number was too worn to judge.
+
 ## Web search
 
 - **Not for people.** A search can find the Kern & Vanberg transcription of the same card,
