@@ -22,12 +22,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 AGENT = "kartei-tools/0.1"
 MIN_FREE = 100 << 30  # never fill the disk
-MAX_BOOK = 1 << 30
+MAX_BOOK = 3 << 30
 
 
 class Refused(Exception):
@@ -126,11 +127,13 @@ def save(r, path: Path, zipped: bool) -> int:
         raise SystemExit("disk space is getting low")
     tmp, size = path.with_suffix(".part"), 0
     want = int(r.headers.get("Content-Length") or 0)
+    if want > MAX_BOOK:
+        raise ValueError("larger than 3 GB")
     with (gzip.open if zipped else open)(tmp, "wb") as f:
         while chunk := r.read(1 << 20):
             size += len(chunk)
             if size > MAX_BOOK:
-                raise ValueError("larger than 1 GB")
+                raise ValueError("larger than 3 GB")
             f.write(chunk)
     if want and not r.headers.get("Content-Encoding") and size != want:
         raise OSError("download incomplete")
@@ -138,6 +141,23 @@ def save(r, path: Path, zipped: bool) -> int:
         tmp.unlink()
         return 0
     tmp.replace(path)
+    return size
+
+
+def unzip(r, path: Path) -> int:
+    """A ZIP with one text per page, joined in page order. Only read, never unpacked to disk."""
+    tmp = path.with_suffix(".zip")
+    if not save(r, tmp, False):
+        return 0
+    size = 0
+    with zipfile.ZipFile(tmp) as z, gzip.open(path.with_suffix(".part"), "wb") as f:
+        names = sorted(n for n in z.namelist() if n.endswith(".txt"))
+        if sum(z.getinfo(n).file_size for n in names) > MAX_BOOK:
+            raise ValueError("larger than 3 GB")
+        for n in names:
+            size += f.write(f"=== page {Path(n).stem.lstrip('0')} ===\n".encode() + z.read(n) + b"\n\n")
+    tmp.unlink()
+    path.with_suffix(".part").replace(path)
     return size
 
 
@@ -165,7 +185,16 @@ def fetch(kind: str, name: str, url: str, folder: Path) -> tuple[str, str, int]:
     path = folder / host / f"{re.sub(r'[^\w.-]+', '_', name)[:150]}.{ext}"
     if path.exists():
         return "ok", str(path.relative_to(folder)), path.stat().st_size
-    with site(url).open(url) as r:
+    try:
+        r = site(url).open(url)
+    except urllib.error.HTTPError as e:
+        # Goobi names this address itself when a book is too large for one text.
+        if kind != "goobi" or e.code != 400 or b"plaintext.zip" not in e.read(2000):
+            raise
+        with site(url).open(url.rstrip("/") + ".zip") as r:
+            size = unzip(r, path)
+        return ("ok", str(path.relative_to(folder)), size) if size else ("no text", "", 0)
+    with r:
         kind_ok = "text/plain" if kind == "goobi" else "pdf"
         if kind_ok not in r.headers.get("Content-Type", ""):
             return f"unexpected {r.headers.get('Content-Type')}", "", 0
