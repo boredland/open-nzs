@@ -32,7 +32,7 @@ def test_birth_year_plausibility(born, flag):
 
 
 def test_real_late_entry_is_plausible():
-    # MFOK-Z0097 frame 208: born 29.4.27, admitted 20 April 1944
+    # MFOK-Z0097 frame 208: born late April 1927, admitted 20 April 1944
     assert flags({"geb_datum": "29.4.27", "aufn_eingetr": "20. April 1944"}) == {}
 
 

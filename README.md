@@ -20,7 +20,9 @@ publish it as open data and searchable DjVu files.
 ## Layout
 
 - `client/`: Python package `kartei`: scan access, cropping, frame classification,
-  field comparison rules
+  field comparison rules, card reader
+- `catalog/reels.csv`: all 5,443 known reels
+- `tools/`: maintenance scripts
 
 ## Development
 
@@ -29,5 +31,20 @@ cd client
 uv sync
 uv run pytest -n auto
 ```
+
+### Read some cards
+
+```bash
+# local server (llama.cpp, vLLM, Ollama)
+uv run kartei read A3340-MFOK-Z0097 200-216 --model <vision model>
+
+# Doubleword, 24-hour batch prices, through autobatcher
+export DOUBLEWORD_API_KEY=...
+uv run --extra doubleword kartei read A3340-MFOK-Z0097 200-216 \
+  --backend doubleword --model Qwen/Qwen4-35B-A3B-FP8
+```
+
+Add `--dry-run` to prepare the images without sending anything. Keep a batch run
+open until it finishes: results still in flight are lost if it stops.
 
 Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).

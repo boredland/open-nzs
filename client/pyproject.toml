@@ -3,10 +3,17 @@ name = "kartei"
 version = "0.1.0"
 description = "Volunteer client for the distributed NSDAP card index project"
 requires-python = ">=3.12"
-dependencies = ["pillow", "opencv-python-headless", "numpy", "pypdfium2"]
+dependencies = ["pillow", "opencv-python-headless", "numpy", "pypdfium2", "openai>=2,<3"]
+
+[project.optional-dependencies]
+# Doubleword batch pricing (24h turnaround)
+doubleword = ["autobatcher>=0.12,<0.13"]
+
+[project.scripts]
+kartei = "kartei.cli:main"
 
 [dependency-groups]
-dev = ["pytest", "pytest-xdist"]
+dev = ["pytest", "pytest-xdist", "autobatcher>=0.12,<0.13"]
 
 [build-system]
 requires = ["hatchling"]
@@ -17,3 +24,4 @@ packages = ["src/kartei"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
