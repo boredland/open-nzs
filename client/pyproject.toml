@@ -1,0 +1,19 @@
+[project]
+name = "kartei"
+version = "0.1.0"
+description = "Volunteer client for the distributed NSDAP card index project"
+requires-python = ">=3.12"
+dependencies = ["pillow", "opencv-python-headless", "numpy", "pypdfium2"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-xdist"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kartei"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

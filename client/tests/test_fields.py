@@ -1,0 +1,71 @@
+import pytest
+from kartei.fields import Reading, decide, flags, normalise, parse_date
+
+
+@pytest.mark.parametrize("raw,want", [
+    ("29.4.27", (1927, 4, 29)), ("14.2.99", (1899, 2, 14)), ("19.8.74", (1874, 8, 19)),
+    ("05.1901", (1901, 5, None)), ("1901", (1901, None, None)),
+    ("31.13.1900", None), ("abc", None), ("99", None),
+])
+def test_birth_dates(raw, want):
+    assert parse_date(raw, birth=True) == want
+
+
+@pytest.mark.parametrize("raw", ["1. Mai 1933", "1.5.33", "01.05.1933", "1.Mai 33"])
+def test_date_spellings_compare_equal(raw):
+    assert normalise("aufn_eingetr", raw) == "1933-05-01"
+
+
+def test_normalise_text():
+    assert normalise("nachname", "Müller") == normalise("nachname", "MUELLER")
+    assert normalise("strasse", "Haupt-Str.") == normalise("strasse", "Hauptstraße")
+    assert normalise("nsdap_mitgl_nr", "10 124 759") == "10124759"
+    assert normalise("nachname", "[unclear]") is None
+
+
+@pytest.mark.parametrize("born,flag", [
+    ("31.12.1927", None), ("1.1.1928", "under_18_in_1945"), ("3.5.38", "under_18_in_1945"),
+    ("1.1.1830", "birth_too_early"), ("??", "unreadable_date"),
+])
+def test_birth_year_plausibility(born, flag):
+    assert flags({"geb_datum": born}).get("geb_datum") == flag
+
+
+def test_real_late_entry_is_plausible():
+    # MFOK-Z0097 frame 208: born 29.4.27, admitted 20 April 1944
+    assert flags({"geb_datum": "29.4.27", "aufn_eingetr": "20. April 1944"}) == {}
+
+
+def test_joined_as_child_is_flagged():
+    assert flags({"geb_datum": "1.1.1925", "aufn_eingetr": "1.5.33"}) == {"geb_datum": "joined_under_17"}
+
+
+def R(who, family, **card):
+    return Reading(who, family, card)
+
+
+def test_agreement_needs_independence():
+    kv = R("kern-vanberg", "google", nachname="Zwarg")
+    assert decide("nachname", [kv, R("a", "google", nachname="Zwarg")])[0] == "disputed"
+    assert decide("nachname", [kv, R("a", "qwen", nachname="ZWARG")]) == ("agreed", "Zwarg")
+    same = R("a", "qwen", nachname="Zwarg"), R("a", "mistral", nachname="Zwarg")
+    assert decide("nachname", list(same))[0] == "disputed"
+
+
+def test_two_supported_values_stay_disputed():
+    rs = [R("a", "x", gau="Baden"), R("b", "y", gau="Baden"),
+          R("c", "x", gau="Bayern"), R("d", "y", gau="Bayern")]
+    assert decide("gau", rs)[0] == "disputed"
+
+
+def test_flagged_birth_year_needs_a_third_reading():
+    rs = [R("a", "x", geb_datum="1.1.1929"), R("b", "y", geb_datum="1.1.29")]
+    assert decide("geb_datum", rs)[0] == "disputed"
+    rs.append(R("c", "human", geb_datum="1.1.1929"))
+    assert decide("geb_datum", rs) == ("agreed", "1.1.1929")
+
+
+def test_empty_and_single():
+    assert decide("gau", [R("a", "x")]) == ("empty", None)
+    assert decide("gau", [R("a", "x", gau="Baden")]) == ("single", "Baden")
+    assert decide("gau", [R("a", "x", gau="Baden"), R("b", "y")])[0] == "disputed"
