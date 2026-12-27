@@ -41,7 +41,7 @@ between its neighbours and the other does not, in both plain and phonetic spelli
 | | Result |
 |---|---|
 | Disputed surnames decided | 298 of 924 (32%) |
-| Blind check of 36 of them on the card | 33 exactly right, 3 where neither reading was exact but the closer one was chosen, 0 wrong |
+| Blind check of 36 of them on the card | 32 exactly right, 4 where neither reading was exact but the closer one was chosen, 0 wrong |
 | Frames with all main fields settled | 712 before, 770 after, of 1,991 |
 
 **Also finds errors both models share.** 35 agreed surnames did not fit their place. On the 30 that
