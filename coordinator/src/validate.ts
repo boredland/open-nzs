@@ -27,9 +27,11 @@ export function clean(kind: Kind, items: Item[], raw: unknown): Obj {
 		return {
 			...meta, reel: items[0].reel, pages, bytes: Number(bytes) || 0, sha256,
 			frames: frames.map((f: unknown) => {
-				const [kind, crop] = Array.isArray(f) ? f : [];
+				const [kind, crop, hand] = Array.isArray(f) ? f : [];
 				if (!KINDS.has(kind) || !isCrop(crop)) fail(400, "bad frame entry");
-				return [kind, crop];
+				if (kind !== "front") return [kind, crop];
+				if (typeof hand !== "number" || !(hand >= 0 && hand <= 1)) fail(400, "front frames need a handwriting value; please update the client");
+				return [kind, crop, hand];
 			}),
 		};
 	}

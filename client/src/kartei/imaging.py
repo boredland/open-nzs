@@ -13,6 +13,8 @@ from importlib.resources import files
 import cv2
 import numpy as np
 
+from . import script
+
 DETECT_DPI = 150
 READ_DPI = 300
 
@@ -21,6 +23,7 @@ READ_DPI = 300
 class Frame:
     kind: str  # front | back | photo | agency | blank
     crop: tuple[float, float, float, float]  # x0, y0, x1, y1 as fractions of the page
+    hand: float | None = None  # fronts only: how likely the card was filled in by hand
 
 
 def render(pdf, frame: int, dpi: int) -> np.ndarray:
@@ -118,8 +121,10 @@ def analyse(page: np.ndarray) -> Frame:
     if box is None:
         return Frame("blank", (x0 / W, y0 / H, x1 / W, y1 / H))
     cx0, cy0, cx1, cy1 = x0 + box[0], y0 + box[1], x0 + box[2], y0 + box[3]
-    kind = classify(page[cy0:cy1, cx0:cx1])
-    return Frame(kind, tuple(round(v, 5) for v in (cx0 / W, cy0 / H, cx1 / W, cy1 / H)))
+    image = page[cy0:cy1, cx0:cx1]
+    kind = classify(image)
+    return Frame(kind, tuple(round(v, 5) for v in (cx0 / W, cy0 / H, cx1 / W, cy1 / H)),
+                 script.handwriting(image) if kind == "front" else None)
 
 
 def crop(page: np.ndarray, box) -> np.ndarray:

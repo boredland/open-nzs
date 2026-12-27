@@ -28,7 +28,7 @@ const user = async (handle) => (await call("/auth/dev", { body: { handle, agree_
 const lease = (token, body) => call("/api/lease", { token, body });
 
 const CROP = [0.1, 0.1, 0.9, 0.9];
-const prepBody = (kinds) => ({ pages: kinds.length, bytes: 1, sha256: "a".repeat(64), frames: kinds.map((k) => [k, CROP]) });
+const prepBody = (kinds) => ({ pages: kinds.length, bytes: 1, sha256: "a".repeat(64), frames: kinds.map((k) => k === "front" ? [k, CROP, 0.02] : k === "hand" ? ["front", CROP, 0.98] : [k, CROP]) });
 const readBody = (items, cards = [{ nachname: "Zwarg", evil: "x" }]) => ({
 	results: Object.fromEntries(items.map((i) => [i.id, Object.fromEntries(i.frames.map((f) => [f.frame, { cards }]))])),
 });
@@ -111,7 +111,7 @@ test("simultaneous requests never share prep work", async () => {
 test("reading: independence, hidden tests, agreement", async () => {
 	const [a, b, c, d] = await Promise.all(["anna", "ben", "cem", "dora"].map(user));
 	await prepare("A3340-MFOK-T0001", 10, a); // 10 fronts -> groups of 4, 4, 2
-	await admin("gold", { groups: [{ id: "g1", reel: "A3340-MFKL-X0001", frames: [1, 2, 3, 4].map((frame) => ({ frame, crop: CROP })) }] });
+	await admin("gold", { groups: [{ id: "g1", reel: "A3340-MFKL-X0001", hand: false, frames: [1, 2, 3, 4].map((frame) => ({ frame, crop: CROP })) }] });
 
 	assert.equal((await lease(a, { kind: "read", model: "mystery" })).status, 400);
 	const la = (await lease(a, { kind: "read", model: "qwen-1" })).json;
@@ -171,6 +171,32 @@ test("new accounts get one piece of work at a time", async () => {
 	await prepare("A3340-MFOK-T0003", 1, t); // checked reel work does not make someone a known reader
 	assert.equal((await lease(t, { kind: "read", model: "qwen" })).status, 200);
 	assert.equal((await lease(t, { kind: "read", model: "qwen" })).status, 429);
+});
+
+test("handwriting goes to strong models first", async () => {
+	const [e, f, g, h] = await Promise.all(["emil", "frida", "gerd", "hanna"].map(user));
+	const reel = "A3340-MFKL-T0009";
+	await admin("reels", { reels: [reel], priority: -9 });
+	const p = (await lease(e, { kind: "prep" })).json;
+	const sent = await call(`/api/lease/${p.lease}/submit`, { token: e, body: prepBody([...Array(4).fill("hand"), "front"]) });
+	assert.equal(sent.status, 200);
+	await admin(`verdict/${p.lease}`, { accept: true });
+	const mine = (l) => l.json.items.filter((i) => i.reel === reel).map((i) => i.frames.length);
+
+	const weak = await lease(f, { kind: "read", model: "qwen", groups: 12 });
+	assert.ok(!mine(weak).includes(4)); // the handwritten group is not offered
+	const strong = await lease(g, { kind: "read", model: "claude-sonnet-5-6", groups: 12 });
+	assert.ok(mine(strong).includes(4));
+	const second = await lease(h, { kind: "read", model: "kimi-k3", groups: 12 });
+	assert.ok(mine(second).includes(4));
+	for (const [l, who] of [[strong, g], [second, h]]) {
+		await call(`/api/lease/${l.json.lease}/submit`, { token: who, body: readBody(l.json.items) });
+		await admin(`verdict/${l.json.lease}`, { accept: true });
+	}
+	const [t] = (await admin("ready")).json.filter((x) => x.reel === reel && x.frames.length === 4);
+	await admin(`settle/${t.id}`, { open: [t.frames[0].frame], result: {} });
+	const third = await lease(await user("ida"), { kind: "read", model: "glm", groups: 12 }); // now any model may help
+	assert.ok(mine(third).includes(1));
 });
 
 test("bad uploads and public pages", async () => {

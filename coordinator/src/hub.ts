@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import families from "../../client/src/kartei/families.json";
+import strong from "../../client/src/kartei/strong.json";
 
 export interface Env {
 	HUB: DurableObjectNamespace<Hub>;
@@ -49,6 +50,9 @@ export function familyOf(model: string): string {
 	return fail(400, `unknown model family: ${model}`);
 }
 
+/** Models good enough for handwriting. Measured, see docs/model.md. */
+export const isStrong = (model: string) => strong.some((s) => model.toLowerCase().includes(s));
+
 const id = () => {
 	const b = crypto.getRandomValues(new Uint8Array(15));
 	return Array.from(b, (x) => "0123456789abcdefghjkmnpqrstvwxyz"[x % 32]).join("");
@@ -72,7 +76,8 @@ export class Hub extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS tasks (
 				id TEXT PRIMARY KEY, kind TEXT NOT NULL, reel TEXT NOT NULL, frames TEXT,
 				needed INTEGER NOT NULL, open_slots INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
-				priority INTEGER NOT NULL DEFAULT 0, shuffle INTEGER NOT NULL);
+				priority INTEGER NOT NULL DEFAULT 0, shuffle INTEGER NOT NULL,
+				hand INTEGER NOT NULL DEFAULT 0);
 			CREATE INDEX IF NOT EXISTS tasks_next ON tasks (kind, priority, shuffle) WHERE open_slots > 0;
 			CREATE INDEX IF NOT EXISTS tasks_reel ON tasks (reel, kind);
 			CREATE INDEX IF NOT EXISTS tasks_status ON tasks (kind, status);
@@ -88,11 +93,16 @@ export class Hub extends DurableObject<Env> {
 				state TEXT NOT NULL, PRIMARY KEY (task_id, lease_id));
 			CREATE INDEX IF NOT EXISTS claims_lease ON claims (lease_id);
 			CREATE TABLE IF NOT EXISTS gold (
-				id TEXT PRIMARY KEY, reel TEXT NOT NULL, frames TEXT NOT NULL);
+				id TEXT PRIMARY KEY, reel TEXT NOT NULL, frames TEXT NOT NULL, hand INTEGER NOT NULL DEFAULT 0);
 			CREATE TABLE IF NOT EXISTS gold_seen (
 				user_id TEXT NOT NULL, gold_id TEXT NOT NULL, PRIMARY KEY (user_id, gold_id));
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
+		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
+			if (!this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === "hand")) {
+				this.sql.exec(`ALTER TABLE ${table} ADD COLUMN hand INTEGER NOT NULL DEFAULT 0`);
+			}
+		}
 	}
 
 	private one<T>(query: string, ...args: SqlStorageValue[]): T | undefined {
@@ -177,7 +187,7 @@ export class Hub extends DurableObject<Env> {
 					`SELECT id, reel FROM tasks WHERE kind = 'prep' AND open_slots > 0
 					 ORDER BY priority, shuffle LIMIT 1`).map((t) => ({ id: t.id, reel: t.reel, task: t.id }));
 			} else {
-				work = this.pickRead(user, family, Math.min(Math.max(1, groups || GROUPS_PER_LEASE), GROUPS_PER_LEASE));
+				work = this.pickRead(user, family, isStrong(model), Math.min(Math.max(1, groups || GROUPS_PER_LEASE), GROUPS_PER_LEASE));
 			}
 			if (!work.some((w) => w.task)) return null; // never hand out test cards alone
 
@@ -201,24 +211,28 @@ export class Hub extends DurableObject<Env> {
 		});
 	}
 
-	private pickRead(user: User, family: string, count: number): Work[] {
-		const work: Work[] = this.all<{ id: string; reel: string; frames: string }>(
-			`SELECT id, reel, frames FROM tasks t WHERE kind = 'read' AND open_slots > 0
+	private pickRead(user: User, family: string, strong: boolean, count: number): Work[] {
+		// Handwriting goes to strong models first. Others help with it only as a third voice,
+		// choosing between values that strong models read. Disputes come before new cards.
+		const rows = this.all<{ id: string; reel: string; frames: string; hand: number }>(
+			`SELECT id, reel, frames, hand FROM tasks t WHERE kind = 'read' AND open_slots > 0
 			 AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.task_id = t.id
 			                 AND (c.user_id = ? OR c.family = ?))
-			 ORDER BY priority, shuffle LIMIT ?`, user.id, family, count,
-		).map((t) => ({ id: id(), reel: t.reel, frames: JSON.parse(t.frames), task: t.id }));
+			 AND (? OR hand = 0 OR needed > 2)
+			 ORDER BY priority, ${strong ? "hand DESC," : ""} shuffle LIMIT ?`, user.id, family, strong ? 1 : 0, count);
+		const work: Work[] = rows.map((t) => ({ id: id(), reel: t.reel, frames: JSON.parse(t.frames), task: t.id }));
 		if (!work.length) return work;
-		const real = work.map((w) => JSON.stringify(w.frames));
 		// About one group in six is a test, and nobody gets the same test twice.
-		const tests = this.all<{ id: string; reel: string; frames: string }>(
-			`SELECT id, reel, frames FROM gold g
-			 WHERE NOT EXISTS (SELECT 1 FROM gold_seen s WHERE s.user_id = ? AND s.gold_id = g.id)
-			 ORDER BY random() LIMIT ?`, user.id, Math.max(1, Math.round(count / 6)));
-		for (const t of tests) {
+		for (let n = Math.max(1, Math.round(count / 6)); n > 0; n--) {
+			// A test copies the size and kind of an ordinary group, or it would stand out.
+			const like = rows[Math.floor(Math.random() * rows.length)];
+			const size = JSON.parse(like.frames).length;
+			const t = this.one<{ id: string; reel: string; frames: string }>(
+				`SELECT id, reel, frames FROM gold g WHERE hand = ? AND json_array_length(frames) >= ?
+				 AND NOT EXISTS (SELECT 1 FROM gold_seen s WHERE s.user_id = ? AND s.gold_id = g.id)
+				 ORDER BY random() LIMIT 1`, like.hand, size, user.id);
+			if (!t) continue;
 			this.sql.exec("INSERT INTO gold_seen VALUES (?, ?)", user.id, t.id);
-			// Ordinary groups shrink as frames are settled, so tests copy the size of one of them.
-			const size = JSON.parse(real[Math.floor(Math.random() * real.length)]).length;
 			const at = Math.floor(Math.random() * (work.length + 1));
 			work.splice(at, 0, { id: id(), reel: t.reel, frames: JSON.parse(t.frames).slice(0, size), task: null });
 		}
@@ -278,7 +292,7 @@ export class Hub extends DurableObject<Env> {
 			for (const reel of reels) {
 				if (this.one("SELECT 1 x FROM tasks WHERE reel = ? AND kind = 'prep'", reel)) continue;
 				this.sql.exec(
-					"INSERT INTO tasks VALUES (?, 'prep', ?, NULL, 1, 1, 'open', ?, ?)",
+					"INSERT INTO tasks VALUES (?, 'prep', ?, NULL, 1, 1, 'open', ?, ?, 0)",
 					id(), reel, priority, Math.floor(Math.random() * 2 ** 31));
 				added++;
 			}
@@ -286,11 +300,11 @@ export class Hub extends DurableObject<Env> {
 		});
 	}
 
-	setGold(groups: { id: string; reel: string; frames: FrameRef[] }[]): void {
+	setGold(groups: { id: string; reel: string; hand: boolean; frames: FrameRef[] }[]): void {
 		this.ctx.storage.transactionSync(() => {
 			this.sql.exec("DELETE FROM gold");
 			for (const g of groups) {
-				this.sql.exec("INSERT INTO gold VALUES (?, ?, ?)", g.id, g.reel, JSON.stringify(g.frames));
+				this.sql.exec("INSERT INTO gold VALUES (?, ?, ?, ?)", g.id, g.reel, JSON.stringify(g.frames), g.hand ? 1 : 0);
 			}
 		});
 	}
@@ -314,7 +328,7 @@ export class Hub extends DurableObject<Env> {
 
 	/** `redo` lists tasks within an accepted lease that still need another reader. */
 	verdict(leaseId: string, v: { accept: boolean; reason?: string; redo?: string[]; gold_right?: number; gold_total?: number },
-		prep: { reel: string; frames: FrameRef[] } | null): void {
+		prep: { reel: string; typed: FrameRef[]; hand: FrameRef[] } | null): void {
 		this.ctx.storage.transactionSync(() => {
 			const l = this.one<{ user_id: string; kind: Kind; status: string }>(
 				"SELECT user_id, kind, status FROM leases WHERE id = ?", leaseId);
@@ -331,15 +345,17 @@ export class Hub extends DurableObject<Env> {
 			this.sql.exec("UPDATE claims SET state = 'accepted' WHERE lease_id = ?", leaseId);
 			if (l.kind === "prep" && prep) {
 				this.sql.exec("UPDATE tasks SET status = 'done' WHERE reel = ? AND kind = 'prep'", prep.reel);
-				// Shuffled, so that ordinary groups look just like test groups.
-				const f = [...prep.frames];
-				for (let i = f.length - 1; i > 0; i--) {
-					const j = Math.floor(Math.random() * (i + 1));
-					[f[i], f[j]] = [f[j], f[i]];
-				}
-				for (let i = 0; i < f.length; i += GROUP) {
-					this.sql.exec("INSERT INTO tasks VALUES (?, 'read', ?, ?, 2, 2, 'open', 0, ?)",
-						id(), prep.reel, JSON.stringify(f.slice(i, i + GROUP)), Math.floor(Math.random() * 2 ** 31));
+				for (const [hand, frames] of [[0, prep.typed], [1, prep.hand]] as const) {
+					// Shuffled, so that ordinary groups look just like test groups.
+					const f = [...frames];
+					for (let i = f.length - 1; i > 0; i--) {
+						const j = Math.floor(Math.random() * (i + 1));
+						[f[i], f[j]] = [f[j], f[i]];
+					}
+					for (let i = 0; i < f.length; i += GROUP) {
+						this.sql.exec("INSERT INTO tasks VALUES (?, 'read', ?, ?, 2, 2, 'open', 0, ?, ?)",
+							id(), prep.reel, JSON.stringify(f.slice(i, i + GROUP)), Math.floor(Math.random() * 2 ** 31), hand);
+					}
 				}
 			}
 		});

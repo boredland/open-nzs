@@ -1,3 +1,4 @@
+import script from "../../client/src/kartei/script.json";
 import { Hono } from "hono";
 import type { Env, FrameRef, Kind, User } from "./hub";
 import { fail } from "./hub";
@@ -148,7 +149,7 @@ app.post("/admin/reels", async (c) => {
 
 app.post("/admin/gold", async (c) => {
 	const b = await body(c.req.raw);
-	const ok = Array.isArray(b.groups) && b.groups.every((g: any) => g?.id && g.reel && Array.isArray(g.frames)
+	const ok = Array.isArray(b.groups) && b.groups.every((g: any) => g?.id && g.reel && typeof g.hand === "boolean" && Array.isArray(g.frames)
 		&& g.frames.every((f: FrameRef) => Number.isInteger(f.frame) && isCrop(f.crop)));
 	if (!ok) fail(400, "bad groups");
 	await hub(c.env).setGold(b.groups);
@@ -169,11 +170,14 @@ app.post("/admin/verdict/:id", async (c) => {
 	if (typeof b.accept !== "boolean") fail(400, "accept missing");
 	const leaseId = c.req.param("id");
 	const s = await hub(c.env).submission(leaseId);
-	let prep: { reel: string; frames: FrameRef[] } | null = null;
+	let prep: { reel: string; typed: FrameRef[]; hand: FrameRef[] } | null = null;
 	if (s.kind === "prep" && b.accept) {
 		const o = (await c.env.RESULTS.get(s.key)) ?? fail(404, "file missing");
-		const d = (await o.json()) as { reel: string; frames: [string, number[]][] };
-		prep = { reel: d.reel, frames: d.frames.flatMap(([kind, crop], i) => (kind === "front" ? [{ frame: i + 1, crop }] : [])) };
+		const d = (await o.json()) as { reel: string; frames: [string, number[], number?][] };
+		prep = { reel: d.reel, typed: [], hand: [] };
+		for (const [i, [kind, crop, hand]] of d.frames.entries()) {
+			if (kind === "front") prep[(hand ?? 1) >= script.hand_from ? "hand" : "typed"].push({ frame: i + 1, crop });
+		}
 	}
 	await hub(c.env).verdict(leaseId, b, prep);
 	return c.json({ ok: true });

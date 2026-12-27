@@ -74,6 +74,21 @@ uv run --extra doubleword kartei read A3340-MFOK-Z0097 200-216 \
 Add `--dry-run` to prepare the images without sending anything. Keep a batch run
 open until it finishes: results still in flight are lost if it stops.
 
+### Typed and handwritten cards
+
+Preparing a reel also rates every card front from 0 (typed) to 1 (handwritten). From 0.2
+an image counts as handwritten, so a typed card with one handwritten entry usually does
+too. Work groups never mix the two:
+
+- **Typed:** any accepted model may read them.
+- **Handwritten:** strong models (`client/src/kartei/strong.json`) get them first. Weaker
+  ones only get those that need more than two readings.
+
+On 259 test images, 2 of 160 handwritten ones were rated typed, and 13 of 99 typed ones
+handwritten. The limit was chosen on these same images, and a model supplied the
+typed/handwritten labels, so expect somewhat worse results on new reels. To retrain,
+see `tools/train_script.py`.
+
 ### Use spare Claude plan capacity
 
 ```bash

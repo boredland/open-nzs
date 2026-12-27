@@ -121,7 +121,7 @@ def _analyse(job: tuple[str, int, int]) -> list:
     out = []
     for n in range(first, len(pdf) + 1, step):
         f = imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI))
-        out.append((n, [f.kind, list(f.crop)]))
+        out.append((n, [f.kind, list(f.crop)] + ([f.hand] if f.kind == "front" else [])))
     return out
 
 
@@ -154,7 +154,7 @@ def run_prep(api: Api, workers: int) -> bool:
         t = time.time()
         result = prepare(reel, workers)
         api(f"/api/lease/{lease['lease']}/submit", result)
-    fronts = sum(k == "front" for k, _ in result["frames"])
+    fronts = sum(f[0] == "front" for f in result["frames"])
     print(f"  handed in: {result['pages']} frames, {fronts} with cards, {time.time() - t:.0f}s")
     return True
 

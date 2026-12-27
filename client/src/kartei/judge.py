@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pypdfium2
 
-from . import gold, imaging
+from . import gold, imaging, script
 from .fields import CORE, FIELDS, Reading, decide
 from .nara import HttpRangeFile, reel_url
 from .work import Api
@@ -39,14 +39,19 @@ def push_gold(api: Api, folder: Path) -> None:
             reels.setdefault(r["reel"], []).append(r["frame"])
     groups = []
     for reel, frames in reels.items():
-        if len(frames) != 4:  # ordinary groups have four frames; anything else would stand out
-            continue
-        if reel not in boxes:
+        have = boxes.setdefault(reel, {})
+        if missing := [n for n in frames if len(have.get(str(n), [])) != 2]:
             pdf = pypdfium2.PdfDocument(HttpRangeFile(reel_url(reel)))
-            boxes[reel] = {str(n): imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI)).crop for n in frames}
+            for n in missing:
+                f = imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI))
+                have[str(n)] = [f.crop, f.hand]
             gold.write_json(cache, boxes)
-        order = random.sample(frames, len(frames))
-        groups.append({"id": reel, "reel": reel, "frames": [{"frame": n, "crop": boxes[reel][str(n)]} for n in order]})
+        # Ordinary groups are all typed or all handwritten, so tests must be as well.
+        for hand in (False, True):
+            same = [n for n in frames if have[str(n)][1] is not None and script.is_hand(have[str(n)][1]) == hand]
+            if same:
+                groups.append({"id": f"{reel}-{'hand' if hand else 'typed'}", "reel": reel, "hand": hand, "frames": [
+                    {"frame": n, "crop": have[str(n)][0]} for n in random.sample(same, len(same))]})
     print(f"{api('/admin/gold', {'groups': groups})['groups']} test groups active")
 
 
@@ -57,9 +62,11 @@ def check_prep(reel: str, data: dict, sample: int = 8) -> str | None:
         return f"{data['pages']} frames reported, the reel has {len(pdf)}"
     for n in random.sample(range(1, len(pdf) + 1), min(sample, len(pdf))):
         want = imaging.analyse(imaging.render(pdf, n, imaging.DETECT_DPI))
-        kind, box = data["frames"][n - 1]
+        kind, box, *hand = data["frames"][n - 1]
         if kind != want.kind or max(abs(a - b) for a, b in zip(box, want.crop)) > 0.02:
             return f"frame {n} does not match"
+        if want.kind == "front" and abs(hand[0] - want.hand) > 0.15:
+            return f"frame {n}: typed or handwritten does not match"
     return None
 
 
