@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pypdfium2
 
-from . import gold, imaging, judge, reader, work
+from . import claude, gold, imaging, judge, reader, work
 from .nara import HttpRangeFile, reel_url
 
 
@@ -126,13 +126,26 @@ def score(args) -> None:
 
 def run_work(args) -> None:
     api = work.saved_api()
+    left = args.max_cards
+    if args.kind == "read" and args.backend == "claude":
+        if not left:
+            raise SystemExit("--backend claude needs --max-cards, so it cannot use up your plan unnoticed")
+        print(f"using Claude Code, signed in with: {claude.check_login(args.allow_api_key)}")
     while True:
         if args.kind == "prep":
             more = work.run_prep(api, args.workers)
         else:
             if not args.model:
                 raise SystemExit("reading needs --model")
-            more = work.run_read(api, args.backend, args.model, args.base_url, args.groups)
+            groups = args.groups
+            if left is not None:
+                groups = min(groups, work.groups_within(left))
+                if not groups:
+                    print(f"card limit reached ({args.max_cards - left} read)")
+                    return
+            more = work.run_read(api, args.backend, args.model, args.base_url, groups)
+            if left is not None:
+                left -= more
         if args.once or not more:
             return
 
@@ -196,7 +209,9 @@ def main() -> None:
     w.add_argument("kind", choices=["prep", "read"])
     w.add_argument("--once", action="store_true")
     w.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="processes for prep")
-    w.add_argument("--backend", choices=["local", "openai", "doubleword"], default="local")
+    w.add_argument("--backend", choices=["local", "openai", "doubleword", "claude"], default="local")
+    w.add_argument("--max-cards", type=int, metavar="N", help="read at most N card images, then stop")
+    w.add_argument("--allow-api-key", action="store_true", help="claude: also run when it bills an API key")
     w.add_argument("--model")
     w.add_argument("--base-url")
     w.add_argument("--groups", type=int, default=12, help="card groups to take at once (up to 12)")

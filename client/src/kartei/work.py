@@ -179,31 +179,45 @@ def crops(item: dict) -> list:
             for f in item["frames"]]
 
 
-def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int) -> bool:
-    reader.make_backend(kind, model, base_url)  # settings must be right before taking work
+def groups_within(images: int) -> int:
+    """How many groups to ask for so that, with the hidden tests added, at most
+    `images` images come back."""
+    return max((g for g in range(1, 13) if 4 * (g + max(1, int(g / 6 + 0.5))) <= images), default=0)
+
+
+def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int) -> int:
+    """Take one lease and read it. Returns the number of images, or 0 to stop."""
+    backend = reader.make_backend(kind, model, base_url)  # settings must be right before taking work
     lease = take(api, {"kind": "read", "model": model, "batch": kind == "doubleword", "groups": groups})
     if not lease:
-        return False
+        return 0
     with held(api, lease):
         images = {(i["id"], n): img for i in lease["items"] for n, img in crops(i)}
         print(f"reading {len(images)} card images in {len(lease['items'])} groups", flush=True)
         results: dict = {}
+        limit = lambda: getattr(getattr(backend, "client", None), "limit", None)
         for _ in range(2):  # failed frames get one more try
             todo = [(k, lambda img=img: img) for k, img in images.items() if "cards" not in results.get(k, {})]
-            if not todo:
+            if not todo or limit():
                 break
-            backend = reader.make_backend(kind, model, base_url)
+            backend = backend or reader.make_backend(kind, model, base_url)
             asyncio.run(reader.read_all(backend, None, todo, lambda r: results.__setitem__((r["reel"], r["frame"]), r)))
+            backend = None if kind != "claude" else backend  # network clients are closed after use
         answer: dict = {}
         for (gid, n), r in results.items():
             answer.setdefault(gid, {})[n] = {"cards": r["cards"]} if "cards" in r else {"error": r["error"]}
         failed = sum("cards" not in r for r in results.values())
+        if limit() and failed == len(results):
+            raise SystemExit(f"stopped before reading anything: {limit()}")
         if failed == len(results):
             raise RuntimeError(f"every card failed: {next(iter(results.values()))['error']}")
         api(f"/api/lease/{lease['lease']}/submit",
             {"client": CLIENT, "prompt": reader.PROMPT_VERSION, "results": answer})
     print(f"  handed in: {len(results) - failed} read, {failed} failed")
-    return True
+    if limit():
+        print(f"  stopped: {limit()}. Unread cards go back into the pool.")
+        return 0
+    return len(results)
 
 
 # --- agents and people reading by themselves ------------------------------------

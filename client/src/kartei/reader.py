@@ -4,6 +4,7 @@ Backends (all speak the OpenAI chat API):
   local       a server on this machine (llama.cpp, vLLM, Ollama)
   openai      any hosted OpenAI-compatible endpoint, called directly
   doubleword  Doubleword's 24-hour batch tier through `autobatcher`
+  claude      the Claude Code installed and signed in on this machine
 
 API keys are read from the environment, used only for the provider and never
 written to results.
@@ -22,6 +23,7 @@ from importlib.resources import files
 import cv2
 import numpy as np
 
+from .claude import ClaudeCode
 from .fields import FIELDS, flags
 
 PROMPT_VERSION = "read-1"
@@ -63,12 +65,31 @@ class Backend:
     concurrency: int
     options: dict
 
+    async def ask(self, img: np.ndarray) -> tuple[str, list[int] | None]:
+        if isinstance(self.client, ClaudeCode):
+            return await self.client.ask(encode(img))
+        r = await self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "user", "content": [
+                {"type": "text", "text": PROMPT},
+                {"type": "image_url", "image_url": {"url": encode(img)}},
+            ]}],
+            **self.options,
+        )
+        tokens = [r.usage.prompt_tokens, r.usage.completion_tokens] if r.usage else None
+        if r.choices[0].finish_reason == "length":
+            raise ValueError("answer was cut off")
+        return r.choices[0].message.content or "", tokens
+
     async def close(self):
-        await self.client.close()
+        if not isinstance(self.client, ClaudeCode):
+            await self.client.close()
 
 
 def make_backend(kind: str, model: str, base_url: str | None = None) -> Backend:
     family(model)  # fail before spending anything
+    if kind == "claude":
+        return Backend(ClaudeCode(model, PROMPT), model, ClaudeCode.concurrency, {})
     options: dict = {"max_tokens": 1500}
     if kind == "doubleword" or "doubleword" in (base_url or ""):
         # Some models reason at high effort by default, billed as output.
@@ -141,19 +162,10 @@ async def read_frame(backend: Backend, reel: str, frame: int, img: np.ndarray) -
         "family": family(backend.model), "prompt": PROMPT_VERSION,
     }
     try:
-        r = await backend.client.chat.completions.create(
-            model=backend.model,
-            messages=[{"role": "user", "content": [
-                {"type": "text", "text": PROMPT},
-                {"type": "image_url", "image_url": {"url": encode(img)}},
-            ]}],
-            **backend.options,
-        )
-        if r.usage:
-            result["tokens"] = [r.usage.prompt_tokens, r.usage.completion_tokens]
-        if r.choices[0].finish_reason == "length":
-            raise ValueError("answer was cut off")
-        cards = parse(r.choices[0].message.content or "")
+        text, tokens = await backend.ask(img)
+        if tokens:
+            result["tokens"] = tokens
+        cards = parse(text)
         result["cards"] = cards
         result["flags"] = [flags(c) for c in cards]
     except Exception as e:  # one bad frame must not lose the paid-for rest

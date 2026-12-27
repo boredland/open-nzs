@@ -73,6 +73,22 @@ uv run --extra doubleword kartei read A3340-MFOK-Z0097 200-216 \
 Add `--dry-run` to prepare the images without sending anything. Keep a batch run
 open until it finishes: results still in flight are lost if it stops.
 
+### Use spare Claude plan capacity
+
+```bash
+uv run kartei run read --backend claude --model claude-opus-5-6 --max-cards 50
+```
+
+This runs your own, unmodified Claude Code once per card image, without tools, settings
+or access to files. Disputed cards come first. It stops at `--max-cards` or when your
+plan's limit comes near, and uses the same limits as your normal work.
+
+- Start it yourself for a limited number of cards. Anthropic's plan limits assume
+  [ordinary, individual usage](https://code.claude.com/docs/en/legal-and-compliance), so do
+  not leave it running around the clock, and never share an account.
+- If Claude Code is set up with an API key, the command refuses to run, because cards
+  could then cost money. `--allow-api-key` overrides this.
+
 ### Check cards by hand
 
 ```bash
