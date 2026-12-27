@@ -14,12 +14,11 @@ from pathlib import Path
 import pypdfium2
 
 from . import gold, imaging
-from .fields import FIELDS, Reading, decide
+from .fields import CORE, FIELDS, Reading, decide
 from .nara import HttpRangeFile, reel_url
 from .work import Api
 
-# A group is finished when these agree. Other fields are published with their own status.
-CORE = ("nachname", "vorname", "geb_datum", "nsdap_mitgl_nr")
+# A group is finished when the CORE fields agree. Others are published with their own status.
 
 # Deliberately low: tests catch junk and copied or invented answers, not honest
 # mistakes. Weak models are outvoted later. Tune once real test results exist.

@@ -9,7 +9,7 @@ There are two kinds of folder, and they never mix:
   gold/purpose              "test" or "train"
   gold/sample.json          which frames were drawn
   gold/images/<id>.png      cropped 300 dpi frames
-  gold/readings.jsonl       optional model readings; suggestions on the page for training cards only
+  gold/readings.jsonl       optional model readings; suggestions on the page (main fields: training only)
   gold/labels/<id>.json     one file per checked frame
 """
 
@@ -29,7 +29,7 @@ from importlib.resources import files
 from itertools import permutations
 from pathlib import Path
 
-from .fields import FIELDS, flags, normalise
+from .fields import CORE, FIELDS, flags, normalise
 
 STATUSES = ("ok", "no_card")
 
@@ -132,7 +132,9 @@ def clean_label(data: dict) -> dict:
         if not isinstance(card, dict):
             raise ValueError("bad card")
         out.append({k: str(card[k]).strip()[:200] for k in FIELDS if str(card.get(k) or "").strip()})
-    if status == "ok" and not any(out):
+    while out and not out[-1]:  # a second form left blank
+        out.pop()
+    if status == "ok" and not out:
         raise ValueError("no fields filled in; use 'No card' if there is none")
     return {"status": status, "cards": out if status == "ok" else [],
             "by": str(data.get("by", ""))[:60], "note": str(data.get("note", ""))[:500]}
@@ -152,16 +154,15 @@ class Store:
     def readings(self, name: str) -> list[list[dict]]:
         """Suggestions for the page, without model names so nobody favours a model.
 
-        Test cards get none: a suggested value steers the person towards the very
-        models that the card is meant to measure."""
-        if purpose(self.folder) != "train":
-            return []
+        Test cards get none for the main fields: a suggested value steers the person
+        towards the very models that the card is meant to measure."""
+        hidden = () if purpose(self.folder) == "train" else CORE
         out = []
         p = self.folder / "readings.jsonl"
         for line in p.read_text().splitlines() if p.exists() else []:
             r = json.loads(line)
             if f"{r['reel']}-{r['frame']:05d}" == name and r.get("cards"):
-                out.append(r["cards"])
+                out.append([{k: v for k, v in c.items() if k not in hidden} for c in r["cards"]])
         random.Random(name).shuffle(out)
         return out
 
@@ -169,7 +170,8 @@ class Store:
         label = clean_label(data)
         # What the person saw, so each correction (model said X, card says Y) is kept.
         # Someone who once saw suggestions has seen them, also when correcting later.
-        label["shown"] = self.readings(name) or (self.label(name) or {}).get("shown", [])
+        before = (self.label(name) or {}).get("shown", [])
+        label["shown"] = before if purpose(self.folder) != "train" and before else self.readings(name)
         label["saved"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         write_json(self.folder / "labels" / f"{name}.json", label)
         return label

@@ -42,7 +42,7 @@ button:hover{border-color:var(--accent)}
 </header>
 <div id="view"><img id="img" alt="Scanned card"><div id="hint">Scroll to zoom, drag to move, double-click to fit</div></div>
 <form id="form" autocomplete="off">
-  <p class="help">Type exactly what is on the card. Leave a field blank if the card has nothing there, and use <b>?</b> if there is writing you can't read. If the address was changed, enter the first one. <b>If the image shows two people's cards, add the second one.</b> <span id="tips" hidden>Suggestions come from models and are often wrong.</span></p>
+  <p class="help">Type exactly what is on the card. Leave a field blank if the card has nothing there, and use <b>?</b> if there is writing you can't read. If the address was changed, enter the first one. <b>If the image shows two people's cards, fill in both.</b> A second form left blank is ignored. <span id="tips" hidden>Suggestions come from models and are often wrong. On test cards, name, birth date and member number have none, so that the models are measured fairly.</span></p>
   <div id="cards"></div>
   <button type="button" id="add">Add second card</button>
   <div class="row" style="margin-top:12px"><label for="note">Note</label><input id="note" style="grid-column:2/-1"></div>
@@ -82,7 +82,9 @@ async function show(i){
   $("cards").replaceChildren();$("msg").textContent=d.label?.status==="no_card"?"Marked as: no card here":"";
   const saved=d.label?.cards?.length?d.label.cards:Array(Math.min(2,Math.max(1,...readings.map(r=>r.length)))).fill({});
   saved.forEach(x=>addCard(x));$("note").value=d.label?.note||"";
-  $("img").onload=fit;$("img").src="/image/"+c.id;$("name").textContent=c.id;dirty=confirmed=false;
+  $("img").onload=()=>{fit();
+    // Upright MFOK images nearly always show two people's cards. This comes from the image shape, not from a model.
+    if(!d.label&&$("cards").children.length===1&&c.id.includes("MFOK")&&img.naturalHeight>img.naturalWidth)addCard()};$("img").src="/image/"+c.id;$("name").textContent=c.id;dirty=confirmed=false;
   const done=list.filter(x=>x.done).length;$("count").textContent=`${done} of ${list.length} checked`;$("fill").style.width=100*done/list.length+"%";
   $("form").scrollTop=0;document.querySelector("[data-key]").focus({preventScroll:true});
 }

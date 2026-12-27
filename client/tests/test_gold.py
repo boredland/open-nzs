@@ -45,6 +45,11 @@ def test_save_and_reload(call, folder):
     assert json.loads(call("/api/list")[1]) == [{"id": ID, "done": True}]
 
 
+def test_blank_second_form_is_ignored(call, folder):
+    call(f"/api/card/{ID}", {"status": "ok", "cards": [{"nachname": "Hay"}, {}]})
+    assert gold.Store(folder).label(ID)["cards"] == [{"nachname": "Hay"}]
+
+
 def test_implausible_value_needs_a_second_look(call, folder):
     body = {"status": "ok", "cards": [{"nachname": "A", "geb_datum": "1.1.1931"}]}
     r = json.loads(call(f"/api/card/{ID}", body)[1])
@@ -62,14 +67,15 @@ def test_rejects_bad_requests(call):
     assert call("/image/../sample.json")[0] == 404
 
 
-def test_no_suggestions_on_test_cards(call, folder):
-    row = {"reel": ID[:-6], "frame": 200, "model": "m", "cards": [{"nachname": "Zwang"}]}
+def test_no_suggestions_for_main_fields_on_test_cards(call, folder):
+    row = {"reel": ID[:-6], "frame": 200, "model": "m", "cards": [
+        {"nachname": "Zwang", "vorname": "E", "geb_datum": "1.1.01", "nsdap_mitgl_nr": "1", "gau": "Halle"}]}
     (folder / "readings.jsonl").write_text(json.dumps(row))
-    assert json.loads(call(f"/api/card/{ID}")[1])["readings"] == []
+    assert json.loads(call(f"/api/card/{ID}")[1])["readings"] == [[{"gau": "Halle"}]]
     call(f"/api/card/{ID}", {"status": "ok", "cards": [{"nachname": "Zwarg"}]})
     label = gold.Store(folder).label(ID)
-    assert label["shown"] == []
-    # A card checked with suggestions keeps that record when it is saved again.
+    assert label["shown"] == [[{"gau": "Halle"}]]
+    # A card first checked with all suggestions keeps that record when it is saved again.
     gold.write_json(folder / "labels" / f"{ID}.json", label | {"shown": [[{"nachname": "Zwang"}]]})
     call(f"/api/card/{ID}", {"status": "ok", "cards": [{"nachname": "Zwarg"}]})
     assert gold.Store(folder).label(ID)["shown"] == [[{"nachname": "Zwang"}]]

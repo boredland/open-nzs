@@ -14,6 +14,8 @@ FIELDS = (
     "nsdap_mitgl_nr", "aufn_beantragt", "aufn_eingetr",
     "wohnort", "strasse", "hausnummer", "ortsgr", "gau",
 )
+# The fields that identify a person; accuracy is judged on these.
+CORE = ("nachname", "vorname", "geb_datum", "nsdap_mitgl_nr")
 DATE_FIELDS = {"geb_datum", "aufn_beantragt", "aufn_eingetr"}
 
 # Someone born after 1927 was under 18 in 1945. Such cards are not impossible,
