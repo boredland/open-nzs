@@ -79,7 +79,7 @@ export class Hub extends DurableObject<Env> {
 				id TEXT PRIMARY KEY, kind TEXT NOT NULL, reel TEXT NOT NULL, frames TEXT,
 				needed INTEGER NOT NULL, open_slots INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
 				priority INTEGER NOT NULL DEFAULT 0, shuffle INTEGER NOT NULL,
-				hand INTEGER NOT NULL DEFAULT 0);
+				hand INTEGER NOT NULL DEFAULT 0, crops TEXT); -- crops: all frames, while frames lists those still open
 			CREATE INDEX IF NOT EXISTS tasks_next ON tasks (kind, priority, shuffle) WHERE open_slots > 0;
 			CREATE INDEX IF NOT EXISTS tasks_reel ON tasks (reel, kind);
 			CREATE INDEX IF NOT EXISTS tasks_status ON tasks (kind, status);
@@ -99,13 +99,22 @@ export class Hub extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS gold_seen (
 				user_id TEXT NOT NULL, gold_id TEXT NOT NULL, PRIMARY KEY (user_id, gold_id));
 			CREATE TABLE IF NOT EXISTS names (
-				reel TEXT NOT NULL, frame INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (reel, frame, name)) WITHOUT ROWID;
+				reel TEXT NOT NULL, frame INTEGER NOT NULL, name TEXT NOT NULL, task TEXT NOT NULL,
+				PRIMARY KEY (reel, frame, name)) WITHOUT ROWID;
+			CREATE TABLE IF NOT EXISTS finals (reel TEXT PRIMARY KEY) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
 		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
 			if (!this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === "hand")) {
 				this.sql.exec(`ALTER TABLE ${table} ADD COLUMN hand INTEGER NOT NULL DEFAULT 0`);
 			}
+		}
+		if (!this.all<{ name: string }>("PRAGMA table_info(tasks)").some((c) => c.name === "crops")) {
+			this.sql.exec("ALTER TABLE tasks ADD COLUMN crops TEXT");
+			this.sql.exec("UPDATE tasks SET crops = frames");
+		}
+		if (!this.all<{ name: string }>("PRAGMA table_info(names)").some((c) => c.name === "task")) {
+			this.sql.exec("ALTER TABLE names ADD COLUMN task TEXT NOT NULL DEFAULT ''");
 		}
 	}
 
@@ -296,7 +305,7 @@ export class Hub extends DurableObject<Env> {
 			for (const reel of reels) {
 				if (this.one("SELECT 1 x FROM tasks WHERE reel = ? AND kind = 'prep'", reel)) continue;
 				this.sql.exec(
-					"INSERT INTO tasks VALUES (?, 'prep', ?, NULL, 1, 1, 'open', ?, ?, 0)",
+					"INSERT INTO tasks VALUES (?, 'prep', ?, NULL, 1, 1, 'open', ?, ?, 0, NULL)",
 					id(), reel, priority, Math.floor(Math.random() * 2 ** 31));
 				added++;
 			}
@@ -357,8 +366,9 @@ export class Hub extends DurableObject<Env> {
 						[f[i], f[j]] = [f[j], f[i]];
 					}
 					for (let i = 0; i < f.length; i += GROUP) {
-						this.sql.exec("INSERT INTO tasks VALUES (?, 'read', ?, ?, 2, 2, 'open', 0, ?, ?)",
-							id(), prep.reel, JSON.stringify(f.slice(i, i + GROUP)), Math.floor(Math.random() * 2 ** 31), hand);
+						const frames = JSON.stringify(f.slice(i, i + GROUP));
+						this.sql.exec("INSERT INTO tasks VALUES (?, 'read', ?, ?, 2, 2, 'open', 0, ?, ?, ?)",
+							id(), prep.reel, frames, Math.floor(Math.random() * 2 ** 31), hand, frames);
 					}
 				}
 			}
@@ -370,7 +380,7 @@ export class Hub extends DurableObject<Env> {
 	 * their reel is read, or nothing else in it is outstanding.
 	 */
 	ready() {
-		return this.all<{ id: string; reel: string; frames: string; needed: number; leases: string }>(
+		return this.all<{ id: string; reel: string; frames: string; needed: number; leases: string; final: number }>(
 			`WITH r AS MATERIALIZED (
 			   SELECT t.id, t.reel, t.frames, t.needed, json_group_array(json_object(
 			     'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
@@ -378,7 +388,7 @@ export class Hub extends DurableObject<Env> {
 			   WHERE t.kind = 'read' AND t.status = 'open' AND t.open_slots = 0
 			   GROUP BY t.id HAVING count(*) >= t.needed),
 			 reels AS (SELECT reel, count(*) n, sum(json_array_length(frames)) read FROM r GROUP BY reel)
-			 SELECT r.* FROM r JOIN reels USING (reel)
+			 SELECT r.*, EXISTS (SELECT 1 FROM finals WHERE finals.reel = r.reel) final FROM r JOIN reels USING (reel)
 			 WHERE read + (SELECT count(DISTINCT frame) FROM names WHERE names.reel = r.reel) >= ${NEIGHBOURS}
 			   OR n = (SELECT count(*) FROM tasks o WHERE o.reel = r.reel AND o.kind = 'read' AND o.status = 'open')
 			 ORDER BY r.reel LIMIT 200`,
@@ -395,6 +405,54 @@ export class Hub extends DurableObject<Env> {
 			.map((r) => [r.frame, r.name]);
 	}
 
+	/** Reels with every group read that have not had their final check, with the groups waiting for a person. */
+	finished() {
+		const reels = this.all<{ reel: string }>(
+			`SELECT reel FROM tasks p WHERE kind = 'prep' AND status = 'done'
+			 AND NOT EXISTS (SELECT 1 FROM finals f WHERE f.reel = p.reel)
+			 AND NOT EXISTS (SELECT 1 FROM tasks o WHERE o.reel = p.reel AND o.kind = 'read' AND o.status = 'open') LIMIT 3`);
+		return reels.map(({ reel }) => ({
+			reel,
+			groups: this.all<{ id: string; frames: string; leases: string }>(
+				`SELECT t.id, t.frames, json_group_array(json_object(
+				   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
+				 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+				 WHERE t.reel = ? AND t.kind = 'read' AND t.status = 'human' GROUP BY t.id`, reel,
+			).map((t) => ({ id: t.id, frames: JSON.parse(t.frames) as FrameRef[],
+				leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[] })),
+		}));
+	}
+
+	/** End the final check of a reel. Settled frames in `reopen` get one more reading, or a person. */
+	finish(reel: string, reopen: number[]): number {
+		return this.ctx.storage.transactionSync(() => {
+			if (this.one("SELECT 1 x FROM finals WHERE reel = ?", reel)) return 0;
+			this.sql.exec("INSERT INTO finals VALUES (?)", reel);
+			const byTask = new Map<string, number[]>();
+			for (const frame of new Set(reopen)) {
+				const n = this.one<{ task: string }>("SELECT task FROM names WHERE reel = ? AND frame = ?", reel, frame);
+				if (n) byTask.set(n.task, [...(byTask.get(n.task) ?? []), frame]);
+			}
+			let count = 0;
+			for (const [task, frames] of byTask) {
+				const t = this.one<{ status: string; needed: number; frames: string; crops: string }>(
+					"SELECT status, needed, frames, crops FROM tasks WHERE id = ?", task)!;
+				const again = (JSON.parse(t.crops) as FrameRef[]).filter((f) => frames.includes(f.frame));
+				for (const frame of frames) this.sql.exec("DELETE FROM names WHERE reel = ? AND frame = ?", reel, frame);
+				count += again.length;
+				if (t.status === "human" || t.needed >= MAX_READINGS) {
+					const waiting = t.status === "human" ? (JSON.parse(t.frames) as FrameRef[]) : [];
+					this.sql.exec("UPDATE tasks SET status = 'human', frames = ? WHERE id = ?", JSON.stringify([...waiting, ...again]), task);
+				} else {
+					this.sql.exec(`UPDATE tasks SET status = 'open', frames = ?, needed = needed + 1, open_slots = 1, priority = -1
+						WHERE id = ?`, JSON.stringify(again), task);
+				}
+			}
+			this.sql.exec("UPDATE counts SET n = n - ? WHERE name = 'frames_agreed'", count);
+			return count;
+		});
+	}
+
 	round(taskId: string): number {
 		return this.one<{ needed: number }>("SELECT needed FROM tasks WHERE id = ? AND kind = 'read'", taskId)?.needed
 			?? fail(404, "no such group");
@@ -405,7 +463,7 @@ export class Hub extends DurableObject<Env> {
 		const t = this.one<{ reel: string; needed: number; status: string; frames: string }>(
 			"SELECT reel, needed, status, frames FROM tasks WHERE id = ? AND kind = 'read'", taskId);
 		if (!t) return fail(404, "no such group");
-		if (t.status !== "open") return t.status;
+		if (t.status !== "open" && t.status !== "human") return t.status;
 		const all = JSON.parse(t.frames) as FrameRef[];
 		const left = all.filter((f) => open.includes(f.frame));
 		return this.ctx.storage.transactionSync(() => {
@@ -413,10 +471,10 @@ export class Hub extends DurableObject<Env> {
 				all.length - left.length);
 			for (const [frame, name] of names) {
 				if (all.some((f) => f.frame === frame) && !open.includes(frame)) {
-					this.sql.exec("INSERT OR IGNORE INTO names VALUES (?, ?, ?)", t.reel, frame, name);
+					this.sql.exec("INSERT OR IGNORE INTO names VALUES (?, ?, ?, ?)", t.reel, frame, name, taskId);
 				}
 			}
-			if (left.length && t.needed < MAX_READINGS) {
+			if (left.length && t.status === "open" && t.needed < MAX_READINGS) {
 				this.sql.exec(`UPDATE tasks SET frames = ?, needed = needed + 1, open_slots = open_slots + 1, priority = -1
 					WHERE id = ?`, JSON.stringify(left), taskId);
 				return "open";

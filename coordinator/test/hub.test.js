@@ -225,6 +225,41 @@ test("groups wait for their neighbours on film", async () => {
 	assert.deepEqual((await admin(`names/${reel}`)).json, [[first, "Zwarg"]]); // only closed frames of this group
 });
 
+test("final check of a finished reel", async () => {
+	const [m, n, o] = await Promise.all(["mona", "nils", "olga"].map(user));
+	const reel = "A3340-MFOK-T0012";
+	await prepare(reel, 4, m);
+	const read = async (who, model) => {
+		const l = (await lease(who, { kind: "read", model, groups: 12 })).json;
+		await call(`/api/lease/${l.lease}/submit`, { token: who, body: readBody(l.items) });
+		await admin(`verdict/${l.lease}`, { accept: true });
+		return l.items.filter((i) => i.reel === reel).flatMap((i) => i.frames.map((f) => f.frame));
+	};
+	const mine = async (what) => (await admin(what)).json.filter((t) => t.reel === reel);
+	await read(m, "qwen");
+	await read(n, "gemma");
+	const [t] = await mine("ready");
+	assert.equal(t.final, 0);
+	assert.equal((await mine("finished")).length, 0); // not settled yet
+	const all = t.frames.map((f) => f.frame);
+	await admin(`settle/${t.id}`, { open: [], names: all.map((f) => [f, "Zwarg"]), result: {} });
+	assert.deepEqual((await mine("finished"))[0].groups, []);
+	const before = (await call("/stats.json")).json.frames_agreed;
+	assert.equal((await admin(`finish/${reel}`, { reopen: ["x"] })).status, 400);
+	assert.equal((await admin(`finish/${reel}`, { reopen: [all[1], 999] })).json.reopened, 1);
+	assert.equal((await admin(`finish/${reel}`, { reopen: [all[2]] })).json.reopened, 0); // only once per reel
+	assert.equal((await mine("finished")).length, 0);
+	assert.equal((await call("/stats.json")).json.frames_agreed, before - 1);
+	assert.equal((await admin(`names/${reel}`)).json.length, 3);
+
+	assert.deepEqual(await read(o, "glm"), [all[1]]); // someone else, only that frame
+	const [again] = await mine("ready");
+	assert.deepEqual([again.final, again.frames.map((f) => f.frame), again.leases.length], [1, [all[1]], 3]);
+	assert.equal((await admin(`settle/${again.id}`, { open: [], names: [[all[1], "Zweck"]], result: {} })).json.status, "done");
+	assert.equal((await admin(`names/${reel}`)).json.length, 4);
+	assert.equal((await mine("finished")).length, 0); // no endless rounds
+});
+
 test("bad uploads and public pages", async () => {
 	const t = await user("uploads");
 	const l = (await lease(t, { kind: "prep" })).json;

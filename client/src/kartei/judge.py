@@ -106,7 +106,8 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
     """
     result = {}
     for n in frames:
-        lists = [(u, fam, rows[str(n)]["cards"]) for u, fam, rows in readings]
+        # A later reader may have seen only some frames of the group.
+        lists = [(u, fam, rows[str(n)]["cards"]) for u, fam, rows in readings if str(n) in rows]
         longest = max((cards for _, _, cards in lists), key=len)
         aligned = [[Reading(u, fam, c) for c in (x[1] for x in gold.pair_cards(longest, cards))] if longest else []
                    for u, fam, cards in lists]
@@ -191,21 +192,16 @@ def run_once(api: Api, folder: Path | None, books=None) -> int:
         done += 1
 
     cache: dict = {}
-    groups, known = [], {}
+    groups, known, finished = [], {}, {}
     for t in api("/admin/ready"):
-        readings = []
-        for ref in t["leases"]:
-            s = cache.setdefault(ref["lease"], None) or api(f"/admin/submission/{ref['lease']}")
-            cache[ref["lease"]] = s
-            item = next(w for w in s["work"] if w["task"] == t["id"])
-            readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
-        numbers = [f["frame"] for f in t["frames"]]
+        numbers, readings = fetch(api, t, cache)
+        finished[t["reel"]] = bool(t["final"])
         groups.append((t, numbers, readings))
         # Cards that are judged together are neighbours of each other as well.
         if t["reel"] not in known:
             known[t["reel"]] = [tuple(x) for x in api(f"/admin/names/{t['reel']}")]
         known[t["reel"]] += surnames(compare(numbers, readings))
-    films = {reel: Film(names) for reel, names in known.items()}
+    films = {reel: Film(names, finished[reel]) for reel, names in known.items()}
     for t, numbers, readings in groups:
         frames = compare(numbers, readings, books, films[t["reel"]])
         status = [c["nachname"]["status"] for f in frames.values() for c in f["cards"] if "nachname" in c]
@@ -219,7 +215,43 @@ def run_once(api: Api, folder: Path | None, books=None) -> int:
         print(f"  group in {t['reel']}: {len(closed)} of {len(frames)} frames agreed"
               f"{''.join(', ' + x for x in notes)} -> {answer}")
         done += 1
+    for r in api("/admin/finished"):
+        final_check(api, r, books, cache)
+        done += 1
     return done
+
+
+def fetch(api: Api, group: dict, cache: dict) -> tuple[list[int], list[tuple[str, str, dict]]]:
+    """Frame numbers of a group and everybody's readings of it."""
+    readings = []
+    for ref in group["leases"]:
+        if ref["lease"] not in cache:
+            cache[ref["lease"]] = api(f"/admin/submission/{ref['lease']}")
+        s = cache[ref["lease"]]
+        item = next(w for w in s["work"] if w["task"] == group["id"])
+        readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
+    return [f["frame"] for f in group["frames"]], readings
+
+
+def final_check(api: Api, r: dict, books, cache: dict) -> None:
+    """Once per reel, when everything in it is read: check all surnames against close neighbours.
+
+    Closes frames that were waiting for a person if the order now decides them, and sends
+    settled surnames in the wrong place to another reader."""
+    names = [tuple(x) for x in api(f"/admin/names/{r['reel']}")]
+    waiting = [(t, *fetch(api, t, cache)) for t in r["groups"]]
+    film = Film(names + [x for _, numbers, readings in waiting for x in surnames(compare(numbers, readings))], True)
+    closed = 0
+    for t, numbers, readings in waiting:
+        frames = compare(numbers, readings, books, film)
+        good = {n: f for n, f in frames.items() if f["agreed"]}
+        if good:
+            api(f"/admin/settle/{t['id']}", {"open": [n for n in frames if n not in good], "names": surnames(good),
+                                             "final": True, "result": {"reel": r["reel"], "frames": good}})
+            closed += len(good)
+    wrong = sorted({n for n, name in names if film.fits(n, name) is False})
+    api(f"/admin/finish/{r['reel']}", {"reopen": wrong})
+    print(f"  final check of {r['reel']}: {closed} waiting frames settled, {len(wrong)} sent to another reader")
 
 
 def loop(api: Api, folder: Path | None, once: bool, books=None) -> None:

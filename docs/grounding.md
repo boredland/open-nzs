@@ -30,7 +30,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 100 random reels, 20 frames each, read by GLM-5.3-Flash and Qwen4 35B. Neighbours were
 often over 100 frames apart; once whole reels are read they will be much closer.
 
-**The order:** alphabetical by surname, with ä = ae = a. Names that sound alike are often mixed
+**The order:** as in a telephone book, by surname with ä = ae, ö = oe, ü = ue. Names that sound alike are often mixed
 (Heyden, Haidn; Lencke among Lemke). The first three letters lay between those of the nearest
 agreed neighbours in 95-96% of cases.
 
@@ -49,7 +49,26 @@ could be checked, 28 were misread by both models (König for Hönig, Föckel for
 Lehmann), one was a struck-out former name, and only one was right (Lencke). Two
 different model families agreeing is therefore not proof, least of all for typed capitals.
 
-The assistant (Claude) that wrote the rule also did the checking.
+The first version sorted ä as a; the table was measured with it. The complete reel below showed
+that this is wrong.
+
+The assistant (Claude) that wrote the rules also did all the checking in this document.
+
+### One complete reel
+
+Reel A3340-MFOK-G0025 (2,960 frames, 2,155 of them card fronts, 1,431 handwritten), read by the
+same two models. 2,142 frames were read by both.
+
+| | Result |
+|---|---|
+| Surnames both models agree on | 1,960, of which 1,848 are in order |
+| Disputed surnames decided by the first three letters | 637 |
+| Disputed surnames decided by the whole name | 840 |
+| Blind check of 30 decided only by the whole name | 28 right, 0 wrong, 2 could not be judged |
+
+The whole name is only safe with close neighbours, so it is used for finished reels only. There a
+name must fit between its third-nearest agreed neighbours on each side, which allows for cards
+that are slightly out of place.
 
 ### In the judge
 
@@ -61,10 +80,29 @@ The assistant (Claude) that wrote the rule also did the checking.
 - **Waiting:** groups are judged once 20 frames of their reel are read, or nothing else in the
   reel is outstanding. The coordinator keeps the settled surnames of each reel for this.
 
-On the same 1,991 frames, together with address books: 277 surnames `supported`, 35 `misplaced`,
-759 frames finished instead of 712. A frame closed early is not checked again when closer
-neighbours arrive later; a final pass over finished reels would find more shared errors.
+On the 1,991 frames from 100 reels, together with address books: 256 surnames `supported`, 33
+`misplaced`, 759 frames finished instead of 712.
 
+### Final check of a finished reel
+
+When nothing in a reel is outstanding except frames waiting for a person, the judge goes through
+it once more with the whole-name rule:
+
+- Waiting frames are settled if the order now decides their surname.
+- Finished frames whose agreed surname is in the wrong place get another reader.
+
+The complete reel, run through a local coordinator and judge:
+
+| | Result |
+|---|---|
+| Frames finished before the final check | 656 |
+| Waiting frames settled by it | 77 |
+| Finished frames sent to another reader | 28; on all 28 both models had misread a surname |
+| Frames finished afterwards | 705 of 2,155 |
+
+This is a lower limit: the third and fourth reader were stand-ins that read nothing, and
+no hidden test cards were used. In most open frames the first name or birth date is
+still disputed, which film order cannot settle; in at least 520 of them the surname is not.
 
 ## Web search
 

@@ -95,8 +95,10 @@ def test_judge_closes_a_group_with_the_help_of_a_book(found, capsys):
             return []
         if path == "/admin/names/R":
             return []
+        if path == "/admin/finished":
+            return []
         if path == "/admin/ready":
-            return [{"id": "t1", "reel": "R", "frames": [{"frame": 1}], "leases": [
+            return [{"id": "t1", "reel": "R", "final": 0, "frames": [{"frame": 1}], "leases": [
                 {"lease": "l1", "user": "u1", "family": "glm"}, {"lease": "l2", "user": "u2", "family": "qwen"}]}]
         if path.startswith("/admin/submission/"):
             return data[path.rsplit("/", 1)[1]]

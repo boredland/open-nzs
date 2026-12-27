@@ -161,6 +161,14 @@ app.get("/admin/ready", async (c) => c.json(await hub(c.env).ready()));
 
 app.get("/admin/names/:reel", async (c) => c.json(await hub(c.env).names(c.req.param("reel"))));
 
+app.get("/admin/finished", async (c) => c.json(await hub(c.env).finished()));
+
+app.post("/admin/finish/:reel", async (c) => {
+	const b = await body(c.req.raw);
+	if (!Array.isArray(b.reopen) || !b.reopen.every(Number.isInteger)) fail(400, "reopen must list frames");
+	return c.json({ reopened: await hub(c.env).finish(c.req.param("reel"), b.reopen) });
+});
+
 app.get("/admin/submission/:id", async (c) => {
 	const s = await hub(c.env).submission(c.req.param("id"));
 	const o = (await c.env.RESULTS.get(s.key)) ?? fail(404, "file missing");
@@ -194,7 +202,7 @@ app.post("/admin/settle/:id", async (c) => {
 	if (!Array.isArray(names) || !names.every((n: unknown) => Array.isArray(n) && Number.isInteger(n[0])
 		&& typeof n[1] === "string" && n[1].length <= 200)) fail(400, "names must list [frame, surname]");
 	// One file per round: later rounds hold only the frames that were still open.
-	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}.json`, JSON.stringify(b.result));
+	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}${b.final ? "-final" : ""}.json`, JSON.stringify(b.result));
 	return c.json({ status: await hub(c.env).settle(task, b.open, names) });
 });
 
