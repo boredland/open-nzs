@@ -1,6 +1,6 @@
 """Questions for people: only the fields on which the readers of a frame disagree.
 
-  review/review.json        frames with an open main field, made by `kartei review-build`
+  review/review.json        all frames with their open and settled main fields, made by `kartei review-build`
   review/images             link to the frame images
   review/answers/<id>.json  one file per frame: what a person decided, and what they were shown
 
@@ -10,10 +10,12 @@ and in random order. Test reels are refused: here people see suggestions for the
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
@@ -96,21 +98,28 @@ def build(folder: Path, readings: list[Path], images: Path, test: Path, books=No
         seen = [(fam, fam, {str(n): {"cards": frames[n][fam]} for n in numbers if fam in frames[n]})
                 for fam in sorted({fam for f in frames.values() for fam in f})]
         film = Film(judge.surnames(judge.compare(numbers, seen)), True)
-        for n, result in judge.compare(numbers, seen, books, film).items():
-            name = f"{reel}-{n:05d}"
-            if result["agreed"] or name in kept:
-                continue
-            cards = questions(name, result)
-            for card, view, found in zip(cards, views(cv2.imread(str(folder / "images" / f"{name}.png"), 0), len(cards)), result["cards"]):
-                card["view"] = view
-                if "film" not in card and "nachname" in found and film.neighbours(n):
-                    e = film.evidence(n)
-                    card["film"] = [e["after"]["surname"], e["before"]["surname"]]
-            rows.append({"id": name, "reel": reel, "frame": n, "cards": cards})
+        results = {f"{reel}-{n:05d}": (n, r) for n, r in judge.compare(numbers, seen, books, film).items() if r["cards"]}
+        todo = [name for name in results if name not in kept]
+        with ThreadPoolExecutor(6) as pool:
+            starts = pool.map(lambda name: views(cv2.imread(str(folder / "images" / f"{name}.png"), 0),
+                                                 len(results[name][1]["cards"])), todo)
+            for name, view in zip(todo, starts):
+                n, result = results[name]
+                cards = questions(name, result)
+                for card, v in zip(cards, view):
+                    card["view"] = v
+                    if "film" not in card and film.neighbours(n):
+                        e = film.evidence(n)
+                        card["film"] = [e["after"]["surname"], e["before"]["surname"]]
+                rows.append({"id": name, "reel": reel, "frame": n, "cards": cards})
     # Frames that need one answer first: they finish the most images.
-    rows.sort(key=lambda r: (sum(f["open"] for c in r["cards"] for f in c["fields"].values()), r["id"]))
+    # Finished frames are kept too, so that mistakes found later can be corrected.
+    def opened(row: dict) -> int:
+        return sum(f["open"] for c in row["cards"] for f in c["fields"].values())
+
+    rows.sort(key=lambda r: (opened(r), r["id"]))
     gold.write_json(index, rows)
-    return {"images": len(rows), "questions": sum(f["open"] for r in rows for c in r["cards"] for f in c["fields"].values())}
+    return {"images": sum(opened(r) > 0 for r in rows), "questions": sum(map(opened, rows)), "finished": sum(not opened(r) for r in rows)}
 
 
 class Store:
@@ -212,34 +221,48 @@ def overlay(result: dict, row: dict, answers: dict, by: str) -> dict | None:
 
 
 def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
-    """Hand a person's answers to the coordinator. Frames that are settled there already are left alone."""
+    """Hand a person's answers to the coordinator: for frames that wait for a person and, as
+    corrections, for finished ones. An answer that was handed in before is not sent again."""
     store = Store(folder)
     answers = {name: store.answers(name) for name in store.rows}
-    ready = {(r["reel"], r["frame"]): name for name, r in store.rows.items()
-             if (answers[name]["fields"] or answers[name]["no_card"]) and decided(r, answers[name]) is not None}
-    done, unfit, cache = 0, 0, {}
-    for reel in sorted({reel for reel, _ in ready}):
+    ready: dict[str, dict[int, str]] = defaultdict(dict)
+    partly = 0
+    for name, r in store.rows.items():
+        if not (answers[name]["fields"] or answers[name]["no_card"]):
+            continue
+        if decided(r, answers[name]) is None:
+            partly += 1
+        else:
+            ready[r["reel"]][r["frame"]] = name
+    count = {"answered": sum(map(len, ready.values())), "partly": partly, "settled": 0, "corrected": 0, "do_not_fit": 0}
+    cache: dict = {}
+    for reel, frames in sorted(ready.items()):
         film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
-        for group in api(f"/admin/people/{reel}"):
-            waiting = [f["frame"] for f in group["frames"]]
-            if not any((reel, n) in ready for n in waiting):
+        versions = {n: hashlib.sha256(json.dumps(answers[name], sort_keys=True).encode()).hexdigest()[:16]
+                    for n, name in frames.items()}
+        waiting = [("settled", g) for g in api(f"/admin/people/{reel}")]
+        finished = [("corrected", g) for g in api(f"/admin/closed/{reel}", {"frames": sorted(frames)})]
+        for what, group in waiting + finished:
+            todo = {f["frame"] for f in group["frames"]
+                    if f["frame"] in frames and f.get("version") != versions[f["frame"]]}
+            if not todo:
                 continue
             numbers, readings = judge.fetch(api, group, cache)
-            closed = {}
-            for n, result in judge.compare(numbers, readings, books, film).items():
-                if name := ready.get((reel, n)):
-                    if frame := overlay(result, store.rows[name], answers[name], by):
-                        closed[n] = frame
-                    else:
-                        unfit += 1
-            if closed:
-                names = [(n, c["nachname"]["value"]) for n, f in closed.items() for c in f["cards"]
-                         if c.get("nachname", {}).get("value")]
-                api(f"/admin/settle/{group['id']}", {
-                    "open": [n for n in waiting if n not in closed], "names": names, "person": True,
-                    "result": {"reel": reel, "frames": closed}})
-                done += len(closed)
-    return {"answered": len(ready), "settled": done, "do_not_fit": unfit}
+            compared = judge.compare(sorted(todo), readings, books, film)
+            closed = {n: frame for n, result in compared.items()
+                      if (frame := overlay(result, store.rows[frames[n]], answers[frames[n]], by))}
+            count["do_not_fit"] += len(todo) - len(closed)
+            if not closed:
+                continue
+            body = {"names": [(n, c["nachname"]["value"]) for n, f in closed.items() for c in f["cards"]
+                              if c.get("nachname", {}).get("value")],
+                    "checked": [(n, versions[n]) for n in closed], "result": {"reel": reel, "frames": closed}}
+            if what == "settled":
+                api(f"/admin/settle/{group['id']}", body | {"open": [n for n in numbers if n not in closed]})
+            else:
+                api(f"/admin/correct/{group['id']}", body)
+            count[what] += len(closed)
+    return count
 
 
 def make_server(folder: Path, port: int) -> ThreadingHTTPServer:

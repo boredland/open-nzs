@@ -34,8 +34,9 @@ def build(folder):
 
 
 def test_only_disputed_fields_are_asked(folder):
-    assert build(folder) == {"images": 1, "questions": 1}
-    row, = json.loads((folder / "review" / "review.json").read_text())
+    assert build(folder) == {"images": 1, "questions": 1, "finished": 1}
+    done, row = json.loads((folder / "review" / "review.json").read_text())
+    assert done["frame"] == 11 and not any(f["open"] for f in done["cards"][0]["fields"].values())
     fields = row["cards"][0]["fields"]
     assert row["id"] == ID and [f for f in fields if fields[f]["open"]] == ["vorname"]
     assert sorted(fields["vorname"]["choices"]) == ["Emil", "Erich"]
@@ -57,7 +58,7 @@ def test_answers_are_kept_when_built_again(folder):
     assert kept["value"] == "Erich" and sorted(kept["shown"]) == ["Emil", "Erich"]
     lines = (folder / "readings.jsonl").read_text().replace("Emil", "Erich")
     (folder / "readings.jsonl").write_text(lines)
-    assert build(folder)["images"] == 1  # settled by now, but a person's answer is not dropped
+    assert build(folder) == {"images": 1, "questions": 1, "finished": 1}  # settled by now, but a person's answer is not dropped
 
 
 def test_page(folder):
@@ -87,10 +88,10 @@ def test_page(folder):
         assert json.loads(call(url, late | {"confirmed": True})[1])["saved"] is True
         assert json.loads(call(url, {"card": 0, "field": "vorname", "value": "[unclear]"})[1])["saved"] is True
         assert json.loads(call(url, {"card": 0, "no_card": True})[1])["saved"] is True
-        row, = json.loads(call("/api/list")[1])
+        _, row = json.loads(call("/api/list")[1])
         assert row["answers"]["no_card"] == [0] and set(row["answers"]["fields"]) == {"0.geb_datum", "0.vorname"}
         call(url, {"card": 0, "field": "vorname", "value": "Emil"})
-        assert json.loads(call("/api/list")[1])[0]["answers"]["no_card"] == []
+        assert json.loads(call("/api/list")[1])[1]["answers"]["no_card"] == []
     finally:
         server.shutdown()
 
@@ -112,25 +113,31 @@ def test_answers_become_training_data(folder):
 
 
 class Coordinator:
-    """Has the three readings of both frames; frame 10 waits for a person."""
+    """Has the three readings of both frames; frame 10 waits for a person, frame 11 is finished."""
 
     def __init__(self, folder):
         self.rows = [json.loads(x) for x in (folder / "readings.jsonl").read_text().splitlines()]
-        self.settled, self.waiting = [], [10, 12]
+        self.settled, self.waiting, self.versions = [], [10, 12], {}
 
     def __call__(self, path, body=None):
         if path.startswith("/admin/names/"):
             return []
         if path.startswith("/admin/people/"):
-            return [{"id": "t", "frames": [{"frame": n} for n in self.waiting],
-                     "leases": [{"lease": f, "user": f"u-{f}", "family": f} for f in ("glm", "qwen", "moonshot")]}]
+            return [self.group({"frame": n} for n in self.waiting)]
+        if path.startswith("/admin/closed/"):
+            return [self.group({"frame": n, "version": self.versions.get(n)} for n in body["frames"] if n not in self.waiting)]
         if path.startswith("/admin/submission/"):
             fam = path.rsplit("/", 1)[1]
             found = {str(r["frame"]): {"cards": r["cards"]} for r in self.rows if r["family"] == fam}
             return {"work": [{"id": "i", "task": "t"}], "data": {"results": {"i": found | {"12": {"cards": [A]}}}}}
         self.settled.append((path, body))
-        self.waiting = body["open"]
-        return {"status": "human"}
+        self.waiting = body.get("open", self.waiting)
+        self.versions |= dict(body["checked"])
+        return {}
+
+    def group(self, frames):
+        return {"id": "t", "frames": list(frames),
+                "leases": [{"lease": f, "user": f"u-{f}", "family": f} for f in ("glm", "qwen", "moonshot")]}
 
 
 def test_answers_go_to_the_coordinator(folder):
@@ -138,13 +145,27 @@ def test_answers_go_to_the_coordinator(folder):
     store, api = review.Store(folder / "review"), Coordinator(folder)
     assert review.submit(api, folder / "review", "me")["settled"] == 0 and not api.settled
     store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
-    assert review.submit(api, folder / "review", "me") == {"answered": 1, "settled": 1, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 1, "corrected": 0, "do_not_fit": 0}
     (path, body), = api.settled
     card, = body["result"]["frames"][10]["cards"]
-    assert path == "/admin/settle/t" and body["open"] == [12] and body["names"] == [(10, "Zwarg")] and body["person"]
+    assert path == "/admin/settle/t" and body["open"] == [12] and body["names"] == [(10, "Zwarg")] and body["checked"][0][0] == 10
     assert card["vorname"]["status"] == "checked" and card["vorname"]["by"] == "me"
     assert card["nachname"]["status"] == "agreed"
-    assert review.submit(api, folder / "review", "me")["settled"] == 0  # nothing twice
+    again = {"answered": 1, "partly": 0, "settled": 0, "corrected": 0, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == again and len(api.settled) == 1  # nothing twice
+    store.save(ID, {"card": 0, "field": "vorname", "value": "Emil"})  # changed their mind
+    assert review.submit(api, folder / "review", "me") == again | {"corrected": 1}
+    assert api.settled[1][1]["result"]["frames"][10]["cards"][0]["vorname"]["value"] == "Emil"
+
+
+def test_finished_frames_can_be_corrected(folder):
+    build(folder)
+    store, api = review.Store(folder / "review"), Coordinator(folder)
+    store.save(f"{REEL}-00011", {"card": 0, "field": "nachname", "value": "Zwang"})
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 0, "corrected": 1, "do_not_fit": 0}
+    (path, body), = api.settled
+    assert path == "/admin/correct/t" and body["names"] == [(11, "Zwang")]
+    assert body["result"]["frames"][11]["cards"][0]["nachname"]["value"] == "Zwang"
 
 
 def test_submit_with_other_readings_or_no_card(folder):

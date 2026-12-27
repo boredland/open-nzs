@@ -262,8 +262,18 @@ test("final check of a finished reel", async () => {
 	assert.equal((await admin(`settle/${again.id}`, { open: [all[1]], result: {} })).json.status, "human");
 	const [group] = await people();
 	assert.deepEqual([group.id, group.frames.map((f) => f.frame), group.leases.length], [again.id, [all[1]], 4]);
-	assert.equal((await admin(`settle/${again.id}`, { open: [], names: [[all[1], "Zweck"]], person: true, result: {} })).json.status, "done");
+	assert.equal((await admin(`settle/${again.id}`, { open: [], names: [[all[1], "Zweck"]], checked: [[all[1], "v1"]], result: {} })).json.status, "done");
 	assert.deepEqual(await people(), []);
+
+	const closed = async (...frames) => (await admin(`closed/${reel}`, { frames })).json.flatMap((g) => g.frames.map((f) => [f.frame, f.version]));
+	assert.deepEqual((await closed(...all)).sort(), all.map((f) => [f, f === all[1] ? "v1" : null]).sort());
+	const agreed = (await call("/stats.json")).json.frames_agreed;
+	assert.equal((await admin(`correct/${again.id}`, { checked: [[999, "v"]], names: [], result: {} })).status, 409);
+	assert.deepEqual((await admin(`correct/${again.id}`, { checked: [[all[0], "v2"]], names: [[all[0], "Zwerg"], [all[2], "Fremd"]], result: {} })).json, { corrected: 1 });
+	assert.deepEqual(await closed(all[0]), [[all[0], "v2"]]);
+	const names = Object.fromEntries((await admin(`names/${reel}`)).json);
+	assert.deepEqual([names[all[0]], names[all[2]]], ["Zwerg", "Zwarg"]); // only the corrected frame
+	assert.equal((await call("/stats.json")).json.frames_agreed, agreed); // still counted once
 	assert.equal((await admin(`names/${reel}`)).json.length, 4);
 	assert.equal((await mine("finished")).length, 0); // no endless rounds
 });

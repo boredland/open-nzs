@@ -124,7 +124,7 @@ def label(args) -> None:
 def build_review(args) -> None:
     from . import review
 
-    print("{images} images with {questions} open questions".format(
+    print("{images} images with {questions} open questions, {finished} finished images".format(
         **review.build(args.folder, args.readings, args.images, args.test, open_books(args))))
 
 
@@ -191,7 +191,9 @@ def submit_review(args) -> None:
     from . import review
 
     r = review.submit(admin_api(args), args.folder, args.by, open_books(args))
-    print("{answered} images answered in full, {settled} of them settled now".format(**r))
+    print("{answered} images answered in full, {settled} settled now, {corrected} finished ones confirmed or corrected".format(**r))
+    if r["partly"]:
+        print(f"{r['partly']} not sent: some of their questions are still open")
     if r["do_not_fit"]:
         print(f"{r['do_not_fit']} left open: the coordinator has other readings than this folder")
 

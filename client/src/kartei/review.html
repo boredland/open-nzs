@@ -30,6 +30,7 @@ button:disabled{opacity:.45;cursor:default}
 #choices button.on{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
 kbd{font:12px ui-monospace,monospace;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-right:7px}
 #own{width:240px}
+#find{margin:0}#find input{padding:3px 7px;width:90px}
 #known{font-size:14px;color:var(--dim);margin-bottom:0}
 #known button{padding:2px 8px;font-size:14px}
 #msg{min-height:1.4em;margin:0;color:var(--warn)}
@@ -38,6 +39,7 @@ kbd{font:12px ui-monospace,monospace;color:var(--dim);border:1px solid var(--lin
 <header>
   <strong>Settle open fields</strong><span id="name"></span>
   <div id="bar"><div id="fill"></div></div><span id="count"></span>
+  <form id="find"><label for="frame">Open image</label> <input id="frame" inputmode="numeric" size="5" placeholder="number"></form>
 </header>
 <div id="view"><img id="img" alt="Scanned card"><div id="hint">Scroll to zoom, drag to move, double-click to reset</div></div>
 <main>
@@ -58,45 +60,49 @@ const NAMES={nachname:"Surname",vorname:"First name",geb_datum:"Birth date",nsda
 const TIPS={nachname:"If a name was struck out, the new one counts.",vorname:"Exactly as written, also abbreviations and titles.",geb_datum:"If it was corrected, the new date counts.",nsdap_mitgl_nr:"If a number was struck out, the new one counts."};
 const WHY={unreadable_date:"is not a date I can read",under_18_in_1945:"means under 18 in 1945",birth_too_early:"is very early",too_many_digits:"has too many digits"};
 const $=id=>document.getElementById(id),el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const PLACE=["Upper card","Lower card","Third card","Fourth card"];
 let rows=[],queue=[],at=0,busy=false,odd=null,shown="";
 const api=async(u,b)=>{const r=await fetch(u,b&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j};
 const given=q=>rows[q.row].answers.fields[q.card+"."+q.field];
 const gone=q=>rows[q.row].answers.no_card.includes(q.card);
 const answered=q=>gone(q)||!!given(q);
 const show=v=>v===""?"nothing written there":v==="[unclear]"?"unreadable":v;
+function open(row,card,field){
+  const i=queue.findIndex(x=>x.row===row&&x.card===card&&x.field===field);
+  if(i>=0)return go(i);
+  queue.splice(at+1,0,{row,card,field,extra:true});go(at+(queue.length>1));
+}
 function known(){
-  const q=queue[at],card=rows[q.row].cards[q.card],box=$("known");box.replaceChildren();
-  const others=Object.keys(NAMES).filter(f=>f!==q.field&&card.fields[f]);
-  if(!others.length)return;
-  box.append("Also on this card (click to correct):");
-  for(const f of others){
-    const a=given({...q,field:f}),v=a?a.value:card.fields[f].open?null:card.fields[f].value;
-    box.append(el("button",{type:"button",textContent:`${NAMES[f]}: ${v===null?"open":show(v)}`,onclick:()=>{
-      const i=queue.findIndex(x=>x.row===q.row&&x.card===q.card&&x.field===f);
-      if(i>=0)return go(i);
-      queue.splice(at+1,0,{row:q.row,card:q.card,field:f,extra:true});go(at+1)}}));
-  }
+  const q=queue[at],row=rows[q.row];$("known").replaceChildren();
+  row.cards.forEach((card,c)=>{
+    const others=Object.keys(NAMES).filter(f=>c!==q.card||f!==q.field);
+    $("known").append(el("span",{},c===q.card?"Also on this card (click to correct):":PLACE[c]+":"));
+    for(const f of others){
+      const a=given({row:q.row,card:c,field:f}),k=card.fields[f],v=a?a.value:!k?"":k.open?null:k.value;
+      $("known").append(el("button",{type:"button",textContent:`${NAMES[f]}: ${v===null?"open":show(v)}`,onclick:()=>open(q.row,c,f)}));
+    }
+  });
 }
 function go(i){
   if(!queue.length){$("ask").textContent="Nothing is open. Thank you!";return}
   at=Math.max(0,Math.min(i,queue.length-1));odd=null;
   const q=queue[at],row=rows[q.row],card=row.cards[q.card],f=card.fields[q.field]||{choices:[]},a=given(q);
-  $("ask").textContent=(row.cards.length>1?["Upper card","Lower card","Third card","Fourth card"][q.card]+": ":"")+NAMES[q.field]+"?";
+  $("ask").textContent=(row.cards.length>1?PLACE[q.card]+": ":"")+NAMES[q.field]+"?";
   $("more").textContent=(q.field==="nachname"&&card.film?`On the film this card lies between ${card.film[0]} and ${card.film[1]}. `:"")+TIPS[q.field];
   $("choices").replaceChildren(...f.choices.slice(0,9).map((v,k)=>el("button",{type:"button",className:a?.value===v?"on":"",onclick:()=>save(v)},el("kbd",{},""+(k+1)),v)));
   $("own").value=a&&!f.choices.includes(a.value)&&a.value!=="[unclear]"?a.value:"";
   $("msg").textContent=gone(q)?"Marked as: not a card front":a?"Your answer: "+show(a.value):"";
   $("name").textContent=row.id;$("back").disabled=!at;known();
   // Images are done when none of their open fields is left.
-  const left=new Set(queue.filter(x=>!answered(x)).map(x=>x.row)),todo=queue.filter(x=>!answered(x)).length;
-  $("count").textContent=`${rows.length-left.size} of ${rows.length} images, ${todo} questions left`;
-  $("fill").style.width=100*(rows.length-left.size)/rows.length+"%";
+  const asked=queue.filter(x=>!x.extra),todo=asked.filter(x=>!answered(x)),left=new Set(todo.map(x=>x.row)).size,all=new Set(asked.map(x=>x.row)).size;
+  $("count").textContent=`${all-left} of ${all} images, ${todo.length} questions left`;
+  $("fill").style.width=100*(all?(all-left)/all:1)+"%";
   document.activeElement?.blur();
   if(shown!==row.id){shown=row.id;img.style.visibility="hidden";img.onload=()=>{img.style.visibility="";fit()};img.src="/image/"+row.id}else fit();
-  const next=queue.slice(at+1).find(x=>x.row!==q.row&&!answered(x));if(next)new Image().src="/image/"+rows[next.row].id;
+  const next=queue.slice(at+1).find(x=>x.row!==q.row&&!answered(x)&&!x.extra);if(next)new Image().src="/image/"+rows[next.row].id;
 }
 function forward(){
-  const order=[...queue.keys()].map(k=>(at+1+k)%queue.length),nx=order.find(k=>!answered(queue[k]));
+  const order=[...queue.keys()].map(k=>(at+1+k)%queue.length),nx=order.find(k=>!queue[k].extra&&!answered(queue[k]));
   if(nx===undefined){go(at);$("msg").textContent="Everything is settled. Thank you!"}else go(nx);
 }
 async function save(value,more={}){
@@ -119,11 +125,16 @@ function fit(){
 view.addEventListener("wheel",e=>{e.preventDefault();const r=view.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,k=Math.min(6,Math.max(.1,z*Math.exp(-e.deltaY*.0015)))/z;x=px-(px-x)*k;y=py-(py-y)*k;z*=k;draw()},{passive:false});
 view.onpointerdown=e=>{drag=[e.clientX-x,e.clientY-y];view.setPointerCapture(e.pointerId)};view.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];draw()}};view.onpointerup=view.onpointercancel=()=>drag=null;view.ondblclick=fit;addEventListener("resize",fit);
 $("form").onsubmit=e=>{e.preventDefault();const v=$("own").value.trim();if(v)save(v);else $("msg").textContent="Type what the card says, or choose one of the buttons."};
+$("find").onsubmit=e=>{e.preventDefault();
+  const n=$("frame").value.trim().replace(/^0+/,""),i=rows.findIndex(r=>r.id===n||""+r.frame===n);
+  if(i<0){$("msg").textContent=`There is no card front with number "${n}".`;return}
+  $("frame").value="";const f=queue.findIndex(q=>q.row===i&&!q.extra);
+  f>=0?go(f):open(i,0,"nachname")};
 $("unclear").onclick=()=>save("[unclear]");$("empty").onclick=()=>save("");$("gone").onclick=()=>save("",{no_card:true});
 $("back").onclick=()=>go(at-1);$("skip").onclick=()=>go((at+1)%queue.length);
 addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||!queue.length)return;
-  if(e.target===$("own")){if(e.key==="Escape")$("own").blur();return}
+  if(e.target.tagName==="INPUT"){if(e.key==="Escape")e.target.blur();return}
   const k=e.key.toLowerCase(),b=$("choices").children[+k-1];
   const act=/^[1-9]$/.test(k)&&b?()=>b.click():{0:()=>$("empty").click(),u:()=>$("unclear").click(),b:()=>$("back").click(),s:()=>$("skip").click(),e:()=>$("own").focus()}[k];
   if(act&&!e.repeat){e.preventDefault();act()}

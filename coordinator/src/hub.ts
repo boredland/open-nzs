@@ -102,6 +102,8 @@ export class Hub extends DurableObject<Env> {
 				reel TEXT NOT NULL, frame INTEGER NOT NULL, name TEXT NOT NULL, task TEXT NOT NULL,
 				PRIMARY KEY (reel, frame, name)) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS finals (reel TEXT PRIMARY KEY) WITHOUT ROWID;
+			CREATE TABLE IF NOT EXISTS checked ( -- frames a person decided; version tells whether an answer changed
+				reel TEXT NOT NULL, frame INTEGER NOT NULL, version TEXT NOT NULL, PRIMARY KEY (reel, frame)) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
 		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
@@ -420,13 +422,51 @@ export class Hub extends DurableObject<Env> {
 	}
 
 	private waiting(reel: string) {
-		return this.all<{ id: string; frames: string; leases: string }>(
-			`SELECT t.id, t.frames, json_group_array(json_object(
+		return this.groups(reel).filter((t) => t.status === "human").map(({ id, frames, leases }) => ({ id, frames, leases }));
+	}
+
+	private groups(reel: string) {
+		return this.all<{ id: string; status: string; frames: string; crops: string; leases: string }>(
+			`SELECT t.id, t.status, t.frames, t.crops, json_group_array(json_object(
 			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
 			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
-			 WHERE t.reel = ? AND t.kind = 'read' AND t.status = 'human' GROUP BY t.id`, reel,
-		).map((t) => ({ id: t.id, frames: JSON.parse(t.frames) as FrameRef[],
+			 WHERE t.reel = ? AND t.kind = 'read' GROUP BY t.id`, reel,
+		).map((t) => ({ id: t.id, status: t.status, frames: JSON.parse(t.frames) as FrameRef[], crops: JSON.parse(t.crops) as FrameRef[],
 			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[] }));
+	}
+
+	/** Those of the given frames that are finished, by group, with the version a person last handed in. */
+	closed(reel: string, wanted: number[]) {
+		if (!this.one("SELECT 1 x FROM finals WHERE reel = ?", reel)) return [];
+		const versions = new Map(this.all<{ frame: number; version: string }>(
+			"SELECT frame, version FROM checked WHERE reel = ?", reel).map((r) => [r.frame, r.version]));
+		return this.groups(reel).map((t) => {
+			const open = t.status === "done" ? [] : t.frames.map((f) => f.frame);
+			return { id: t.id, leases: t.leases, frames: t.crops.filter((f) => wanted.includes(f.frame) && !open.includes(f.frame))
+				.map((f) => ({ ...f, version: versions.get(f.frame) ?? null })) };
+		}).filter((t) => t.frames.length);
+	}
+
+	/** Replace the surnames of finished frames after a person corrected them. Returns the frames that are finished. */
+	correct(taskId: string, checked: [number, string][], names: [number, string][]): number[] {
+		const t = this.one<{ reel: string }>("SELECT reel FROM tasks WHERE id = ? AND kind = 'read'", taskId);
+		if (!t) return fail(404, "no such group");
+		const frames = this.closed(t.reel, checked.map(([f]) => f)).find((g) => g.id === taskId)?.frames.map((f) => f.frame) ?? [];
+		if (frames.length !== checked.length) fail(409, "some of these frames are not finished");
+		this.ctx.storage.transactionSync(() => {
+			for (const frame of frames) this.sql.exec("DELETE FROM names WHERE reel = ? AND frame = ?", t.reel, frame);
+			for (const [frame, name] of names) {
+				if (frames.includes(frame)) this.sql.exec("INSERT OR IGNORE INTO names VALUES (?, ?, ?, ?)", t.reel, frame, name, taskId);
+			}
+			this.remember(t.reel, checked);
+		});
+		return frames;
+	}
+
+	private remember(reel: string, checked: [number, string][]): void {
+		for (const [frame, version] of checked) {
+			this.sql.exec("INSERT INTO checked VALUES (?, ?, ?) ON CONFLICT (reel, frame) DO UPDATE SET version = excluded.version", reel, frame, version);
+		}
 	}
 
 	/** End the final check of a reel. Settled frames in `reopen` get one more reading, or a person. */
@@ -465,7 +505,7 @@ export class Hub extends DurableObject<Env> {
 	}
 
 	/** Close the agreed frames of a group and ask for one more reading of the open ones. */
-	settle(taskId: string, open: number[], names: [number, string][]): string {
+	settle(taskId: string, open: number[], names: [number, string][], checked: [number, string][] = []): string {
 		const t = this.one<{ reel: string; needed: number; status: string; frames: string }>(
 			"SELECT reel, needed, status, frames FROM tasks WHERE id = ? AND kind = 'read'", taskId);
 		if (!t) return fail(404, "no such group");
@@ -473,6 +513,7 @@ export class Hub extends DurableObject<Env> {
 		const all = JSON.parse(t.frames) as FrameRef[];
 		const left = all.filter((f) => open.includes(f.frame));
 		return this.ctx.storage.transactionSync(() => {
+			this.remember(t.reel, checked.filter(([frame]) => all.some((f) => f.frame === frame) && !open.includes(frame)));
 			this.sql.exec("INSERT INTO counts VALUES ('frames_agreed', ?1) ON CONFLICT (name) DO UPDATE SET n = n + ?1",
 				all.length - left.length);
 			for (const [frame, name] of names) {

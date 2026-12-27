@@ -195,19 +195,42 @@ app.post("/admin/verdict/:id", async (c) => {
 	return c.json({ ok: true });
 });
 
+/** A list of [frame, text], such as surnames. */
+function pairs(x: unknown): [number, string][] {
+	const list = x ?? [];
+	return Array.isArray(list) && list.every((n: unknown) => Array.isArray(n) && n.length === 2 && Number.isInteger(n[0])
+		&& typeof n[1] === "string" && n[1].length <= 200) ? list as [number, string][] : fail(400, "expected a list of [frame, text]");
+}
+
+app.post("/admin/closed/:reel", async (c) => {
+	const b = await body(c.req.raw);
+	if (!Array.isArray(b.frames) || !b.frames.every(Number.isInteger)) fail(400, "frames must list frames");
+	return c.json(await hub(c.env).closed(c.req.param("reel"), b.frames));
+});
+
+app.post("/admin/correct/:id", async (c) => {
+	const b = await body(c.req.raw);
+	const task = c.req.param("id");
+	if (!/^[0-9a-z]{15}$/.test(task)) fail(400, "bad id");
+	const checked = pairs(b.checked);
+	const round = await hub(c.env).round(task);
+	const corrected = await hub(c.env).correct(task, checked, pairs(b.names));
+	// Files are never overwritten: the newest one that has a frame counts.
+	await c.env.RESULTS.put(`compared/${task}-${round}-person-${Date.now()}.json`, JSON.stringify(b.result));
+	return c.json({ corrected: corrected.length });
+});
+
 app.post("/admin/settle/:id", async (c) => {
 	const b = await body(c.req.raw);
 	const task = c.req.param("id");
 	if (!/^[0-9a-z]{15}$/.test(task)) fail(400, "bad id");
 	if (!Array.isArray(b.open) || !b.open.every(Number.isInteger)) fail(400, "open must list frames");
-	const names = b.names ?? [];
-	if (!Array.isArray(names) || !names.every((n: unknown) => Array.isArray(n) && Number.isInteger(n[0])
-		&& typeof n[1] === "string" && n[1].length <= 200)) fail(400, "names must list [frame, surname]");
+	const [names, checked] = [pairs(b.names), pairs(b.checked)];
 	// One file per round: later rounds hold only the frames that were still open.
 	// A person may hand in a group bit by bit, so each time gets its own file.
-	const suffix = b.person ? `-person-${Date.now()}` : b.final ? "-final" : "";
+	const suffix = checked.length ? `-person-${Date.now()}` : b.final ? "-final" : "";
 	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}${suffix}.json`, JSON.stringify(b.result));
-	return c.json({ status: await hub(c.env).settle(task, b.open, names) });
+	return c.json({ status: await hub(c.env).settle(task, b.open, names, checked) });
 });
 
 app.post("/admin/block/:user", async (c) => {

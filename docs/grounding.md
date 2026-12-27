@@ -194,7 +194,8 @@ Frames finished with `read-1` were checked for struck-out numbers: 2,080 card to
 a sheet, 174 sheets, 0.72 million tokens, three minutes. All 14 known cases hidden among them
 were found. 14 more were reported, and all are real. In ten the new number had
 been settled already, two frames were still open, and two had been finished with the old number
-(242 and 1775). Those two are still among the 1,620 and must be opened again. Readers with
+(242 and 1775). Those two are still among the 1,620 until a person's answer corrects them,
+which was tried on a copy of the reel. Readers with
 `read-2` report both numbers, so new reels need no such check.
 
 ## Web search

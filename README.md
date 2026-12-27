@@ -140,7 +140,8 @@ uv run kartei review --folder ../data/review     # opens the page in your browse
 ```
 
 Keys: `1`-`9` choose a value, `E` type another, `U` unreadable, `0` nothing written there,
-`B` back, `S` skip. Each answer is saved at once in `answers/`, together with the values that were
+`B` back, `S` skip. To correct a mistake on any other image, finished ones included, type its number
+under "Open image" and click the wrong field below the card. Each answer is saved at once in `answers/`, together with the values that were
 shown, so it can be used for training. Reels with test cards are refused, because suggestions
 for these fields are shown.
 
@@ -150,9 +151,10 @@ To hand the answers to the coordinator (needs `KARTEI_ADMIN_TOKEN`), as often as
 uv run --extra books kartei review-submit --server ... --by NAME --folder ../data/review --books ../data/books.sqlite
 ```
 
-Only images with every question answered are sent, and only if they still wait for a person there.
-Fields are marked `checked` with that name, or `unreadable`. Images that the coordinator has
-already finished are not changed, even if the person's answer differs.
+Only images with every question answered are sent. Fields are marked `checked` with that name, or
+`unreadable`. Images that the coordinator had already finished are corrected. If you change an
+answer later, hand the answers in again: only what changed is sent. Finished images of a reel can
+be corrected once its final check is done.
 
 To turn the answers into training data, alone or together with fully checked cards:
 
