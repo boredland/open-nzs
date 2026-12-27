@@ -140,7 +140,7 @@ uv run kartei review --folder ../data/review     # opens the page in your browse
 ```
 
 Keys: `1`-`9` choose a value, `E` type another, `U` unreadable, `0` nothing written there,
-`B` back, `S` skip. To correct a mistake on any other image, finished ones included, type its number
+`B` back, `N` next without an answer (that question comes again at the end). To correct a mistake on any other image, finished ones included, type its number
 under "Open image" and click the wrong field below the card. Each answer is saved at once in `answers/`, together with the values that were
 shown, so it can be used for training. Reels with test cards are refused, because suggestions
 for these fields are shown.
