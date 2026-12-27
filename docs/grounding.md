@@ -19,7 +19,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | Check | Helps with | First measurement |
 |---|---|---|
 | **Order on the film.** Cards are filed by name, so a surname must fit between its neighbours. | surname | Order held for 92 of 95 neighbouring pairs, though these were often hundreds of frames apart. File order is partly phonetic (Paetzold/Petzold). |
-| **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | May 1937: 40 cards, most between 4.1 and 5.9 million. Does not catch errors in the last digits. |
+| **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | In the judge, see [below](#member-number-against-admission-date). Does not catch errors in the last digits. |
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **Place list** (GeoNames, later GOV and Meyers). | birthplace, residence, Ortsgruppe | Contained 34 of 41 correct places, but also 29 of 87 wrong readings. Good for choosing between two values, not as proof. |
 | **Closed list of Gaue**, with places per Gau. | Gau, Ortsgruppe | Not measured. |
@@ -125,6 +125,27 @@ Blind check of 24 newly finished frames (43 cards, 172 main fields): 169 right, 
 wrong (649588, the illegible third digit was dropped by two models), two birth years probably
 wrong (14 for 99, 07 for 01). A six-digit number with an admission date in 1938 is impossible, so
 checking numbers against admission dates would have caught the first.
+
+## Member number against admission date
+
+`numbers.json` holds the usual range of member numbers for 58 admission months, built from
+agreed readings with `tools/number_blocks.py`. The judge compares a number with it when at
+least two readers give the same admission date:
+
+- An agreed number outside the range becomes `doubtful`, and another reader is asked. If three
+  readers agree on it, it stays: some people rejoined and kept an old number.
+- For readings that differ, the only number inside the range wins (`supported`), if another
+  reading differs from it in one leading digit or only lacks the first one.
+
+The last condition came from looking at cards. Without it, 10 of 30 chosen numbers were
+wrong: the date preferred a struck-out old number (3 cards), or a digit in the middle had been
+read by one model only. With it, 28 of 30 were right. One of the two errors was a last digit that two
+models had misread, the other a near tie, which now stays open (at least 100,000 apart).
+
+Effect on stored readings: of about 5,250 agreed numbers 80 became doubtful, and on a sheet of 30
+about half were real misreadings, mostly a pale digit that was dropped. 41 numbers were settled
+by the date. The number of finished frames hardly changes (1,795 before, 1,773 after): the
+check finds errors, it does not save readings.
 
 ## Web search
 

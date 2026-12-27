@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import random
 import time
+from collections import Counter
 from pathlib import Path
 
 import pypdfium2
 
-from . import gold, imaging, script
-from .fields import CORE, FIELDS, Reading, decide, normalise
+from . import gold, imaging, numbers, script
+from .fields import CORE, FIELDS, Reading, decide, normalise, parse_date
 from .nara import HttpRangeFile, reel_url
 from .order import Film
 from .work import Api
@@ -121,6 +122,8 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
             if "nachname" in card and (books or film):
                 consult(card["nachname"], [a[k].card for a in aligned], n, books, film)
+            if "nsdap_mitgl_nr" in card:
+                check_number(card["nsdap_mitgl_nr"], [a[k].card for a in aligned])
             if any(card.get(f, {}).get("status", "empty") not in ("agreed", "supported", "empty") for f in CORE):
                 agreed = False
             cards.append(card)
@@ -159,6 +162,40 @@ def consult(name: dict, readings: list[dict], frame: int, books, film: Film | No
             name["film"] = film.evidence(frame)
     elif hits:
         name["hints"] = hits[:5]
+
+
+def one_digit_apart(a: str, b: str) -> bool:
+    """One leading digit differs, or the first is missing. All other digits were then read twice."""
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1 and abs(int(a) - int(b)) >= numbers.MARGIN
+    return a[1:] == b or b[1:] == a
+
+
+def check_number(number: dict, readings: list[dict]) -> None:
+    """Weigh the member number of one card against its admission date.
+
+    The only number that fits wins ("supported") if another reading is one digit away from it.
+    Otherwise it may be a struck-out old number, or have a wrong digit the date cannot show.
+    An agreed number that does not fit becomes "doubtful" and gets another reader, unless three
+    already agree: some people kept an old number."""
+    dates = Counter(d for r in readings if (d := parse_date(r.get("aufn_eingetr") or "")))
+    top = dates.most_common(2)
+    if not top or top[0][1] < 2 or (len(top) > 1 and top[1][1] == top[0][1]):
+        return  # the date itself is uncertain
+    joined = top[0][0]
+    votes = Counter(n for r in readings if (n := normalise("nsdap_mitgl_nr", r.get("nsdap_mitgl_nr"))))
+    verdict = {n: numbers.fits(n, joined) for n in votes}
+    if None in verdict.values() or number["status"] not in ("agreed", "disputed"):
+        return
+    if number["status"] == "agreed":
+        n = normalise("nsdap_mitgl_nr", number["value"])
+        if verdict[n] or votes[n] >= 3:
+            return
+        number["status"] = "doubtful"
+    good = [n for n, ok in verdict.items() if ok]
+    if len(good) == 1 and any(one_digit_apart(good[0], n) for n in votes):
+        value = next(r["nsdap_mitgl_nr"] for r in readings if normalise("nsdap_mitgl_nr", r.get("nsdap_mitgl_nr")) == good[0])
+        number |= {"status": "supported", "value": value.strip(), "joined": "-".join(f"{p:02d}" for p in joined if p)}
 
 
 def surnames(frames: dict) -> list[tuple[int, str]]:
