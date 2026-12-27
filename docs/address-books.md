@@ -60,6 +60,27 @@ number, then compared with the card itself.
 
 Six people are far too few for a rate. Repeat this with more cards before anything relies on it.
 
+## Second trial (27 December 2026)
+
+2,000 random images (2,458 people) read by GLM-5.3-Flash and Qwen4 35B, looked up by name first
+in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in Berlin.
+
+| Best match | People | Same search with shuffled surnames |
+|---|---|---|
+| Name, street and number | 19 | 1.5 |
+| Name and street | 14 | 9.0 |
+| Name and trade | 13 | 7.0 |
+
+- **Judged by eye, 22 of the 133 (17%) are the right person or household:** 14 of the 19 full
+  matches and 8 of the 27 weaker ones. The wrong full matches were mostly common names, or a
+  first name found in a street name ("Friedrich" in "Friedrichstraße").
+- **Disputed surnames:** the two models disagreed on 67 of the 133. For 8 of these a match looked
+  right, and the card agreed with the book all 8 times. In 2 of the 8, both models were wrong.
+- **So:** a full match may support one reading of a disputed surname, after excluding common
+  names and first names inside street names. Weaker matches are only hints for a person.
+- **The later Berlin books matter most.** In the first trial 1925 and 1926 confirmed nobody there.
+- The eye check was done by the assistant (Claude) that wrote the search, not by an independent person.
+
 ## Order of work
 
 1. Structured entries already typed by volunteers (CompGen, about 14 million). Ask CompGen
