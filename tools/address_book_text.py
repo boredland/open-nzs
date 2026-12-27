@@ -5,7 +5,9 @@ Usage: python tools/address_book_text.py data/address_books <output folder> [--w
 Text that a site or PDF already contains is taken as it is. Other PDFs are read with
 Tesseract: every page as Fraktur (`frk`) first, and if that is unsure also as roman type
 (`deu`), keeping the surer result. Library texts that read Fraktur wrongly get a note.
-Books that are done are skipped, so it can run again while downloads continue.
+Books that are done are skipped, so it can run again after more downloads.
+Books whose library marks them "in copyright" are left out; read them with `--private`
+into a folder of their own (data/address_book_text_private).
 Needs `pypdfium2`, `opencv-python-headless` and Tesseract with German data.
 """
 
@@ -32,6 +34,7 @@ FIELDS = ["file", "title", "year", "characters", "text", "note", "source"]
 # "ftr." for "str.": the long s of Fraktur taken for f, j or i.
 RIGHT = re.compile(r"str\.|straße|meister|schaft")
 WRONG = re.compile(r"[fji]tr\.|[fj]traße|mei[jf]ter|[fj]chaft")
+ODD = re.compile(r"[©®£$<>{}\\|^_*•»«\x00-\x08\x0e-\x1f\u0400-\u04ff]")
 MISREAD = "Fraktur misread by the library"
 
 
@@ -88,8 +91,14 @@ def misread(text: str) -> bool:
     return bad > 50 and bad > good / 2
 
 
+def garbled(text: str) -> bool:
+    """Fraktur read as roman type often comes out with symbols or Cyrillic letters inside words."""
+    words = re.findall(r"\S{4,}", text)
+    return sum(bool(ODD.search(w)) for w in words) > len(words) / 10
+
+
 def tidy(text: str) -> str:
-    text = text.replace("ſ", "s").replace("\u00ad", "").replace("\r", "")
+    text = text.replace("ſ", "s").replace("\u00ad", "").replace("\ufffe", "").replace("\r", "")
     return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()
 
 
@@ -105,8 +114,10 @@ def write(path: Path, text: str) -> None:
 def pdf_text(path: Path, pool) -> tuple[str, str]:
     pdf = pypdfium2.PdfDocument(path)
     total = len(pdf)
-    probe = sorted({total * k // 7 for k in range(2, 6)})
-    embedded = statistics.median(len(pdf[n].get_textpage().get_text_range()) for n in probe) > 800
+    probe = [pdf[n].get_textpage().get_text_range() for n in sorted({total * k // 28 for k in range(4, 25)})]
+    # A Fraktur page that the library read as roman type is better read again.
+    sample = "\n".join(probe)
+    embedded = statistics.median(map(len, probe)) > 800 and not misread(sample) and not garbled(sample)
     pages = list(pool.map(read_page, [(path, n, embedded) for n in range(total)]))
     used = Counter(model for model, _ in pages)
     if used["failed"] > total / 10:
@@ -121,7 +132,12 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--last", type=int, default=1955, help="skip later books: they may still be under copyright")
+    ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books, for example to publish them")
+    ap.add_argument("--private", action="store_true",
+                    help="only books that must not be published; give them another output folder")
     a = ap.parse_args()
+    if a.private and (a.out / ".git").exists():
+        ap.error("the output folder is a git branch, but these books must not be published")
     os.nice(19)
     a.out.mkdir(parents=True, exist_ok=True)
     index = a.out / "index.csv"
@@ -133,8 +149,10 @@ def main():
             title = " | ".join(b["books"])
             year = re.search(r"\b1[89]\d\d\b", title)
             target = re.sub(r"\.(txt\.gz|pdf)$", ".txt", name)
-            if target in known or not year or int(year[0]) > a.last:
+            if target in known or not year or int(year[0]) > a.last or b.get("private", False) != a.private:
                 continue
+            if not a.limit:
+                break
             path = a.source / name
             try:
                 if name.endswith(".gz"):
@@ -156,6 +174,7 @@ def main():
                 w.writerows(known[k] for k in sorted(known))
             tmp.replace(index)
             print(f"{target}: {len(text):,} characters, {method}", flush=True)
+            a.limit -= 1
 
 
 if __name__ == "__main__":

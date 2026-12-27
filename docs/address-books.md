@@ -2,12 +2,40 @@
 
 `catalog/address_books.csv` lists 11,834 online address books from
 [GenWiki](https://wiki.genealogy.net/Kategorie:Online-Adressbuch), 2,353 of them from
-1925-1945 and 835 more from 1946-1965. Rebuild it with `tools/find_address_books.py`. Scans are spread over many
-libraries; GenWiki does not list all of them (UB Frankfurt's Frankfurt volumes, for
-example, need to be added by hand).
+1925-1945 and 835 more from 1946-1965. Rebuild it with `tools/find_address_books.py`. Books that
+GenWiki does not list, or lists with a dead or unusable link, are in
+`catalog/address_books_extra.csv`, which is kept by hand and never rebuilt.
 
-Status: `tools/fetch_address_books.py` downloads what sites offer and their robots.txt allows:
-full text from Goobi viewer sites, PDFs from SLUB Dresden and some towns. Nothing is matched yet.
+`tools/fetch_address_books.py` reads both lists and downloads what sites offer and their robots.txt
+allows. `tools/address_book_text.py` turns the downloads into text.
+
+| Site | Region | What we take |
+|---|---|---|
+| Martin-Opitz-Bibliothek | Silesia, East Prussia, Pomerania, Sudetenland | OCR text by page |
+| WLB Stuttgart, GWLB Hannover | Stuttgart; Hannover, Hildesheim, Einbeck, Stade | OCR text by page |
+| Goobi sites (ZLB Berlin, Kassel, Kiel, Saarland, HU Berlin and others) | | OCR text in one file |
+| Silesian, Opole and Koszalin digital libraries | Silesia, Pomerania | PDF |
+| SLUB Dresden, UB Freiburg, archives of Göttingen and Brno | Saxony, Baden, Göttingen, Brno | PDF |
+| Internet Archive | Danzig, Königsberg, Stettin, Stolp, Breslau, Elbing, Schwäbisch Gmünd | PDF |
+| Duisburg, ULB Darmstadt, Wroclaw University, Liberec, Karlovy Vary | | page scans |
+| opus4.kobv.de (Brandenburg state library) | Potsdam, Cottbus, Frankfurt (Oder) and districts | PDF, not published |
+
+Many PDFs carry a text layer in which Fraktur was read as roman type ("ftrafee"). Such pages are
+read again with Tesseract.
+
+The Brandenburg library marks its books "in copyright". Their text stays on this computer:
+`tools/address_book_text.py data/address_books data/address_book_text_private --private`.
+
+**Left alone** (checked in December 2026):
+
+- *Bot check:* DigiBib, Wien (Lehmann), Frankfurt, Hamburg, Bremen, Bonn and Aachen, Mannheim, Karlsruhe,
+  Heidelberg, Münster, Halle, Rostock, Braunschweig, Detmold, Calw, dilibri (Koblenz, Kaiserslautern),
+  zeitpunkt.nrw, Greifswald (scans of Stettin), Strasbourg, Deutsche Digitale Bibliothek, Litoměřice,
+  and the digital libraries of Danzig, Elbing, Thorn, Hirschberg, Grünberg, Posen, Stettin and
+  Lower Silesia.
+- *robots.txt forbids the files:* ThULB Jena (Erfurt, Weimar, Gera and others), Deutsches Museum, Heilbronn,
+  Bielefeld, Fulda, Paderborn, Olpe, Wiesbaden (scans and PDFs).
+- *Not reachable from here:* Düsseldorf, Köln, Lübeck. Worth another try.
 
 Only text is published (branch `address-books`), never page images. DigiBib (CompGen) has the
 most books but no text, and a bot check guards its page images, so we do not fetch from it.

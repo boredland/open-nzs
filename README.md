@@ -23,7 +23,7 @@ publish it as open data and searchable DjVu files.
   field comparison rules, card reader
 - `coordinator/`: Cloudflare Worker that hands out work and collects results
 - `catalog/reels.csv`: all 5,443 known reels
-- `catalog/address_books.csv`: online address books, for checking names and places
+- `catalog/address_books.csv`, `catalog/address_books_extra.csv`: online address books, for checking names and places
   (rules in `docs/address-books.md`)
 - `tools/`: maintenance scripts
 - `docs/grounding.md`: which other evidence may settle disagreements, and how
