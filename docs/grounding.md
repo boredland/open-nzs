@@ -108,6 +108,24 @@ no hidden test cards were used. (An earlier version of this table said 705: ther
 could also come first, and two of them "agreed" that a card was not there.) In most open frames the first name or birth date is
 still disputed, which film order cannot settle; in 763 of 1470 the surname is not.
 
+### With a third reader
+
+The frames that stayed open were read by Kimi K3.1 Pro (24-hour batch, reasoning off): 1,555
+frames, 40 without a usable answer, about $7. The fourth reader was still an empty stand-in.
+
+| | Two readers | With Kimi |
+|---|---|---|
+| Frames finished, of 2,155 | 657 | 1,224 |
+| Finished frames sent back by the final check | 34 | 74 |
+
+About 595 of 724 typed frames were finished, but fewer than half of the 1,431 handwritten ones.
+More than half of the open frames lack only one field on one card.
+
+Blind check of 24 newly finished frames (43 cards, 172 main fields): 169 right, one member number
+wrong (649588, the illegible third digit was dropped by two models), two birth years probably
+wrong (14 for 99, 07 for 01). A six-digit number with an admission date in 1938 is impossible, so
+checking numbers against admission dates would have caught the first.
+
 ## Web search
 
 - **Not for people.** A search can find the Kern & Vanberg transcription of the same card,
