@@ -110,8 +110,16 @@ def test_families():
     assert reader.family("google/gemma-4-31B-it") == reader.family("gemini-3.1-flash-lite")
     assert reader.family("Qwen/Qwen4-35B-A3B-FP8") == "qwen"
     assert reader.family("kurrent-transcriber-1b") == reader.family("LightOnOCR-3-1B")
+    assert reader.family("moonshotai/Kimi-K3.1-Pro") == "moonshot"
     with pytest.raises(ValueError):
         reader.family("mystery-7b")
+
+
+def test_costly_reasoning_is_off(monkeypatch):
+    pytest.importorskip("autobatcher")
+    monkeypatch.setenv("DOUBLEWORD_API_KEY", "x")
+    for model in ("moonshotai/Kimi-K3.1-Pro", "deepseek-ai/DeepSeek-V4.1-Flash-1214"):
+        assert reader.make_backend("doubleword", model).options["reasoning_effort"] == "none"
 
 
 @pytest.mark.parametrize("bad", ["", "sorry", '{"cards": "x"}', '{"cards": [1]}', '{"cards": [{'])

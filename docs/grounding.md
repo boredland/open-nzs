@@ -72,6 +72,9 @@ that are slightly out of place.
 
 ### In the judge
 
+- **No card on the image:** two readers who both see no card front settle a frame. All 31 such
+  images of the complete reel and 36 of the 209 from the other reels were looked at: backs,
+  photos, dividers and cross-reference slips, no card front.
 - **Disputed surname:** if only one reading fits its place, the field becomes `supported`, with
   both neighbours stored under `film`. One reading plus an `[unclear]` is not enough.
 - **Agreed surname in the wrong place:** it becomes `misplaced` and the frame gets another reader.
@@ -95,14 +98,15 @@ The complete reel, run through a local coordinator and judge:
 
 | | Result |
 |---|---|
-| Frames finished before the final check | 656 |
-| Waiting frames settled by it | 77 |
-| Finished frames sent to another reader | 28; on all 28 both models had misread a surname |
-| Frames finished afterwards | 705 of 2,155 |
+| Frames finished before the final check | 608 |
+| Waiting frames settled by it | 83 |
+| Finished frames sent to another reader | 34; on 33 both models had misread a surname, one was a cross-reference slip |
+| Frames finished afterwards | 657 of 2,155, of which 31 show no card front |
 
 This is a lower limit: the third and fourth reader were stand-ins that read nothing, and
-no hidden test cards were used. In most open frames the first name or birth date is
-still disputed, which film order cannot settle; in at least 520 of them the surname is not.
+no hidden test cards were used. (An earlier version of this table said 705: there the stand-ins
+could also come first, and two of them "agreed" that a card was not there.) In most open frames the first name or birth date is
+still disputed, which film order cannot settle; in 763 of 1470 the surname is not.
 
 ## Web search
 

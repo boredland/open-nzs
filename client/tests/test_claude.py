@@ -12,8 +12,8 @@ assert sys.argv[sys.argv.index("--tools") + 1] == "" and "--safe-mode" in sys.ar
 assert not os.listdir(".")  # nothing of the person's is in reach
 content = json.loads(sys.stdin.readline())["message"]["content"]
 assert content[0]["type"] == "image"
-with open(os.environ["FAKE_LOG"], "a") as f: f.write("x")
-calls = os.path.getsize(os.environ["FAKE_LOG"])
+with open(os.environ["FAKE_LOG"], "a") as f:  # the position after our own mark, also with parallel calls
+    f.write("x"); f.flush(); calls = f.tell()
 model = sys.argv[sys.argv.index("--model") + 1]
 if calls > int(os.environ["FAKE_LIMIT"]):
     print(json.dumps({"type": "result", "is_error": True, "result": "You've hit your session limit"})); sys.exit(1)

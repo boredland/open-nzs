@@ -93,7 +93,7 @@ def make_backend(kind: str, model: str, base_url: str | None = None) -> Backend:
     options: dict = {"max_tokens": 1500}
     if kind == "doubleword" or "doubleword" in (base_url or ""):
         # Some models reason at high effort by default, billed as output.
-        if family(model) in ("qwen", "minimax", "glm") and "-vl-" not in model.lower():
+        if family(model) in ("qwen", "minimax", "glm", "moonshot", "deepseek") and "-vl-" not in model.lower():
             options["reasoning_effort"] = "none"
     if kind == "doubleword":
         try:
