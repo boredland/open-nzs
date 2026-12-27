@@ -118,9 +118,25 @@ def build_books(args) -> None:
 
 
 def label(args) -> None:
-    server = gold.make_server(args.folder, args.port, open_books(args))
+    serve(gold.make_server(args.folder, args.port, open_books(args)), args)
+
+
+def build_review(args) -> None:
+    from . import review
+
+    print("{images} images with {questions} open questions".format(
+        **review.build(args.folder, args.readings, args.images, args.test, open_books(args))))
+
+
+def run_review(args) -> None:
+    from . import review
+
+    serve(review.make_server(args.folder, args.port), args)
+
+
+def serve(server, args) -> None:
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"open {url}  (Ctrl+C to stop; every card is saved as you go)", flush=True)
+    print(f"open {url}  (Ctrl+C to stop; every answer is saved as you go)", flush=True)
     if not args.no_browser:
         webbrowser.open(url)
     try:
@@ -212,6 +228,15 @@ def main() -> None:
     b.add_argument("--port", type=int, default=8765)
     b.add_argument("--no-browser", action="store_true")
     b.set_defaults(run=label)
+    q = sub.add_parser("review-build", help="collect the fields on which readers disagree")
+    q.add_argument("--readings", type=Path, nargs="+", required=True, help="readings.jsonl files; later ones win")
+    q.add_argument("--images", type=Path, required=True)
+    q.add_argument("--test", type=Path, default=Path("gold"), help="test folder, whose reels are refused")
+    q.set_defaults(run=build_review)
+    v = sub.add_parser("review", help="open the local page for settling those fields")
+    v.add_argument("--port", type=int, default=8766)
+    v.add_argument("--no-browser", action="store_true")
+    v.set_defaults(run=run_review)
     k = sub.add_parser("books", help="turn address book texts into a file for --books")
     k.add_argument("--texts", type=Path, required=True, help="checkout of the address-books branch")
     k.add_argument("--out", type=Path, required=True)
@@ -258,9 +283,11 @@ def main() -> None:
     j.add_argument("--push-gold", action="store_true", help="activate fully checked test groups")
     j.add_argument("--setup-only", action="store_true")
     j.set_defaults(run=run_judge)
-    for x in (b, j):
+    for x in (b, j, q):
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
+    for x in (q, v):
+        x.add_argument("--folder", type=Path, default=Path("review"))
     args = p.parse_args()
     args.run(args)

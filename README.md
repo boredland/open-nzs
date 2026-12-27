@@ -128,6 +128,22 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite
 uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
 ```
 
+### Settling the fields on which models disagree
+
+`kartei review` asks only for the open main fields (surname, first name, birth date, member
+number), one at a time, with the card enlarged and the values that were read to choose from:
+
+```bash
+uv run --extra books kartei review-build --folder ../data/review --test ../gold \
+  --readings ../data/film/readings.jsonl --images ../data/film/images --books ../data/books.sqlite
+uv run kartei review --folder ../data/review     # opens the page in your browser
+```
+
+Keys: `1`-`9` choose a value, `E` type another, `U` unreadable, `0` nothing written there,
+`B` back, `S` skip. Each answer is saved at once in `answers/`, together with the values that were
+shown, so it can be used for training. Reels with test cards are refused, because suggestions
+for these fields are shown. The coordinator does not take these answers yet.
+
 What a match may and may not decide: `docs/address-books.md`.
 
 Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).

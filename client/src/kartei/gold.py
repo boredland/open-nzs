@@ -189,31 +189,48 @@ def book_hints(store: Store, name: str, books) -> list[dict]:
     return hits
 
 
+class LocalHandler(BaseHTTPRequestHandler):
+    """A page for this computer only."""
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, data, kind="application/json"):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def allowed(self) -> bool:
+        # Stops other websites from reaching this server through the browser.
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        if host in ("127.0.0.1", "localhost"):
+            return True
+        self.send(403, {"error": "local use only"})
+        return False
+
+    def posted(self) -> dict | None:
+        """The JSON object that was sent, or None after answering with an error."""
+        size = int(self.headers.get("Content-Length") or 0)
+        if self.headers.get("Content-Type") == "application/json" and size <= 100_000:
+            try:
+                data = json.loads(self.rfile.read(size))
+                if isinstance(data, dict):
+                    return data
+            except ValueError:
+                pass
+        self.send(400, {"error": "bad request"})
+        return None
+
+
 def make_server(folder: Path, port: int, books=None) -> ThreadingHTTPServer:
     store = Store(folder)
     page = (files("kartei") / "label.html").read_bytes()
 
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *a):
-            pass
-
-        def send(self, code, data, kind="application/json"):
-            body = data if isinstance(data, bytes) else json.dumps(data).encode()
-            self.send_response(code)
-            self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def allowed(self) -> bool:
-            # Stops other websites from reaching this server through the browser.
-            host = self.headers.get("Host", "").rsplit(":", 1)[0]
-            if host in ("127.0.0.1", "localhost"):
-                return True
-            self.send(403, {"error": "local use only"})
-            return False
-
+    class Handler(LocalHandler):
         def target(self, prefix):
             name = self.path.removeprefix(prefix)
             return name if self.path.startswith(prefix) and name in store.ids else None
@@ -237,15 +254,12 @@ def make_server(folder: Path, port: int, books=None) -> ThreadingHTTPServer:
         def do_POST(self):
             if not self.allowed():
                 return
-            name = self.target("/api/card/")
-            size = int(self.headers.get("Content-Length") or 0)
-            if self.headers.get("Content-Type") != "application/json" or size > 100_000:
-                return self.send(400, {"error": "bad request"})
-            raw = self.rfile.read(size)
+            name, data = self.target("/api/card/"), self.posted()
+            if data is None:
+                return
             if not name:
                 return self.send(404, {"error": "not found"})
             try:
-                data = json.loads(raw)
                 found = [flags(c) for c in clean_label(data)["cards"]]
                 if any(found) and not data.get("confirmed"):
                     return self.send(200, {"saved": False, "flags": found})
