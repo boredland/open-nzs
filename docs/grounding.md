@@ -49,9 +49,22 @@ could be checked, 28 were misread by both models (König for Hönig, Föckel for
 Lehmann), one was a struck-out former name, and only one was right (Lencke). Two
 different model families agreeing is therefore not proof, least of all for typed capitals.
 
-So an agreed surname that is out of order should get another reader. Like all evidence here, the
-order only chooses between readings; it never supplies a name. The assistant (Claude) that wrote
-the rule also did the checking.
+The assistant (Claude) that wrote the rule also did the checking.
+
+### In the judge
+
+- **Disputed surname:** if only one reading fits its place, the field becomes `supported`, with
+  both neighbours stored under `film`. One reading plus an `[unclear]` is not enough.
+- **Agreed surname in the wrong place:** it becomes `misplaced` and the frame gets another reader.
+  If that reader sees a name that fits, that name is `supported`. After four readings a person decides.
+- **Film order against address book:** if they contradict each other, the surname stays disputed.
+- **Waiting:** groups are judged once 20 frames of their reel are read, or nothing else in the
+  reel is outstanding. The coordinator keeps the settled surnames of each reel for this.
+
+On the same 1,991 frames, together with address books: 277 surnames `supported`, 35 `misplaced`,
+759 frames finished instead of 712. A frame closed early is not checked again when closer
+neighbours arrive later; a final pass over finished reels would find more shared errors.
+
 
 ## Web search
 

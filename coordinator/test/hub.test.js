@@ -189,7 +189,7 @@ test("handwriting goes to strong models first", async () => {
 	assert.ok(mine(strong).includes(4));
 	const second = await lease(h, { kind: "read", model: "kimi-k3", groups: 12 });
 	assert.ok(mine(second).includes(4));
-	for (const [l, who] of [[strong, g], [second, h]]) {
+	for (const [l, who] of [[weak, f], [strong, g], [second, h]]) { // a small reel is judged once nothing is outstanding
 		await call(`/api/lease/${l.json.lease}/submit`, { token: who, body: readBody(l.json.items) });
 		await admin(`verdict/${l.json.lease}`, { accept: true });
 	}
@@ -197,6 +197,32 @@ test("handwriting goes to strong models first", async () => {
 	await admin(`settle/${t.id}`, { open: [t.frames[0].frame], result: {} });
 	const third = await lease(await user("ida"), { kind: "read", model: "glm", groups: 12 }); // now any model may help
 	assert.ok(mine(third).includes(1));
+});
+
+test("groups wait for their neighbours on film", async () => {
+	const [x, y] = await Promise.all(["xaver", "yvonne"].map(user));
+	const reel = "A3340-MFOK-T0011";
+	await prepare(reel, 40, x);
+	const here = async () => (await admin("ready")).json.filter((t) => t.reel === reel);
+	const work = [];
+	for (const [who, model] of [[x, "qwen"], [y, "gemma"]]) { // new accounts start with few groups
+		const l = (await lease(who, { kind: "read", model, groups: 2 })).json;
+		await call(`/api/lease/${l.lease}/submit`, { token: who, body: readBody(l.items) });
+		await admin(`verdict/${l.lease}`, { accept: true });
+		work.push(l);
+	}
+	assert.deepEqual(await here(), []); // at most two groups are read, the rest of the reel is outstanding
+	for (const [who, model] of [[x, "qwen"], [y, "gemma"]]) {
+		const l = (await lease(who, { kind: "read", model, groups: 12 })).json;
+		await call(`/api/lease/${l.lease}/submit`, { token: who, body: readBody(l.items) });
+		await admin(`verdict/${l.lease}`, { accept: true });
+	}
+	const ready = await here();
+	assert.ok(ready.length >= 5);
+	const [t] = ready, [first, second] = t.frames.map((f) => f.frame);
+	assert.equal((await admin(`settle/${t.id}`, { open: [second], names: [[first, 5]], result: {} })).status, 400);
+	await admin(`settle/${t.id}`, { open: [second], names: [[first, "Zwarg"], [second, "Zwang"], [999, "Fremd"]], result: {} });
+	assert.deepEqual((await admin(`names/${reel}`)).json, [[first, "Zwarg"]]); // only closed frames of this group
 });
 
 test("bad uploads and public pages", async () => {

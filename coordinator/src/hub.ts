@@ -42,6 +42,8 @@ const HOUR = 60 * MINUTE;
 const GROUP = 4; // frames per read group; test groups have the same size
 const GROUPS_PER_LEASE = 12;
 const MAX_READINGS = 4;
+/** Frames read in a reel before its groups are judged: a surname is checked against its neighbours on film. */
+const NEIGHBOURS = 20;
 const MAX_PREP_LEASES = 8; // whole-reel downloads from NARA at the same time
 
 export function familyOf(model: string): string {
@@ -96,6 +98,8 @@ export class Hub extends DurableObject<Env> {
 				id TEXT PRIMARY KEY, reel TEXT NOT NULL, frames TEXT NOT NULL, hand INTEGER NOT NULL DEFAULT 0);
 			CREATE TABLE IF NOT EXISTS gold_seen (
 				user_id TEXT NOT NULL, gold_id TEXT NOT NULL, PRIMARY KEY (user_id, gold_id));
+			CREATE TABLE IF NOT EXISTS names (
+				reel TEXT NOT NULL, frame INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (reel, frame, name)) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
 		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
@@ -361,19 +365,34 @@ export class Hub extends DurableObject<Env> {
 		});
 	}
 
-	/** Read groups with all their readings in, ready to compare. */
+	/**
+	 * Read groups with all their readings in, ready to compare. They wait until enough of
+	 * their reel is read, or nothing else in it is outstanding.
+	 */
 	ready() {
 		return this.all<{ id: string; reel: string; frames: string; needed: number; leases: string }>(
-			`SELECT t.id, t.reel, t.frames, t.needed, json_group_array(json_object(
-			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
-			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
-			 WHERE t.kind = 'read' AND t.status = 'open' AND t.open_slots = 0
-			 GROUP BY t.id HAVING count(*) >= t.needed LIMIT 200`,
+			`WITH r AS MATERIALIZED (
+			   SELECT t.id, t.reel, t.frames, t.needed, json_group_array(json_object(
+			     'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
+			   FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+			   WHERE t.kind = 'read' AND t.status = 'open' AND t.open_slots = 0
+			   GROUP BY t.id HAVING count(*) >= t.needed),
+			 reels AS (SELECT reel, count(*) n, sum(json_array_length(frames)) read FROM r GROUP BY reel)
+			 SELECT r.* FROM r JOIN reels USING (reel)
+			 WHERE read + (SELECT count(DISTINCT frame) FROM names WHERE names.reel = r.reel) >= ${NEIGHBOURS}
+			   OR n = (SELECT count(*) FROM tasks o WHERE o.reel = r.reel AND o.kind = 'read' AND o.status = 'open')
+			 ORDER BY r.reel LIMIT 200`,
 		).map((t) => ({
 			...t,
 			frames: JSON.parse(t.frames) as FrameRef[],
 			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[],
 		}));
+	}
+
+	/** Settled surnames of a reel, as [frame, surname]. */
+	names(reel: string): [number, string][] {
+		return this.all<{ frame: number; name: string }>("SELECT frame, name FROM names WHERE reel = ? ORDER BY frame", reel)
+			.map((r) => [r.frame, r.name]);
 	}
 
 	round(taskId: string): number {
@@ -382,9 +401,9 @@ export class Hub extends DurableObject<Env> {
 	}
 
 	/** Close the agreed frames of a group and ask for one more reading of the open ones. */
-	settle(taskId: string, open: number[]): string {
-		const t = this.one<{ needed: number; status: string; frames: string }>(
-			"SELECT needed, status, frames FROM tasks WHERE id = ? AND kind = 'read'", taskId);
+	settle(taskId: string, open: number[], names: [number, string][]): string {
+		const t = this.one<{ reel: string; needed: number; status: string; frames: string }>(
+			"SELECT reel, needed, status, frames FROM tasks WHERE id = ? AND kind = 'read'", taskId);
 		if (!t) return fail(404, "no such group");
 		if (t.status !== "open") return t.status;
 		const all = JSON.parse(t.frames) as FrameRef[];
@@ -392,6 +411,11 @@ export class Hub extends DurableObject<Env> {
 		return this.ctx.storage.transactionSync(() => {
 			this.sql.exec("INSERT INTO counts VALUES ('frames_agreed', ?1) ON CONFLICT (name) DO UPDATE SET n = n + ?1",
 				all.length - left.length);
+			for (const [frame, name] of names) {
+				if (all.some((f) => f.frame === frame) && !open.includes(frame)) {
+					this.sql.exec("INSERT OR IGNORE INTO names VALUES (?, ?, ?)", t.reel, frame, name);
+				}
+			}
 			if (left.length && t.needed < MAX_READINGS) {
 				this.sql.exec(`UPDATE tasks SET frames = ?, needed = needed + 1, open_slots = open_slots + 1, priority = -1
 					WHERE id = ?`, JSON.stringify(left), taskId);

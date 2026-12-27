@@ -93,6 +93,8 @@ def test_judge_closes_a_group_with_the_help_of_a_book(found, capsys):
     def api(path, body=None):
         if path == "/admin/pending":
             return []
+        if path == "/admin/names/R":
+            return []
         if path == "/admin/ready":
             return [{"id": "t1", "reel": "R", "frames": [{"frame": 1}], "leases": [
                 {"lease": "l1", "user": "u1", "family": "glm"}, {"lease": "l2", "user": "u2", "family": "qwen"}]}]
@@ -103,4 +105,4 @@ def test_judge_closes_a_group_with_the_help_of_a_book(found, capsys):
 
     judge.run_once(api, None, found)
     assert sent["/admin/settle/t1"]["open"] == []
-    assert "1 surnames backed by address books" in capsys.readouterr().out
+    assert "1 surnames settled by film order or address books" in capsys.readouterr().out

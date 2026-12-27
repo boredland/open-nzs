@@ -159,6 +159,8 @@ app.post("/admin/gold", async (c) => {
 app.get("/admin/pending", async (c) => c.json(await hub(c.env).pending()));
 app.get("/admin/ready", async (c) => c.json(await hub(c.env).ready()));
 
+app.get("/admin/names/:reel", async (c) => c.json(await hub(c.env).names(c.req.param("reel"))));
+
 app.get("/admin/submission/:id", async (c) => {
 	const s = await hub(c.env).submission(c.req.param("id"));
 	const o = (await c.env.RESULTS.get(s.key)) ?? fail(404, "file missing");
@@ -188,9 +190,12 @@ app.post("/admin/settle/:id", async (c) => {
 	const task = c.req.param("id");
 	if (!/^[0-9a-z]{15}$/.test(task)) fail(400, "bad id");
 	if (!Array.isArray(b.open) || !b.open.every(Number.isInteger)) fail(400, "open must list frames");
+	const names = b.names ?? [];
+	if (!Array.isArray(names) || !names.every((n: unknown) => Array.isArray(n) && Number.isInteger(n[0])
+		&& typeof n[1] === "string" && n[1].length <= 200)) fail(400, "names must list [frame, surname]");
 	// One file per round: later rounds hold only the frames that were still open.
 	await c.env.RESULTS.put(`compared/${task}-${await hub(c.env).round(task)}.json`, JSON.stringify(b.result));
-	return c.json({ status: await hub(c.env).settle(task, b.open) });
+	return c.json({ status: await hub(c.env).settle(task, b.open, names) });
 });
 
 app.post("/admin/block/:user", async (c) => {

@@ -16,6 +16,7 @@ import pypdfium2
 from . import gold, imaging, script
 from .fields import CORE, FIELDS, Reading, decide, normalise
 from .nara import HttpRangeFile, reel_url
+from .order import Film
 from .work import Api
 
 # A group is finished when the CORE fields agree. Others are published with their own status.
@@ -95,12 +96,13 @@ def check_read(work: list[dict], data: dict, store: gold.Store | None) -> dict:
     return {"redo": redo, "gold_right": right, "gold_total": total}
 
 
-def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None) -> dict:
+def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None,
+            film: Film | None = None) -> dict:
     """Compare readings of one group: (user, family, {frame: {"cards": [...]}}).
 
-    Returns {frame: {"agreed": bool, "cards": [...]}}. With `books`, an address book may
-    decide between surnames that were read: the field becomes "supported", never "agreed",
-    and carries the match as evidence. Other matches are kept as hints for people.
+    Returns {frame: {"agreed": bool, "cards": [...]}}. `books` and `film` may decide
+    between surnames that were read: the field becomes "supported", never "agreed", and
+    carries the evidence. Other address book matches are kept as hints for people.
     """
     result = {}
     for n in frames:
@@ -116,8 +118,8 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
                 if status != "empty":
                     card[f] = {"status": status, "value": value,
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
-            if card.get("nachname", {}).get("status") == "disputed" and books:
-                consult(books, card, [a[k].card for a in aligned])
+            if "nachname" in card and (books or film):
+                consult(card["nachname"], [a[k].card for a in aligned], n, books, film)
             if any(card.get(f, {}).get("status", "empty") not in ("agreed", "supported", "empty") for f in CORE):
                 agreed = False
             cards.append(card)
@@ -125,18 +127,43 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
     return result
 
 
-def consult(books, card: dict, readings: list[dict]) -> None:
-    """Look a disputed surname up in address books and note the result in `card`."""
-    from .books import backed
+def consult(name: dict, readings: list[dict], frame: int, books, film: Film | None) -> None:
+    """Weigh the surname of one card against address books and its place on the film.
 
-    hits = books.find([r for r in readings if r])
-    values = {normalise("nachname", v): v for r in readings
-              if (v := r.get("nachname")) and normalise("nachname", v)}
-    name = card["nachname"]
-    if found := backed(list(values.values()), hits):
-        name |= {"status": "supported", "value": found[0], "evidence": found[1]}
+    Either may decide between surnames that were read. If they contradict each other, neither
+    does. An agreed surname in the wrong place becomes "misplaced" and gets another reader:
+    two models often misread the same letter."""
+    from_books, hits = None, []
+    values = list({k: v for r in readings if (v := r.get("nachname")) and (k := normalise("nachname", v))}.values())
+    choice = film.choose(frame, values) if film else None
+    if name["status"] == "agreed":
+        if not film or film.fits(frame, name["value"]) is not False:
+            return
+        name |= {"status": "misplaced", "film": film.evidence(frame)}
+    elif name["status"] != "disputed":
+        return
+    if books:
+        from .books import backed
+
+        hits = books.find([r for r in readings if r])
+        from_books = backed(values, hits)
+    picked = {normalise("nachname", v) for v in (choice, from_books and from_books[0]) if v}
+    if from_books and film and film.fits(frame, from_books[0]) is False:
+        picked.clear()
+    if len(picked) == 1:
+        name |= {"status": "supported", "value": choice or from_books[0]}
+        if from_books:
+            name["evidence"] = from_books[1]
+        if choice:
+            name["film"] = film.evidence(frame)
     elif hits:
         name["hints"] = hits[:5]
+
+
+def surnames(frames: dict) -> list[tuple[int, str]]:
+    """The settled surnames in a comparison, as neighbours for other cards."""
+    return [(n, name["value"]) for n, f in frames.items() for c in f["cards"]
+            if (name := c.get("nachname", {})).get("status") in ("agreed", "supported")]
 
 
 def run_once(api: Api, folder: Path | None, books=None) -> int:
@@ -164,6 +191,7 @@ def run_once(api: Api, folder: Path | None, books=None) -> int:
         done += 1
 
     cache: dict = {}
+    groups, known = [], {}
     for t in api("/admin/ready"):
         readings = []
         for ref in t["leases"]:
@@ -171,13 +199,25 @@ def run_once(api: Api, folder: Path | None, books=None) -> int:
             cache[ref["lease"]] = s
             item = next(w for w in s["work"] if w["task"] == t["id"])
             readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
-        frames = compare([f["frame"] for f in t["frames"]], readings, books)
-        helped = sum(c.get("nachname", {}).get("status") == "supported" for f in frames.values() for c in f["cards"])
-        status = api(f"/admin/settle/{t['id']}", {
-            "open": [n for n, f in frames.items() if not f["agreed"]],
+        numbers = [f["frame"] for f in t["frames"]]
+        groups.append((t, numbers, readings))
+        # Cards that are judged together are neighbours of each other as well.
+        if t["reel"] not in known:
+            known[t["reel"]] = [tuple(x) for x in api(f"/admin/names/{t['reel']}")]
+        known[t["reel"]] += surnames(compare(numbers, readings))
+    films = {reel: Film(names) for reel, names in known.items()}
+    for t, numbers, readings in groups:
+        frames = compare(numbers, readings, books, films[t["reel"]])
+        status = [c["nachname"]["status"] for f in frames.values() for c in f["cards"] if "nachname" in c]
+        notes = [f"{status.count(s)} surnames {text}" for s, text in (
+            ("supported", "settled by film order or address books"), ("misplaced", "agreed but in the wrong place"))
+            if s in status]
+        closed = {n: f for n, f in frames.items() if f["agreed"]}
+        answer = api(f"/admin/settle/{t['id']}", {
+            "open": [n for n in frames if n not in closed], "names": surnames(closed),
             "result": {"reel": t["reel"], "frames": frames}})["status"]
-        print(f"  group in {t['reel']}: {sum(f['agreed'] for f in frames.values())} of {len(frames)} frames agreed"
-              f"{f', {helped} surnames backed by address books' if helped else ''} -> {status}")
+        print(f"  group in {t['reel']}: {len(closed)} of {len(frames)} frames agreed"
+              f"{''.join(', ' + x for x in notes)} -> {answer}")
         done += 1
     return done
 
