@@ -6,7 +6,8 @@
 libraries; GenWiki does not list all of them (UB Frankfurt's Frankfurt volumes, for
 example, need to be added by hand).
 
-Status: catalogue only. No address book text has been collected yet.
+Status: `tools/fetch_address_books.py` downloads what sites offer and their robots.txt allows:
+full text from Goobi viewer sites, PDFs from SLUB Dresden and some towns. Nothing is matched yet.
 
 ## What a match may do
 
