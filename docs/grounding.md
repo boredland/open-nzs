@@ -172,6 +172,31 @@ number 9100408 was read as 3100408 by two models, and three models read Paul as 
 card shows a struck-out number and a new one, and the struck-out one was taken. The
 prompt `read-1` did not say which of the two counts. One further number was too worn to judge.
 
+### The rest of the reel
+
+Sonnet then read the other 860 open frames with prompt `read-2`: no failures, 19 minutes with
+four at a time, 3.3 million tokens in and 0.45 million out. Replayed through the coordinator:
+
+| | Two readers | With Kimi | With Sonnet |
+|---|---|---|---|
+| Frames finished, of 2,155 | 657 | 1,199 | 1,620 (75%) |
+
+The last two columns include the number check. The remaining 535 frames wait for a person.
+Of those, 72 were sent back by the final check after they had been finished.
+
+Blind check of 33 cards from newly finished frames (131 main fields): three wrong, all read
+correctly by Sonnet but outvoted (Carl as Karl, Alban as Albin, a corrected birth date), and three
+more too unclear to judge.
+
+### Replaced numbers on finished frames
+
+Frames finished with `read-1` were checked for struck-out numbers: 2,080 card tops, twelve to
+a sheet, 174 sheets, 0.72 million tokens, three minutes. All 14 known cases hidden among them
+were found. 14 more were reported, and all are real. In ten the new number had
+been settled already, two frames were still open, and two had been finished with the old number
+(242 and 1775). Those two are still among the 1,620 and must be opened again. Readers with
+`read-2` report both numbers, so new reels need no such check.
+
 ## Web search
 
 - **Not for people.** A search can find the Kern & Vanberg transcription of the same card,
