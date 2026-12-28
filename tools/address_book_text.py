@@ -127,6 +127,21 @@ def pdf_text(path: Path, pool) -> tuple[str, str]:
     return "\n\n".join(f"=== page {n} ===\n{tidy(t)}" for n, (_, t) in enumerate(pages, 1)), method
 
 
+def first_of_town(books: dict, known: dict) -> dict[str, int]:
+    """One book near 1938 for every town that has none yet, with its size."""
+    def town(title):
+        return re.split(r"[/(|]", title)[0].strip()
+
+    done = {town(r["title"]) for r in known.values() if int(r["year"]) >= 1930}
+    best = {}
+    for name, b in books.items():
+        title = " | ".join(b["books"])
+        year = re.search(r"\b19[34]\d\b", title)
+        if year and town(title) not in done and not b.get("private"):
+            best.setdefault(town(title), []).append((abs(int(year[0]) - 1938), b["bytes"], name))
+    return {name: size for _, size, name in map(min, best.values())}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source", type=Path)
@@ -145,9 +160,11 @@ def main():
     known = {r["file"]: r for r in csv.DictReader(index.open())} if index.exists() else {}
     books = {r["file"]: r for r in map(json.loads, (a.source / "index.jsonl").read_text().splitlines()) if r["file"]}
     with ProcessPoolExecutor(a.workers) as pool:
-        # Books that a person picked first, then ready-made text, then small PDFs.
+        # Books that a person picked first, then a first book for towns without one (the largest
+        # book is mostly the largest town), then ready-made text, then small PDFs.
+        first = first_of_town(books, known)
         for name, b in sorted(books.items(), key=lambda x: (
-                not x[0].startswith(PICKED), x[0].endswith(".pdf"), x[1]["bytes"])):
+                not x[0].startswith(PICKED), -first.get(x[0], 0), x[0].endswith(".pdf"), x[1]["bytes"])):
             title = " | ".join(b["books"])
             year = re.search(r"\b1[89]\d\d\b", title)
             target = re.sub(r"\.(txt\.gz|pdf)$", ".txt", name)

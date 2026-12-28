@@ -108,3 +108,14 @@ def test_judge_closes_a_group_with_the_help_of_a_book(found, capsys):
     judge.run_once(api, None, found)
     assert sent["/admin/settle/t1"]["open"] == []
     assert "1 surnames settled by film order or address books" in capsys.readouterr().out
+
+
+def test_towns_match_with_and_without_additions():
+    assert books.place("Frankfurt am Main/Adressbuch 1938") == "frankfurt"
+    assert books.place("Lüneburg und Landkreis Lüneburg/Adressbuch 1930") == "luneburg"
+    known = {"frankfurt", "koln", "halle", "mulheim", "berlin"}
+    for written, town in (("Frankfurt a.M.", "frankfurt"), ("Frankfurt-M.", "frankfurt"), ("Köln-Mülheim", "koln"),
+                          ("Halle a. S.", "halle"), ("Mülheim-Ruhr", "mulheim"), ("Bln. N 4", "berlin")):
+        assert books.known_place(written, known) == town
+    for other in ("Hallein", "Kölnmauen", "Bad Halle", ""):
+        assert books.known_place(other, known) is None

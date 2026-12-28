@@ -38,8 +38,18 @@ def key(surname: str) -> str:
 
 
 def place(s: str) -> str:
+    """A town without what follows it: "Frankfurt am Main", "Lüneburg und Landkreis Lüneburg"."""
     p = plain(re.split(r"[/(,]", s)[0]).strip()
+    p = re.sub(r" (am|an|im|in|ob|und)( .*)?$", "", p)
     return "berlin" if re.match(r"(berlin|bln)\b", p) else p
+
+
+def known_place(s: str, known) -> str | None:
+    """The known town a card names, also with a district or river after it: "Köln-Deutz", "Halle a. S."."""
+    if (p := place(s)) in known:
+        return p
+    words = plain(re.sub(r"[^\w]+", " ", s)).split()
+    return next((p for n in range(len(words), 0, -1) if len(p := " ".join(words[:n])) > 3 and p in known), None)
 
 
 def street(s: str) -> str:
@@ -147,7 +157,7 @@ class Books:
         def all_of(*fields):
             return [str(c[f]) for c in readings for f in fields if c.get(f)]
 
-        ids = sorted({n for v in all_of("wohnort", "ortsgr") for n in self.by_place.get(place(v), [])})
+        ids = sorted({n for v in all_of("wohnort", "ortsgr") for n in self.by_place.get(known_place(v, self.by_place), [])})
         keys = {k for v in all_of("nachname") if len(k := key(v)) > 2}
         if not ids or not keys:
             return []
