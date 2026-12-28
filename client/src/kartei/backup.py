@@ -140,8 +140,8 @@ def age(name: str) -> tuple[int, int]:
     return int(m[1]), int(m[3] or bool(m[2]))
 
 
-def cards(folder: Path, hidden: set[str]):
-    """Finished cards, one dict each, in film order."""
+def cards(folder: Path, hidden: set[str], places=None):
+    """Finished cards, one dict each, in film order. The list of `places` also decides cards that were finished before it existed."""
     tables = load(latest(folder))
     final = {r["reel"] for r in tables["finals"]} - hidden
     people = {u["id"]: u["handle"] for u in tables["users"]}
@@ -164,6 +164,8 @@ def cards(folder: Path, hidden: set[str]):
             if not frames.get(n, {}).get("agreed"):
                 raise SystemExit(f"{t['reel']} frame {n} is finished, but has no agreed result")
             for i, card in enumerate(frames[n]["cards"], 1):
+                if places:
+                    places.settle(card)
                 out.append({"reel": t["reel"], "frame": n, "card": i, "fields": {
                     name: {"status": c["status"], "value": c["value"] if c["status"] in SURE else None,
                            **({"by": c["by"]} if c["status"] in ("checked", "unreadable", "arbitrated") else {}),
@@ -178,10 +180,10 @@ def cell(value: str | None) -> str:
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
-def export(folder: Path, test: Path) -> dict[str, bytes]:
+def export(folder: Path, test: Path, places=None) -> dict[str, bytes]:
     if not (test / "sample.json").exists():
         raise SystemExit(f"{test} holds no test cards, so it is unknown which reels must stay out")
-    rows = cards(folder, gold.reels_in(test))
+    rows = cards(folder, gold.reels_in(test), places)
     text = io.StringIO()
     w = csv.writer(text, lineterminator="\n")
     w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff"])
@@ -227,7 +229,7 @@ def to_search(api, rows: list[dict], size: int = 200) -> None:
                 "cards": [found(r["frame"], r["card"], r["fields"]) for r in piece]})
 
 
-def newer_to_search(api, folder: Path, reels: set[str]) -> int:
+def newer_to_search(api, folder: Path, reels: set[str], places=None) -> int:
     """Corrections decided after the backup: `to_search` has just put the old values back, so the new ones go in again."""
     count, cursor = 0, ""
     while cursor is not None:
@@ -238,16 +240,18 @@ def newer_to_search(api, folder: Path, reels: set[str]) -> int:
             result = json.loads(again(raw, api, f"/admin/file?key={urllib.parse.quote(key)}"))
             for n, frame in result["frames"].items() if result["reel"] in reels else ():
                 if frame.get("agreed"):
+                    for card in frame["cards"] if places else ():
+                        places.settle(card)
                     again(api, f"/admin/search/{result['reel']}", {"from": int(n), "to": int(n), "cards": [found(int(n), i, c) for i, c in enumerate(frame["cards"], 1)]})
                     count += 1
     return count
 
 
-def publish(api, folder: Path, test: Path) -> dict:
-    made = export(folder, test)
+def publish(api, folder: Path, test: Path, places=None) -> dict:
+    made = export(folder, test, places)
     rows = [json.loads(line) for line in gzip.decompress(made["cards.jsonl.gz"]).splitlines()]
     to_search(api, rows)
-    newer_to_search(api, folder, {r["reel"] for r in rows})
+    newer_to_search(api, folder, {r["reel"] for r in rows}, places)
     for name, data in made.items():  # info.json last
         write(folder / "public" / name, data)
         again(raw, api, f"/admin/publish/{name}", data)

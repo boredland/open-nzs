@@ -43,7 +43,7 @@ spreadsheet would run as a formula has an apostrophe in front.
 | Status | Meaning |
 |---|---|
 | `agreed` | Independent readers read the same |
-| `supported` | Readers differed; the order on film, an address book or the admission date decided |
+| `supported` | Readers differed; the order on film, an address book, the admission date or a list of places decided |
 | `arbitrated` | Readers differed; a stronger model agreed with one of them |
 | `checked` | People decided, on the review page or through a correction from the viewer |
 | `unreadable` | People could not read it |

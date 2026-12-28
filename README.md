@@ -190,6 +190,17 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite
 uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
 ```
 
+### Use a list of places as evidence
+
+Made from the recognised text of two books, one file a page (see [grounding.md](docs/grounding.md#list-of-places)).
+It decides between similar readings of a place, also on cards that were finished before.
+
+```bash
+uv run --extra books kartei places --ortsbuch ../data/lexicon/mueller --register ../data/lexicon/gemeinden --out ../data/places.txt
+uv run --extra books kartei judge --server ... --books ../data/books.sqlite --places ../data/places.txt
+uv run --extra books kartei backup --server ... --folder ../data/backup --publish ../gold --places ../data/places.txt
+```
+
 ### Settling the fields on which models disagree
 
 `kartei review` asks only for the open main fields (surname, first name, birth date, member

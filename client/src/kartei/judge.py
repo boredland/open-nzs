@@ -129,6 +129,8 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
                 consult(card["nachname"], [a[k].card for a in aligned], n, books, film)
             if "nsdap_mitgl_nr" in card:
                 check_number(card["nsdap_mitgl_nr"], [a[k].card for a in aligned])
+            if books and books.places:
+                books.places.settle(card)
             if any(card.get(f, {}).get("status", "empty") not in ("agreed", "supported", "empty") for f in CORE):
                 agreed = False
             cards.append(card)
