@@ -396,7 +396,7 @@ test("backup and public files", async () => {
 	await admin("publish/info.json", { made: new Date().toISOString().slice(0, 10) });
 	const well = await call("/health");
 	assert.deepEqual([well.status, well.json.ok, well.json.problems], [200, true, []]);
-	await admin("publish/info.json", { made: "2026-01-01" });
+	await admin("publish/info.json", { made: new Date(Date.now() - 31 * 3_600_000).toISOString() });
 	assert.equal((await call("/health")).status, 503);
 	assert.equal((await admin("publish/info.json", { cards: 3 })).status, 200);
 	assert.deepEqual((await call("/data/info.json")).json, { cards: 3 });

@@ -62,7 +62,8 @@ app.get("/health", async (c) => {
 	if (hours(judge_seen) > 1) problems.push("the judge has not been in touch for over an hour");
 	if (oldest_waiting && hours(oldest_waiting) > 6) problems.push("work has been waiting to be checked for over 6 hours");
 	// Made every night, right after the backup, so an old date means that the backup failed as well.
-	if (!made || hours(Date.parse(made)) > 32) problems.push("last night's backup and public download are missing");
+	// `made` is only a date and counts from midnight UTC, so 30 hours is 06:00 UTC on the next day.
+	if (!made || hours(Date.parse(made)) > 30) problems.push("last night's backup and public download are missing");
 	const time = (t: number | null) => (t ? new Date(t).toISOString() : null);
 	return c.json({ ok: !problems.length, problems, judge_seen: time(judge_seen), oldest_waiting: time(oldest_waiting), backup: made },
 		problems.length ? 503 : 200, { "Cache-Control": "no-store" });
