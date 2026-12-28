@@ -19,7 +19,7 @@ Entries of six collections, from the [Deutsche Digitale Bibliothek](https://www.
 | Landesarchiv Schleswig-Holstein | about 20,000, naming about 100,000 people | name, birth date |
 | Brandenburgisches Landeshauptarchiv | about 22,000, naming about 35,000 people | name, birth date |
 | Landesarchiv Berlin | about 3,000, naming about 3,000 people | name, birth date |
-| Bundesarchiv, R 9361-V | about 155,000, most with name and birth date | files of the Reichskulturkammer |
+| Bundesarchiv, R 9361-V | about 155,000, naming about 127,000 people | files of the Reichskulturkammer |
 
 Many files of Schleswig-Holstein and Brandenburg, and some of Berlin, are about several people. The link then says so.
 
@@ -37,6 +37,6 @@ Surname, first name and full birth date must be settled on the card. Then:
 - the surname is the same or nearly so (85 of 100), and
 - one first name is the same or nearly so (75 of 100).
 
-Measured on 28 December 2026 with the 3,336 published cards of reel A3340-MFOK-G0025: 184 (5.5%) had at least one
-entry, 51 of them a scan. With birth years shifted on purpose it was 1 on average, so about one link in 200 is a
-coincidence. Two people with the same name and birthday remain possible.
+Measured on 28 December 2026 with the 3,336 published cards of reel A3340-MFOK-G0025: 207 (6.2%) had at least one
+entry, 199 of them a denazification file, 51 with a scan. With birth years shifted on purpose it was 2 on average,
+so about one link in 100 is a coincidence. Two people with the same name and birthday remain possible.
