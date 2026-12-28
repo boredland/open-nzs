@@ -51,6 +51,22 @@ app.get("/stats.json", async (c) => {
 	return c.json({ ...numbers.stats, sign_in: Boolean(c.env.GITHUB_CLIENT_ID) || c.env.DEV_LOGIN === "1" });
 });
 
+/** For monitoring: status 200 if all is well, else 503 with the reasons. Tells nothing that is private. */
+app.get("/health", async (c) => {
+	const { judge_seen, oldest_waiting } = await hub(c.env).health();
+	const file = await c.env.RESULTS.get("public/info.json");
+	const made = file ? ((await file.json()) as { made?: string }).made ?? null : null;
+	const hours = (since: number) => (Date.now() - since) / 3_600_000;
+	const problems: string[] = [];
+	if (hours(judge_seen) > 1) problems.push("the judge has not been in touch for over an hour");
+	if (oldest_waiting && hours(oldest_waiting) > 6) problems.push("work has been waiting to be checked for over 6 hours");
+	// Made every night, right after the backup, so an old date means that the backup failed as well.
+	if (!made || hours(Date.parse(made)) > 32) problems.push("last night's backup and public download are missing");
+	const time = (t: number | null) => (t ? new Date(t).toISOString() : null);
+	return c.json({ ok: !problems.length, problems, judge_seen: time(judge_seen), oldest_waiting: time(oldest_waiting), backup: made },
+		problems.length ? 503 : 200, { "Cache-Control": "no-store" });
+});
+
 const DOWNLOADS: Record<string, string> = {
 	"cards.csv": "text/csv; charset=utf-8", "cards.jsonl.gz": "application/gzip", "info.json": "application/json",
 };

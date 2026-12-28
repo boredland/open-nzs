@@ -381,6 +381,15 @@ test("backup and public files", async () => {
 	assert.equal((await call("/data/cards.csv")).status, 404); // nothing published yet
 	assert.equal((await admin("publish/evil.html", {})).status, 400);
 	assert.equal((await call("/admin/publish/info.json", { body: {} })).status, 401);
+	const sick = await call("/health");
+	assert.equal(sick.status, 503);
+	assert.match(sick.json.problems.join(), /backup/);
+	await admin("pending"); // the judge is in touch
+	await admin("publish/info.json", { made: new Date().toISOString().slice(0, 10) });
+	const well = await call("/health");
+	assert.deepEqual([well.status, well.json.ok, well.json.problems], [200, true, []]);
+	await admin("publish/info.json", { made: "2026-01-01" });
+	assert.equal((await call("/health")).status, 503);
 	assert.equal((await admin("publish/info.json", { cards: 3 })).status, 200);
 	assert.deepEqual((await call("/data/info.json")).json, { cards: 3 });
 	assert.equal((await call("/data/constructor")).status, 404);

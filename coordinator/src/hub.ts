@@ -300,7 +300,7 @@ export class Hub extends DurableObject<Env> {
 			for (const row of rows) {
 				const columns = Object.keys(row);
 				if (!columns.every((c) => /^[a-z0-9_]+$/.test(c))) fail(400, "bad column");
-				this.sql.exec(`INSERT INTO ${table} (${columns.join()}) VALUES (${columns.map(() => "?").join()})`, ...Object.values(row));
+				this.sql.exec(`INSERT OR REPLACE INTO ${table} (${columns.join()}) VALUES (${columns.map(() => "?").join()})`, ...Object.values(row));
 			}
 			return rows.length;
 		});
@@ -474,6 +474,8 @@ export class Hub extends DurableObject<Env> {
 
 	pending() {
 		this.expire();
+		const now = Date.now(); // noted now and then, so that health() can tell whether the judge is running
+		this.sql.exec(`INSERT INTO counts VALUES ('judge_seen', ?1) ON CONFLICT (name) DO UPDATE SET n = ?1 WHERE n < ?1 - ${5 * MINUTE}`, now);
 		return this.all<{ work: string }>(
 			`SELECT l.id, l.kind, l.model, l.family, l.work, l.r2_key, u.id user_id, u.handle, u.trust,
 			   (SELECT coalesce(sum(gold_right), 0) FROM leases p WHERE p.user_id = l.user_id AND p.model = l.model) past_right,
@@ -699,6 +701,13 @@ export class Hub extends DurableObject<Env> {
 				this.sql.exec("UPDATE leases SET status = 'rejected', reason = 'account blocked' WHERE id = ? AND status != 'accepted'", lease);
 			}
 		});
+	}
+
+	health(): { judge_seen: number; oldest_waiting: number | null } {
+		return {
+			judge_seen: this.one<{ n: number }>("SELECT n FROM counts WHERE name = 'judge_seen'")?.n ?? 0,
+			oldest_waiting: this.one<{ at: number | null }>("SELECT min(submitted_at) at FROM leases WHERE status = 'submitted'")!.at,
+		};
 	}
 
 	// --- public numbers -----------------------------------------------------
