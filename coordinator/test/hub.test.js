@@ -187,9 +187,7 @@ test("new accounts get one piece of work at a time", async () => {
 	assert.equal((await lease(t, { kind: "read", model: "qwen" })).status, 429);
 	// Limits are per kind: a reel can be prepared meanwhile.
 	await admin("reels", { reels: ["A3340-MFOK-T0004"], priority: -9 });
-	const prep = await lease(t, { kind: "prep" });
-	assert.equal(prep.status, 200);
-	assert.equal((await call(`/api/lease/${prep.json.lease}/release`, { token: t, method: "POST" })).status, 200);
+	assert.equal((await lease(t, { kind: "prep" })).status, 200); // kept, or later tests would get it
 });
 
 test("handwriting goes to strong models first", async () => {
