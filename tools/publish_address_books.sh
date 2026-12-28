@@ -5,6 +5,9 @@ set -e
 cd "$1"
 [ "$(git branch --show-current)" = address-books ] || { echo "not the address-books branch"; exit 1; }
 rm -f index.tmp
+# Left out on purpose, see LEFT_OUT in address_book_text.py. A run that started earlier may still list them.
+rm -f digital.zlb.de/34039536_*
+sed -i '/^digital\.zlb\.de\/34039536_/d' index.csv
 big=$(find . -name '*.txt' -size +95M)
 [ -z "$big" ] || { echo "too large for GitHub: $big"; exit 1; }
 other=$(find . -type f ! -path './.git*' ! -name '*.txt' ! -name index.csv ! -name README.md)

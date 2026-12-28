@@ -40,7 +40,8 @@ The Brandenburg library marks its books "in copyright". Their text stays on this
   Bielefeld, Fulda, Paderborn, Olpe, Wiesbaden (scans and PDFs).
 - *Not reachable from here:* Düsseldorf, Köln, Lübeck. Worth another try.
 
-Only text is published (branch `address-books`), never page images. DigiBib (CompGen) has the
+Only text is published (branch `address-books`), never page images. The Jewish address books of Berlin
+(1929-31) are left out: they do not help to check party cards. DigiBib (CompGen) has the
 most books but no text, and a bot check guards its page images, so we do not fetch from it.
 
 ## What a match may do
