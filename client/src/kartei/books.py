@@ -68,23 +68,74 @@ def houses(card: dict) -> set[int]:
 # --- building ---------------------------------------------------------------
 
 
-def entries(text: str):
+# First names that stand in every book. `first_names` adds those of the books, with short forms and misread ones.
+FIRST = frozenset("""adam adolf albert alexander alfred alois andreas anna anton arthur artur august auguste barbara bernhard berta bertha bruno
+carl charlotte christian christine eduard elisabeth elise else emil emilie emma erich erna ernst erwin eugen ferdinand franz frieda
+friedrich fritz georg gerhard gertrud gottlieb gustav hans hedwig heinrich heinz helene helmut herbert hermann hugo ida jakob johann
+johanna johannes josef joseph julius karl karoline katharina klara konrad kurt lina ludwig luise margarete maria marie martha martin
+max michael minna oskar otto paul paula pauline peter philipp reinhold richard robert rosa rudolf theodor walter werner wilhelm
+wilhelmine willi willy""".split())
+MANY = 15  # books that must have a word after the dash before it counts as a first name
+NO_NAME = re.compile(r"(str|strasse|weg|allee|platz|gasse|ring|damm|markt|ufer)$")
+DASH = re.compile(r"[-—–=„\"'|_.]{1,4}\s?")
+WORD = re.compile(r"[A-ZÄÖÜ]{1,2}[a-zäöüßſ]{2,}[\wäöüß]*")
+
+
+def _after_dash(paths: list[str]) -> set[str]:
+    count = Counter()
+    for p in paths:
+        count.update(re.findall(r"^\s*[-—–=„]{1,4}\s?([A-ZÄÖÜ][a-zäöüß]+)", Path(p).read_text(errors="replace"), re.M))
+    return {plain(w) for w, n in count.items() if n >= 3}
+
+
+def first_names(found) -> frozenset[str]:
+    """What follows the "same surname" dash in many books; `found` has one set of words per book."""
+    count = Counter(w for words in found for w in words)
+    return FIRST | {w for w, n in count.items() if n >= MANY}
+
+
+def entries(text: str, first: frozenset[str] = FIRST):
     """Yield (page, surname, rest) from an alphabetical list.
 
-    "— Hans, Tischler, ..." repeats the surname above it. Entries without a number are skipped."""
-    page = name = None
+    "— Hans, Tischler, ..." repeats the surname above it. Entries without a number are skipped.
+    Lines also begin with the rest of an address ("Straße 5"), and recognition loses dashes. So a word is a
+    surname if a first name follows or if it fits between the surnames around it; a first name that
+    fits neither way stands behind a lost dash."""
     lines = [x.strip() for x in text.splitlines() if x.strip()]
-    for i, line in enumerate(lines):
+    found = []  # per line: dash, first word, does a first name follow, what follows the first word
+    for line in lines:
+        dash = DASH.match(line)
+        start = dash.end() if dash else 0
+        m = None if line.startswith("===") else WORD.match(line, start)
+        after = re.match(r"\W*(?:(?:Dr|Prof|Frl|Frau)\W+)*([^\W\d_]+)", line[m.end():]) if m else None
+        found.append((start, m and m[0], bool(after) and plain(after[1]) in first, m and line[m.end():]))
+    # The next word that is surely a surname, seen from every line
+    following, ahead = [None] * len(lines), None
+    for i in range(len(lines) - 1, -1, -1):
+        following[i] = ahead
+        start, word, named, _ = found[i]
+        if word and named and not start and (w := plain(word)) not in first and not NO_NAME.search(w):
+            ahead = w
+
+    def fits(word: str, i: int) -> bool:
+        around = [x for x in (before, following[i]) if x]
+        return (any(word[0] == x[0] for x in around) and (not before or before[:2] <= word[:2])
+                and (not following[i] or word[:2] <= following[i][:2]))
+
+    page = name = before = None
+    for i, (line, (start, word, named, rest)) in enumerate(zip(lines, found)):
         if m := re.fullmatch(r"=== page (\d+) ===", line):
             page = int(m[1])
             continue
-        dash = re.match(r"[-—–=„\"'|_.]{1,4}\s?", line)
-        if dash:
-            if not name:
-                continue
-            rest = line[dash.end():]
-        elif m := re.match(r"[A-ZÄÖÜ][a-zäöüßſ]{2,}[\wäöüß]*", line):
-            name, rest = m[0], line[m.end():]
+        w = plain(word or "")
+        surname = w and (named or not start) and (not NO_NAME.search(w) or named) and (
+            named and not start and w not in first or fits(w, i))
+        if surname:
+            name = word
+            if named and w not in first:
+                before = w
+        elif name and (start or w in first):
+            rest = line[start:]
         else:
             continue
         for more in lines[i + 1 : i + 3]:
@@ -96,9 +147,10 @@ def entries(text: str):
             yield page, name, rest
 
 
-def _read(paths: list[str]) -> list[tuple]:
+def _read(job: tuple[list[str], frozenset[str]]) -> list[tuple]:
+    paths, first = job
     text = "\n".join(Path(p).read_text(errors="replace") for p in paths)
-    return [(key(name), page, name, rest) for page, name, rest in entries(text)]
+    return [(key(name), page, name, rest) for page, name, rest in entries(text, first)]
 
 
 def build(texts: Path, out: Path, first: int = 1930, last: int = 1955, workers: int = 6) -> dict[str, int]:
@@ -118,7 +170,8 @@ def build(texts: Path, out: Path, first: int = 1930, last: int = 1955, workers: 
         parts.append([str(p) for p in (base, *more)])
     total = 0
     with ProcessPoolExecutor(workers) as pool:
-        for n, (b, rows) in enumerate(zip(books, pool.map(_read, parts)), 1):
+        first = first_names(pool.map(_after_dash, parts))
+        for n, (b, rows) in enumerate(zip(books, pool.map(_read, ((p, first) for p in parts))), 1):
             title = b["title"].split(" | ")[0]
             db.execute("INSERT INTO books VALUES (?,?,?,?,?,?)",
                        (n, title, place(title), int(b["year"]), b["source"], len(rows)))
