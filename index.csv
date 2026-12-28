@@ -29,6 +29,7 @@ digi.landesbibliothek.at/AC02840302_1933.txt,Linz/Adressbuch 1933,1933,2979458,f
 digi.landesbibliothek.at/AC02840302_1934.txt,Linz/Adressbuch 1934,1934,2875970,from the library,,https://digi.landesbibliothek.at/viewer/resolver?urn=urn:nbn:at:AT-OOeLB-4141116
 digi.landesbibliothek.at/AC02840302_1940.txt,Linz/Adressbuch 1940,1940,5393621,from the library,,https://digi.landesbibliothek.at/viewer/api/v1/records/AC02840302_1940/plaintext/
 digital.martin-opitz-bibliothek.de/0450656-17-1938.txt,Herne/Adressbuch 1938,1938,3541613,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0450656-17-1938
+digital.martin-opitz-bibliothek.de/0458649-1937.txt,Brieg/Adressbuch 1937,1937,84733,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0458649-1937
 digital.slub-dresden.de/id1665499672-19470000.txt,Zwickau/Adressbuch 1947-48,1947,5060450,"tesseract by page: 1256 Fraktur, 32 roman",,https://digital.slub-dresden.de/id1665499672-19470000
 digital.slub-dresden.de/id189151900X-19260000.txt,Leisnig/Adressbuch 1926,1926,699850,"tesseract by page: 290 Fraktur, 61 roman",,https://digital.slub-dresden.de/id189151900X-19260000
 digital.slub-dresden.de/id20050653Z.txt,Freiberg (Sachsen)/Adressbuch 1924-25,1924,1487859,"tesseract by page: 400 Fraktur, 52 roman",,https://digital.slub-dresden.de/id20050653Z
@@ -255,9 +256,14 @@ von-hand/Aachen_1938.txt,Aachen/Adressbuch 1938,1938,5771137,"tesseract by page:
 von-hand/Aachen_1938_Teil_1.txt,Aachen/Adressbuch 1938,1938,2829009,from the library,,https://nbn-resolving.org/urn:nbn:de:hbz:5:1-195033
 von-hand/Aachen_1938_Teil_2.txt,Aachen/Adressbuch 1938,1938,2099600,from the library,,https://nbn-resolving.org/urn:nbn:de:hbz:5:1-195033
 von-hand/Altenburg_1935.txt,Altenburg (Thüringen)/Adressbuch 1935,1935,1881043,"tesseract by page: 477 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/846333910D_1935
+von-hand/Augsburg_1937.txt,Augsburg/Adressbuch 1937,1937,6039627,"tesseract by page: 1000 Fraktur, 4 roman",,https://www.digibib.genealogy.net/viewer/image/846559862D_1937
 von-hand/Bamberg_1937.txt,Bamberg/Adressbuch 1937,1937,2612644,"tesseract by page: 422 Fraktur, 3 roman",,https://www.digibib.genealogy.net/viewer/image/846741679_1937
+von-hand/Bielefeld_1938.txt,Bielefeld/Adressbuch 1938,1938,6191265,from the library,,https://www.stadtarchiv-bielefeld.de/Portals/0/PDFs/LgB%20digital/Adressb%FCcher/StArchBI_AdrB_BI_1938_150.pdf
+von-hand/Bochum_1938.txt,Bochum/Adressbuch 1938,1938,8151439,"tesseract by page: 1175 Fraktur, 5 roman",,https://www.digibib.genealogy.net/viewer/image/848555600D_1938
+von-hand/Bonn_1938.txt,Bonn/Adressbuch 1938,1938,3652907,"tesseract by page: 760 Fraktur, 11 roman",,http://s2w.hbz-nrw.de/ulbbn/periodical/structure/1679558
 von-hand/Bottrop_1938.txt,Bottrop/Adressbuch 1938,1938,3014707,"tesseract by page: 515 Fraktur, 5 roman",,https://www.digibib.genealogy.net/viewer/image/848559452_1938
 von-hand/Braunschweig_1938.txt,Braunschweig/Adressbuch 1938,1938,8782673,"tesseract by page: 910 Fraktur, 4 roman",,http://www.digibib.tu-bs.de/?docid=00063435
+von-hand/Bremen_1938.txt,Bremen/Adressbuch 1938,1938,5803571,"tesseract by page: 503 Fraktur, 1 roman",,http://brema.suub.uni-bremen.de/content/structure/998088
 von-hand/Bromberg_1936-37.txt,Bromberg/Adressbuch 1936-37,1936,3200898,from the library,,http://kpbc.umk.pl/dlibra/docmetadata?id=13840
 von-hand/Celle_1933.txt,Celle (Stadt und Land)/Adressbuch 1933,1933,1435211,"tesseract by page: 497 Fraktur, 4 roman",,https://www.digibib.genealogy.net/viewer/image/130295086D_1933
 von-hand/Dessau_1936.txt,Dessau/Adressbuch 1936,1936,3391360,"tesseract by page: 792 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/855622954_1936
@@ -270,29 +276,48 @@ von-hand/Essen_1939.txt,Essen/Adressbuch 1939,1939,11988754,"tesseract by page: 
 von-hand/Flensburg_1938.txt,Flensburg/Adressbuch 1938,1938,2763938,"tesseract by page: 552 Fraktur, 2 roman",,https://www.digibib.genealogy.net/viewer/image/857227459D_1938
 von-hand/Frankfurt_am_Main_1938.txt,Frankfurt am Main/Adressbuch 1938,1938,19777075,from the library,,https://nbn-resolving.org/urn:nbn:de:hebis:30:2-288390
 von-hand/Fuerth_1931.txt,Fürth/Adressbuch 1931,1931,3025715,"tesseract by page: 555 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/858181193D_1931
+von-hand/Fulda_1937.txt,Fulda/Adressbuch 1937,1937,1935359,"tesseract by page: 546 Fraktur, 5 roman",,http://fuldig.hs-fulda.de/viewer/resolver?urn=urn:nbn:de:hebis:66:fuldig-238074
+von-hand/Gelsenkirchen_1939.txt,Gelsenkirchen/Adressbuch 1939,1939,8262579,"tesseract by page: 1075 Fraktur, 8 roman",,https://www.digibib.genealogy.net/viewer/image/826102727_1939
 von-hand/Giessen_1937.txt,Gießen/Adressbuch 1937,1937,2971343,"tesseract by page: 576 Fraktur, 4 roman",,https://www.digibib.genealogy.net/viewer/image/857815180D_1937
 von-hand/Gladbeck_1937.txt,Gladbeck/Adressbuch 1937,1937,2729927,"tesseract by page: 528 Fraktur, 22 roman",,https://www.digibib.genealogy.net/viewer/image/857826808_1937
+von-hand/Graudenz_1933.txt,Graudenz/Adressbuch 1933,1933,496761,"tesseract by page: 143 Fraktur, 27 roman",,http://kpbc.umk.pl/dlibra/docmetadata?id=52806
+von-hand/Graz_1938.txt,Graz/Adressbuch 1938,1938,4890847,"tesseract by page: 935 Fraktur, 10 roman",,https://www.findbuch.at/adressbuch-graz-1938
+von-hand/Hagen_1938.txt,Hagen (Westfalen)/Adressbuch 1938,1938,6281107,"tesseract by page: 972 Fraktur, 8 roman",,https://www.digibib.genealogy.net/viewer/image/167818619D_1938
+von-hand/Halle_1938.txt,Halle (Saale)/Adressbuch 1938,1938,8848035,"tesseract by page: 722 Fraktur, 5 roman",,https://nbn-resolving.org/urn:nbn:de:gbv:3:3-63676
 von-hand/Hamm_1938.txt,Hamm (Westf.)/Adressbuch 1938,1938,2542137,"tesseract by page: 414 Fraktur, 3 roman",,https://www.digibib.genealogy.net/viewer/image/859742423_1938
 von-hand/Hanau_1934-35.txt,Hanau/Adressbuch 1934-35,1934,1304157,"tesseract by page: 360 Fraktur, 4 roman",,https://www.digibib.genealogy.net/viewer/image/859684067D_1934
+von-hand/Heilbronn_1938-39.txt,Heilbronn/Adressbuch 1938-39,1938,2845910,"tesseract by page: 769 Fraktur, 2 roman",,http://archivsuche.heilbronn.de/plink/e-147977
 von-hand/Ingolstadt_1934-35.txt,Ingolstadt (Donau)/Adressbuch 1934-35,1934,1003419,"tesseract by page: 222 Fraktur, 3 roman",,https://www.digibib.genealogy.net/viewer/image/860341070D_1934
+von-hand/Kaiserslautern_1920-21.txt,Kaiserslautern/Adressbuch 1920-21,1920,1729213,"tesseract by page: 615 Fraktur, 39 roman",,https://nbn-resolving.org/urn:nbn:de:0128-1-32960
 von-hand/Karlsruhe_1938.txt,Karlsruhe/Adressbuch 1938,1938,6455610,from the library,,https://nbn-resolving.org/urn:nbn:de:bsz:31-218817
+von-hand/Koblenz_1929-30.txt,Koblenz/Adressbuch 1929-30,1929,4063542,"tesseract by page: 634 Fraktur, 8 roman",,http://www.dilibri.de/rlb/periodical/structure/142518
 von-hand/Koeln_1938_Band_1.txt,Köln/Adressbuch 1938/1,1938,13025060,"tesseract by page: 1554 Fraktur, 10 roman",,https://www.digibib.genealogy.net/viewer/image/862076331_1938_1
 von-hand/Liegnitz_1939.txt,Liegnitz/Adressbuch 1939,1939,3103818,"tesseract by page: 760 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/863157815D_1939
+von-hand/Ludwigshafen_1936.txt,Ludwigshafen am Rhein/Adressbuch 1936,1936,2711192,"tesseract by page: 685 Fraktur, 11 roman",,https://www.digibib.genealogy.net/viewer/image/862377277D_1936
 von-hand/Lueneburg_und_Landkreis_Lueneburg_1930.txt,Lüneburg und Landkreis Lüneburg/Adressbuch 1930,1930,1729617,"tesseract by page: 695 Fraktur, 7 roman",,https://www.digibib.genealogy.net/viewer/image/862212871D_1930
 von-hand/Magdeburg_1940.txt,Magdeburg/Adressbuch 1940,1940,7502260,"tesseract by page: 982 Fraktur, 15 roman",,https://www.digibib.genealogy.net/viewer/image/484578375D_1940
 von-hand/Mainz_1940.txt,Mainz/Adressbuch 1940,1940,4057756,"tesseract by page: 799 Fraktur, 1 roman",,https://www.digibib.genealogy.net/viewer/image/863169678_1940
 von-hand/Mannheim_1937-38_Einwohner.txt,Mannheim/Adressbuch 1937-38,1937,4084458,from the library,,https://nbn-resolving.org/urn:nbn:de:bsz:mh40-1000711
 von-hand/Mannheim_1938-39_Einwohner.txt,Mannheim/Adressbuch 1938-39,1938,3812163,from the library,,https://nbn-resolving.org/urn:nbn:de:bsz:mh40-1000728
 von-hand/Muelheim_Ruhr_1938.txt,Mülheim an der Ruhr/Adressbuch 1938,1938,3427994,"tesseract by page: 539 Fraktur, 3 roman",,https://www.digibib.genealogy.net/viewer/image/865955867D_1938
+von-hand/Muenchen_1938.txt,München/Adressbuch 1938,1938,16900687,"tesseract by page: 1788 Fraktur, 106 roman",,https://www.digibib.genealogy.net/viewer/image/864588631_1938
+von-hand/Muenster_1938.txt,Münster (Westfalen)/Adressbuch 1938,1938,4652209,"tesseract by page: 756 Fraktur, 6 roman",,http://sammlungen.ulb.uni-muenster.de/hd/periodical/pageview/2630143
 von-hand/Oldenburg_1938.txt,Oldenburg (Oldenburg)/Adressbuch 1938,1938,2493304,"tesseract by page: 816 Fraktur, 2 roman",,https://www.digibib.genealogy.net/viewer/image/865614431D_1938
 von-hand/Oldenburg_1940.txt,Oldenburg (Oldenburg)/Adressbuch 1940,1940,2642885,"tesseract by page: 850 Fraktur, 3 roman",,https://www.digibib.genealogy.net/viewer/image/865614431D_1940
 von-hand/Osnabrueck_1938-39.txt,Osnabrück/Adressbuch 1938-39,1938,4556531,"tesseract by page: 613 Fraktur, 1 roman",,https://www.digibib.genealogy.net/viewer/image/867097124_1938
+von-hand/Pforzheim_1939.txt,Pforzheim/Adressbuch 1939,1939,3590589,"tesseract by page: 898 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/869008439_1939
 von-hand/Pirmasens_1925-26_Namen.txt,Pirmasens/Adressbuch 1925-26,1925,678658,from the library,,http://www.dilibri.de/rlb/periodical/structure/88131
 von-hand/Pirmasens_1925-26_Strassen.txt,Pirmasens/Adressbuch 1925-26,1925,254670,from the library,,http://www.dilibri.de/rlb/periodical/structure/88131
 von-hand/Pirmasens_1930-31.txt,Pirmasens/Adressbuch 1930-31,1930,1583618,"tesseract by page: 443 Fraktur, 25 roman",,https://www.digibib.genealogy.net/viewer/image/585790477_1930
+von-hand/Posen_1933.txt,Posen/Adressbuch 1933,1933,3740570,"tesseract by page: 888 Fraktur, 34 roman",,http://www.wbc.poznan.pl/dlibra/docmetadata?id=110754
 von-hand/Recklinghausen_1938.txt,Recklinghausen/Adressbuch 1938,1938,3541695,"tesseract by page: 764 Fraktur, 4 roman",,https://www.digibib.genealogy.net/viewer/image/869740253_1938
 von-hand/Remscheid_1935.txt,Remscheid/Adressbuch 1935,1935,4295848,"tesseract by page: 824 Fraktur, 42 roman",,https://www.digibib.genealogy.net/viewer/image/871718278D_1935
+von-hand/Rostock_1939.txt,Rostock/Adressbuch 1939,1939,4260957,"tesseract by page: 937 Fraktur, 7 roman",,https://www.digibib.genealogy.net/viewer/image/871717379D_1939
+von-hand/Saarbruecken_1938.txt,Saarbrücken und Landkreis Saarbrücken/Adressbuch 1938,1938,8550862,from the library,,https://www.deutsche-digitale-bibliothek.de/item/PWDSWCYHUAGRUJ2LWRDEAX5WBCTSV77W
+von-hand/Schwerin_1938.txt,Schwerin (Mecklenburg)/Adressbuch 1938,1938,3331106,"tesseract by page: 967 Fraktur, 7 roman",,https://www.digibib.genealogy.net/viewer/image/873488490D_1938
 von-hand/Solingen_1938.txt,Solingen/Adressbuch 1938,1938,4363494,"tesseract by page: 415 Fraktur, 5 roman",,https://www.digibib.genealogy.net/viewer/image/876721307D_1938
+von-hand/Stettin_1938.txt,Stettin/Adressbuch 1938,1938,10091515,"tesseract by page: 824 Fraktur, 11 roman",,http://ub-goobi-pr2.ub.uni-greifswald.de/viewer/image/PPN770593895_1938/1/
+von-hand/Thorn_1936.txt,Thorn/Adressbuch 1936,1936,1252988,"tesseract by page: 323 Fraktur, 32 roman",,http://www.wbc.poznan.pl/dlibra/docmetadata?id=14821
 von-hand/Trier_1930-31.txt,Trier/Adressbuch 1930-31,1930,2751599,"tesseract by page: 660 Fraktur, 6 roman",,https://www.digibib.genealogy.net/viewer/image/879199717_1930
 von-hand/Wien_1938_Band_1.txt,Wien/Adressbuch 1938,1938,21766988,"tesseract by page: 1642 Fraktur, 2 roman",,http://www.digital.wienbibliothek.at/periodical/structure/21580
 von-hand/Wilhelmshaven_1938-39.txt,Wilhelmshaven/Adressbuch 1938-39,1938,3587724,"tesseract by page: 800 Fraktur, 7 roman",,https://www.digibib.genealogy.net/viewer/image/880372923D_1938
