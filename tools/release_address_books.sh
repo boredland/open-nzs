@@ -5,8 +5,8 @@
 set -e
 here=$(pwd)
 cd "$1"
-git fetch -q origin address-books
-commit=$(git rev-parse origin/address-books)
+git fetch -q origin refs/heads/address-books:refs/remotes/origin/address-books
+commit=$(git rev-parse refs/remotes/origin/address-books)
 out=$(mktemp -d "$here/data/address-books-release.XXXXXX")
 trap 'rm -r "$out"' EXIT
 git show "$commit:index.csv" > "$out/index.csv"
