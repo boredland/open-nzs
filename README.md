@@ -150,6 +150,11 @@ npx wrangler deploy                              # pages and coordinator togethe
 `GITHUB_CLIENT_ID` in `wrangler.toml` belongs to a GitHub OAuth app with device flow enabled. For another site,
 create your own. Without it, visitors can look at cards but not sign in.
 
+### Is everything running?
+
+[`/health`](https://nazis-verteilen.boredland.workers.dev/health) answers 200 if the judge is in touch, no work waits too long
+and last night's backup worked. Otherwise it answers 503 and says what is wrong.
+
 ### Backup and public download
 
 ```bash
