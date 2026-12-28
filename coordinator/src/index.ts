@@ -5,7 +5,7 @@ import { BACKUP, fail } from "./hub";
 import { getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { join } from "./pages";
-import { REEL, load, onImage, search } from "./search";
+import { REEL, isFiles, load, onImage, search } from "./search";
 import { CORE, FIELDS, clean, isCrop } from "./validate";
 
 export { Hub } from "./hub";
@@ -345,7 +345,7 @@ app.post("/admin/search/:reel", async (c) => {
 	const reel = c.req.param("reel").replace("`", "%60");
 	const b = await body(c.req.raw);
 	const ok = REEL.test(reel) && [b.from, b.to].every(Number.isInteger) && Array.isArray(b.cards) && b.cards.length <= 500
-		&& b.cards.every((k: any) => Number.isInteger(k?.frame) && k.frame >= b.from && k.frame <= b.to && Number.isInteger(k.card) && typeof k.fields === "object" && k.fields);
+		&& b.cards.every((k: any) => Number.isInteger(k?.frame) && k.frame >= b.from && k.frame <= b.to && Number.isInteger(k.card) && typeof k.fields === "object" && k.fields && isFiles(k.files));
 	if (!ok) fail(400, "bad cards");
 	await load(c.env.SEARCH, reel, b.from, b.to, b.cards);
 	return c.json({ cards: b.cards.length });

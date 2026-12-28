@@ -61,14 +61,18 @@ export interface Card {
 	card: number;
 	born: string | null; // year-month-day
 	fields: Record<string, [value: string | null, status: string]>;
+	files?: { id: string; archive: string; scan: boolean }[]; // denazification files, probably of the same person
 }
+/** Whether a card's list of files is as it should be. Older judges send none. */
+export const isFiles = (f: any) => f === undefined || (Array.isArray(f) && f.length <= 5
+	&& f.every((x) => /^[0-9A-Z]{32}$/.test(x?.id) && ["nrw", "bw"].includes(x.archive) && typeof x.scan === "boolean"));
 
 /** Replace the cards of one stretch of a reel. Rows that did not change are not written again. */
 export async function load(db: D1Database, reel: string, from: number, to: number, cards: Card[]): Promise<void> {
 	const rows = cards.map((c) => {
 		const v = (f: string) => c.fields[f]?.[0] ?? "";
 		return [c.frame, c.card, plain(v("nachname")), sound(v("nachname")), plain(v("vorname")), c.born ?? "", digits(v("nsdap_mitgl_nr")), digits(v("nsdap_mitgl_nr_alt")) || null,
-			["geb_ort", "wohnort", "ortsgr"].map((f) => plain(v(f))).join(" "), JSON.stringify(c.fields)];
+			["geb_ort", "wohnort", "ortsgr"].map((f) => plain(v(f))).join(" "), JSON.stringify(c.files?.length ? { ...c.fields, [FILES]: c.files } : c.fields)];
 	});
 	const json = JSON.stringify(rows);
 	const pick = Array.from({ length: 10 }, (_, i) => `value ->> ${i}`).join();
@@ -83,6 +87,7 @@ export async function load(db: D1Database, reel: string, from: number, to: numbe
 	]);
 }
 
+const FILES = "+files"; // kept among the fields, whose names never start like this
 interface Row {
 	reel: string;
 	frame: number;
@@ -91,7 +96,10 @@ interface Row {
 }
 async function rows(statement: () => D1PreparedStatement) {
 	try {
-		return (await statement().all<Row>()).results.map(({ data, ...r }) => ({ ...r, fields: JSON.parse(data) as Card["fields"] }));
+		return (await statement().all<Row>()).results.map(({ data, ...r }) => {
+			const { [FILES]: files = [], ...fields } = JSON.parse(data);
+			return { ...r, fields: fields as Card["fields"], files: files as NonNullable<Card["files"]> };
+		});
 	} catch (e) {
 		if (String(e).includes("no such table")) return []; // nothing published yet
 		throw e;

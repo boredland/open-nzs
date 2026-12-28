@@ -34,6 +34,7 @@ test cards, and images that turned out to show no card front. One image can show
 | `flags` | Values that look implausible, such as `geb_datum:under_18_in_1945`. They are kept on purpose |
 | `checked_by` | People who settled a field of this card |
 | `reel_pdf`, `frame_tiff` | The scans at the US National Archives |
+| `denazification_files` | Links to denazification files that are [probably about the same person](denazification.md) |
 
 Values are written as on the card, with its abbreviations and spelling. In the CSV, a value that a
 spreadsheet would run as a formula has an apostrophe in front.

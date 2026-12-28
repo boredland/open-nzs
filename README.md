@@ -201,6 +201,17 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite --pl
 uv run --extra books kartei backup --server ... --folder ../data/backup --publish ../gold --places ../data/places.txt
 ```
 
+### Link to denazification files
+
+See [denazification.md](docs/denazification.md).
+
+```bash
+python tools/fetch_denazification.py data/denazification      # a few hours; can be resumed
+cd client && uv run --extra books kartei files --entries ../data/denazification --out ../data/denazification.sqlite
+```
+
+Then add `--files ../data/denazification.sqlite` to `kartei judge` and `kartei backup`.
+
 ### Settling the fields on which models disagree
 
 `kartei review` asks only for the open main fields (surname, first name, birth date, member

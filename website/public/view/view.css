@@ -39,7 +39,7 @@ dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:4p
 dialog{width:min(460px,92vw);border:1px solid var(--line);border-radius:12px;padding:20px 22px;background:var(--panel);color:var(--ink)}dialog::backdrop{background:#0008}
 .fix{width:24px;height:22px;padding:0;border-color:transparent;vertical-align:-5px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8a98' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 20l1-5L16 4l4 4L9 19z M13.5 6.5l4 4'/%3E%3C/svg%3E") center/16px no-repeat}
 #fix{position:fixed;z-index:3;inset:104px auto auto 14px;margin:0;width:312px;box-shadow:0 6px 30px #0005}dd small{display:block;color:var(--accent)}
-details{margin-top:8px;font-size:14px;color:var(--dim)}summary{cursor:pointer;margin-bottom:4px}#fm,#lm{color:var(--warn);min-height:1.4em}#code{font:600 32px ui-monospace,monospace;letter-spacing:.06em;user-select:all}
+#cards .akte{margin-top:8px;font-size:14px}details{margin-top:8px;font-size:14px;color:var(--dim)}summary{cursor:pointer;margin-bottom:4px}#fm,#lm{color:var(--warn);min-height:1.4em}#code{font:600 32px ui-monospace,monospace;letter-spacing:.06em;user-select:all}
 a.primary{padding:7px 11px;border-radius:6px;text-decoration:none}
 dialog h2{margin:0 0 4px;font-size:20px}dialog label{display:block;margin-bottom:14px}
 @media(min-width:1180px){

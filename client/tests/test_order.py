@@ -47,7 +47,7 @@ def test_film_is_silent_without_neighbours_or_for_names_that_sound_alike():
 
 def test_book_and_film_must_not_contradict():
     class Books:
-        places = None
+        places = akten = None
 
         def find(self, _):
             return [{"kind": "address", "surname": "König", "common": False}]
