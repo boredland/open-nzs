@@ -1,12 +1,19 @@
 file,title,year,characters,text,note,source
 archive.org/Elbing-Address-Books_Elbing-Telefonbuch-1937.txt,Elbing/Telefonbuch 1937,1937,187944,from the library,,https://archive.org/download/Elbing-Address-Books/Elbing-Telefonbuch-1937.pdf
+archive.org/Marienwerder-Address-Books_Marienwerder_Adressbuch_1926.txt,Marienwerder/Adressbuch 1926,1926,627611,"tesseract by page: 198 Fraktur, 15 roman",,https://archive.org/download/Marienwerder-Address-Books/Marienwerder%20Adressbuch%201926.pdf
+archive.org/Ostpreussen-Adressbuecher_Ostpr-Landwirtschaftliche-Guter-1932.txt,Ostpreußen/Landwirtschaftliches Adressbuch 1932,1932,1919829,from the library,,https://archive.org/download/Ostpreussen-Adressbuecher/Ostpr-Landwirtschaftliche-Guter-1932.pdf
 archive.org/Verschiedene-Adressbuecher_Mennonitisches_Adressbuch-_1936.txt,Mennoniten/Adressbuch 1936,1936,367778,"tesseract by page: 242 Fraktur, 0 roman",,https://archive.org/download/Verschiedene-Adressbuecher/Mennonitisches%20Adressbuch-%201936.pdf
 archive.org/Zoppot_Zoppot_Adressbuch_1936-1937.txt,Zoppot/Adressbuch 1936-37,1936,779156,from the library,,https://archive.org/download/Zoppot/Zoppot%20Adressbuch%201936-1937.pdf
+archive.org/adressbuch-1936-neusalz-huttenweg-8-tschiefer_Adreßbuch_1936_Neusalz-Hüttenweg_8_Tschiefer.txt,Neusalz (Oder)/Adressbuch 1936,1936,102629,"tesseract by page: 32 Fraktur, 0 roman",,https://archive.org/download/adressbuch-1936-neusalz-huttenweg-8-tschiefer/Adre%C3%9Fbuch%201936_Neusalz-H%C3%BCttenweg%208%20%26%20Tschiefer.pdf
+archive.org/bc.wbp.lodz.pl.Amtliches_Fernsprechbuch_1942a_73535_Amtliches_Fernsprechbuch_1942a.txt,Reichspostdirektion Posen/Telefonbuch 1942,1942,2109067,from the library,,https://archive.org/download/bc.wbp.lodz.pl.Amtliches_Fernsprechbuch_1942a_73535/Amtliches_Fernsprechbuch_1942a.pdf
 archive.org/pbc.gda.pl.1933_91039_1933.txt,Pasewalk/Adressbuch 1933,1933,494704,"tesseract by page: 231 Fraktur, 17 roman",,https://archive.org/download/pbc.gda.pl.1933_91039/1933.pdf
+bibliotekacyfrowa.eu/1109.txt,Provinz Pommern/Landwirtschaftliches Adressbuch 1939,1939,1989259,"tesseract by page: 436 Fraktur, 60 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=1109
 bibliotekacyfrowa.eu/231.txt,Kreis Kolberg-Körlin/Adressbuch 1937,1937,853940,"tesseract by page: 336 Fraktur, 10 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=231
+bibliotekacyfrowa.eu/232.txt,Stolp/Adressbuch 1934,1934,1657290,"tesseract by page: 467 Fraktur, 13 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=232
 bibliotekacyfrowa.eu/233.txt,Köslin/Adressbuch 1939,1939,1288411,"tesseract by page: 333 Fraktur, 5 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=233
 bibliotekacyfrowa.eu/252.txt,Belgard/Adressbuch 1937,1937,611736,"tesseract by page: 250 Fraktur, 2 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=252
 bibliotekacyfrowa.eu/3029.txt,Schlawe/Adressbuch 1937,1937,432790,"tesseract by page: 105 Fraktur, 10 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=3029
+bibliotekacyfrowa.eu/3276.txt,Stolp/Adressbuch 1938,1938,1899973,"tesseract by page: 537 Fraktur, 5 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=3276
 dibiki.ub.uni-kiel.de/PPN1028832133.txt,Kiel/Adressbuch 1925-26,1925,8080196,from the library,Fraktur misread by the library,https://dibiki.ub.uni-kiel.de/viewer/resolver?urn=urn:nbn:de:gbv:8:2-5602552
 dibiki.ub.uni-kiel.de/PPN1028832176.txt,Kiel/Adressbuch 1927,1927,6652065,from the library,Fraktur misread by the library,https://dibiki.ub.uni-kiel.de/viewer/resolver?urn=urn:nbn:de:gbv:8:2-5625591
 dibiki.ub.uni-kiel.de/PPN1028832222.txt,Kiel/Adressbuch 1930,1930,5688019,from the library,Fraktur misread by the library,https://dibiki.ub.uni-kiel.de/viewer/resolver?urn=urn:nbn:de:gbv:8:2-5612923
@@ -21,6 +28,7 @@ digi.landesbibliothek.at/AC02840302_1932.txt,Linz/Adressbuch 1932,1932,2798880,f
 digi.landesbibliothek.at/AC02840302_1933.txt,Linz/Adressbuch 1933,1933,2979458,from the library,,https://digi.landesbibliothek.at/viewer/resolver?urn=urn:nbn:at:AT-OOeLB-4036158
 digi.landesbibliothek.at/AC02840302_1934.txt,Linz/Adressbuch 1934,1934,2875970,from the library,,https://digi.landesbibliothek.at/viewer/resolver?urn=urn:nbn:at:AT-OOeLB-4141116
 digi.landesbibliothek.at/AC02840302_1940.txt,Linz/Adressbuch 1940,1940,5393621,from the library,,https://digi.landesbibliothek.at/viewer/api/v1/records/AC02840302_1940/plaintext/
+digital.martin-opitz-bibliothek.de/0450656-17-1938.txt,Herne/Adressbuch 1938,1938,3541613,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0450656-17-1938
 digital.slub-dresden.de/id1665499672-19470000.txt,Zwickau/Adressbuch 1947-48,1947,5060450,"tesseract by page: 1256 Fraktur, 32 roman",,https://digital.slub-dresden.de/id1665499672-19470000
 digital.slub-dresden.de/id189151900X-19260000.txt,Leisnig/Adressbuch 1926,1926,699850,"tesseract by page: 290 Fraktur, 61 roman",,https://digital.slub-dresden.de/id189151900X-19260000
 digital.slub-dresden.de/id20050653Z.txt,Freiberg (Sachsen)/Adressbuch 1924-25,1924,1487859,"tesseract by page: 400 Fraktur, 52 roman",,https://digital.slub-dresden.de/id20050653Z
@@ -147,6 +155,7 @@ digital.sulb.uni-saarland.de/870582461_1927.txt,Saargebiet/Adressbuch 1927,1927,
 digital.sulb.uni-saarland.de/878737820_1933.txt,St. Wendel/Adressbuch 1933,1933,904490,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690416
 digital.sulb.uni-saarland.de/878743812_1950.txt,St. Wendel/Adressbuch 1950,1950,1128395,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690734
 digital.sulb.uni-saarland.de/881144622_1935.txt,Westpfalz/Adressbuch 1935,1935,1808438,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690856
+digital.wlb-stuttgart.de/bsz410342459-193803.txt,Stuttgart/Adressbuch 1938,1938,15556053,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193803
 digital.zlb.de/15849338_1927.txt,Berlin/Telefonbuch 1927,1927,11816191,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15487486
 digital.zlb.de/15849338_1928.txt,Berlin/Telefonbuch 1928,1928,11055361,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15425119
 digital.zlb.de/15849338_1931.txt,Berlin/Telefonbuch 1931,1931,11107144,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15486252
@@ -204,7 +213,11 @@ digital.zlb.de/34295043_1939.txt,Bäcker-Adressbuch für Gross-Berlin/Adressbuch
 digital.zlb.de/34296042_1925.txt,Lichterfelde/Adressbuch 1925,1925,2175335,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15381077
 digitale-sammlungen.gwlb.de/810649861_1938.txt,Hannover/Adressbuch 1938,1938,14403845,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1938/810649861_1938.xml
 dl.ub.uni-freiburg.de/einwohnerbuch_amtsstadt_donaueschingen_1937.txt,Donaueschingen/Adressbuch 1937-38,1937,359075,"tesseract by page: 184 Fraktur, 9 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-231528
+dl.ub.uni-freiburg.de/einwohnerbuch_rheinfelden_1952.txt,Rheinfelden (Baden)/Adressbuch 1952,1952,275074,"tesseract by page: 74 Fraktur, 33 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-233153
+dl.ub.uni-freiburg.de/einwohnerbuch_stadt_donaueschingen_1952.txt,Donaueschingen/Adressbuch 1952,1952,439254,"tesseract by page: 188 Fraktur, 4 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-202248
 dl.ub.uni-freiburg.de/einwohnerbuch_waldshut_1936.txt,Waldshut/Adressbuch 1936,1936,261809,"tesseract by page: 176 Fraktur, 9 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-229572
+img.sub.uni-hamburg.de/PPN773134158_1938.txt,Hamburg/Adressbuch 1938,1938,42602565,from the library,,https://img.sub.uni-hamburg.de/kitodo/PPN773134158_1938/PDF/PPN773134158_1938.pdf
+obc.opole.pl/9741.txt,Oppeln/Adressbuch 1926,1926,1128855,"tesseract by page: 187 Fraktur, 4 roman",,https://obc.opole.pl/publication/9741
 orka.bibliothek.uni-kassel.de/1382947338432_1925.txt,Kassel/Adressbuch 1925,1925,5514058,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1382947338432_1925/plaintext/
 orka.bibliothek.uni-kassel.de/1382947338432_1926.txt,Kassel/Adressbuch 1926,1926,5238290,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1382947338432_1926/plaintext/
 orka.bibliothek.uni-kassel.de/1382947338432_1927.txt,Kassel/Adressbuch 1927,1927,5588676,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1382947338432_1927/plaintext/
@@ -231,7 +244,14 @@ orka.bibliothek.uni-kassel.de/1382947338432_1955.txt,Kassel/Adressbuch 1955,1955
 orka.bibliothek.uni-kassel.de/1693377574309.txt,Landkreis Ziegenhain/Handelsadressbuch 1950,1950,248734,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1693377574309/plaintext/
 orka.bibliothek.uni-kassel.de/1696937083283.txt,Kreis Frankenberg (Eder)/Adressbuch 1950,1950,266392,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1696937083283/plaintext/
 orka.bibliothek.uni-kassel.de/1696937257519.txt,Kreis Hofgeismar und Wolfhagen/Adressbuch 1951,1951,701663,from the library,,https://orka.bibliothek.uni-kassel.de/viewer/api/v1/records/1696937257519/plaintext/
+stadtarchiv.goettingen.de/adressbuch_goettingen_1925.txt,Göttingen/Adressbuch 1925,1925,2145517,"tesseract by page: 544 Fraktur, 23 roman",,https://stadtarchiv.goettingen.de/downloads/datei/NzNkZWQ1MTMxNGMwMmExOXl4bU02YVYvUVYwR0I3ZTErYnRmTXIvTVZIL3JmRTl3N2llTzJ5TG1mN1dvdlp2VU41REtZRUN5cFNINWdIOU1kRUVyV3dZcW41d0pnVHE1SnNDam9XOWVCSUxHZy9zVjVBQVAzdFZiSXcxclU1M1RtNEpVN2Vad2plMlJGUEpmQjFTM3NMeWFXaVM1QlgxVnUrbVNOZz09#adressbuch_goettingen_1925.pdf
+stadtarchiv.goettingen.de/adressbuch_goettingen_1931.txt,Göttingen/Adressbuch 1931,1931,2263350,"tesseract by page: 647 Fraktur, 10 roman",,https://stadtarchiv.goettingen.de/downloads/datei/NjRjNzY2MDllMGJmOTQ5ZVhTZmZOY1Y4RzZOSHdvbStlM29KZU41a3JaREdpYjFsMVoyb0lCQUcvbnpVcW1XWjZ4MHFRWVFGSlgvdVJ6ajd6SzdTd1NsU0x6U2hYMWp3dHdta0pEc1RsVTFkenBhNUpzd1p2dGRNRFpZNUQyeWdpVVpMWlI3VmVsMlpyOENodnRSNFI2QTByd3JnQ3VJQTB2Q3lJdz09#adressbuch_goettingen_1931.pdf
 stadtarchiv.goettingen.de/adressbuch_goettingen_1937.txt,Göttingen/Adressbuch 1937,1937,2683426,"tesseract by page: 762 Fraktur, 4 roman",,https://stadtarchiv.goettingen.de/downloads/datei/M2RiNmE4M2VkNWQ4MGNlNmxWbTJiTWt1U0YzOXl6OHdIY3pRNnRjRTErZEdEWEpsMmxIYnRWZW1OamFWOEUxUjVsQXZPd3ZlT0JlMllqd0dtaDQ4V3FuTnk0S3FMcDNZTDNWcE50TGpWMjhvcDY4a01qZHF5OFF4aXpBQVJQRVVKTzlNK2p3eWVIZ3FDQ3hBendYSzZac3NaZ01WKzlTN1NSZ3ZVdStYNEFJdTlKN0NCRzk0ZHVPeHduND0#adressbuch_goettingen_1937.pdf
+stadtarchiv.goettingen.de/adressbuch_goettingen_1949.txt,Göttingen/Adressbuch 1949,1949,4051590,from the library,,https://stadtarchiv.goettingen.de/downloads/datei/MmQ2ZmY2Y2ZjNDVmNTM2Y0xKQ3pubFZSU3R6THh5NUFoV0w4SkcyVWFxRnJRZmxUVW42ZldvUXZRQmJaMWxvQ3ZwSkgyNDdDd2xiYi9MM2lsbnozMm96TTVZeXg4RXNlMkYrSklwelRmd0d2WEduNjkyNDNtSHBuWWdPN0k1ZlQ4SDR5UnJRZ2tWQ1EvSmVKbWhyemd2SGJFMEhkVVp0dXNPMDJlUT09#adressbuch_goettingen_1949.pdf
+stadtarchiv.goettingen.de/adressbuch_goettingen_1952-53.txt,Göttingen/Adressbuch 1952-53,1952,4124474,from the library,,https://stadtarchiv.goettingen.de/downloads/datei/ZDgzYWY2MDVjNzRkYWQwNjJ1ekJKcU5uTnd0U3RYRmsvYjhRd3BTcnZNbE1UMG54OU5jOERBeWtQL0FldGRkWkI4dW94cm4wU3lFOC9mWDREbkhlVDM4VzV4ZFNEWGJWQmpoeERSektiRFJXRjNQTFNtVDl6Qmd0Nlg2dFdUOEpTYWdFRkJJb0NmMU1NQ2paMVdEbkJKWWVvMElKbnpFS2xTN3p2dz09#adressbuch_goettingen_1952-53.pdf
+von-hand/Frankfurt_am_Main_1938.txt,Frankfurt am Main/Adressbuch 1938,1938,19777075,from the library,,https://nbn-resolving.org/urn:nbn:de:hebis:30:2-288390
+von-hand/Karlsruhe_1938.txt,Karlsruhe/Adressbuch 1938,1938,6455610,from the library,,https://nbn-resolving.org/urn:nbn:de:bsz:31-218817
+von-hand/Wien_1938_Band_1.txt,Wien/Adressbuch 1938,1938,21766988,"tesseract by page: 1642 Fraktur, 2 roman",,http://www.digital.wienbibliothek.at/periodical/structure/21580
 web.archive.org/BuetowerAdressbuch1925ws.txt,Kreis Bütow/Adressbuch 1925,1925,231015,"tesseract by page: 46 Fraktur, 0 roman",,https://web.archive.org/web/20190323055353if_/http://buetow-pommern.info/materialien/DOWNLOAD/BuetowerAdressbuch1925ws.pdf
 www.arnsberg.de/Adressbuch_1925Wasserzeichen_compressed.txt,Kreis Arnsberg/Adressbuch 1925,1925,1208929,"tesseract by page: 193 Fraktur, 11 roman",,https://www.arnsberg.de/fileadmin/user_upload/Bilder_und_pdf-Dateien/2.3/bibliothek/Adressbuch_1925Wasserzeichen_compressed.pdf
 www.digi-hub.de/1526458284282.txt,Deutsches Reich/Reichstelefonbuch 1934/Band 1,1934,28548101,from the library,,https://www.digi-hub.de/viewer/resolver?urn=urn:nbn:de:kobv:11-712066
@@ -271,6 +291,7 @@ www.iserlohn.de/Adressbuch_1950_Stadt-_und_Landkreis_Iserlohn_ocred.txt,Iserlohn
 www.juelich.de/Bestand_III-Bau_Gesamt.txt,Kreis Jülich/Adressbuch 1953,1953,824043,from the library,,https://www.juelich.de/lw_resource/datapool/systemfiles/elements/files/bc7bc923-28d3-11eb-a4ae-deadb24d5328/current/document/Bestand_III-Bau_Gesamt.pdf
 www.ostfriesischelandschaft.de/Adressbuch_Aurich_1926.txt,Landkreis Aurich/Adressbuch 1926,1926,655487,"tesseract by page: 173 Fraktur, 2 roman",,http://www.ostfriesischelandschaft.de/fileadmin/user_upload/BIBLIOTHEK/Dokumente/Adressbuch_Aurich_1926.pdf
 www.sbc.org.pl/1011.txt,Klausberg O.S./Adressbuch 1939,1939,440737,"tesseract by page: 167 Fraktur, 17 roman",,https://www.sbc.org.pl/publication/1011
+www.sbc.org.pl/1079.txt,Ratibor/Adressbuch 1926,1926,795556,"tesseract by page: 162 Fraktur, 1 roman",,https://www.sbc.org.pl/publication/1079
 www.sbc.org.pl/1089.txt,Königshütte (Schlesien)/Adressbuch 1936,1936,120275,from the library,,https://www.sbc.org.pl/publication/1089
 www.sbc.org.pl/221216.txt,Landkreis Neustadt (Oberschlesien)/Adressbuch 1937,1937,1040149,"tesseract by page: 279 Fraktur, 5 roman",,https://www.sbc.org.pl/publication/221216
 www.sbc.org.pl/285.txt,Kattowitz/Adressbuch 1935 | Kattowitz/Adressbuch 1935-36,1935,2936702,from the library,,https://www.sbc.org.pl/publication/285
@@ -278,12 +299,16 @@ www.sbc.org.pl/343403.txt,Landkreis Grottkau/Adressbuch 1926,1926,378595,"tesser
 www.sbc.org.pl/343404.txt,Landkreis Grottkau/Adressbuch 1929,1929,342468,"tesseract by page: 102 Fraktur, 12 roman",,https://www.sbc.org.pl/publication/343404
 www.sbc.org.pl/343405.txt,Landkreis Grottkau/Adressbuch 1936,1936,353632,"tesseract by page: 107 Fraktur, 3 roman",,https://www.sbc.org.pl/publication/343405
 www.sbc.org.pl/343408.txt,Landkreis Trebnitz/Adressbuch 1942,1942,772440,"tesseract by page: 233 Fraktur, 5 roman",,https://www.sbc.org.pl/publication/343408
+www.sbc.org.pl/343410.txt,Landkreis Breslau/Adressbuch 1942,1942,1115548,"tesseract by page: 362 Fraktur, 17 roman",,https://www.sbc.org.pl/publication/343410
+www.sbc.org.pl/343419.txt,Schweidnitz/Adressbuch 1931,1931,1056462,"tesseract by page: 304 Fraktur, 6 roman",,https://www.sbc.org.pl/publication/343419
+www.sbc.org.pl/343604.txt,Landkreis Hirschberg (Riesengebirge)/Adressbuch 1937,1937,1049165,"tesseract by page: 277 Fraktur, 6 roman",,https://www.sbc.org.pl/publication/343604
 www.sbc.org.pl/43503.txt,Landkreis Groß-Strehlitz/Adressbuch 1938,1938,858435,"tesseract by page: 240 Fraktur, 2 roman",,https://www.sbc.org.pl/publication/43503
 www.sbc.org.pl/472419.txt,Landkreis Leobschütz/Adressbuch 1935,1935,923958,"tesseract by page: 258 Fraktur, 2 roman",,https://www.sbc.org.pl/publication/472419
 www.sbc.org.pl/62489.txt,Landkreis Striegau/Adressbuch 1933,1933,680462,"tesseract by page: 183 Fraktur, 6 roman",,https://www.sbc.org.pl/publication/62489
 www.sbc.org.pl/647.txt,Oberschlesien/Güteradressbuch 1930,1930,1083003,from the library,Fraktur misread by the library,https://www.sbc.org.pl/publication/647
 www.sbc.org.pl/65304.txt,Landkreis Cosel/Adressbuch 1927,1927,461948,"tesseract by page: 150 Fraktur, 8 roman",,https://www.sbc.org.pl/publication/65304
 www.sbc.org.pl/65307.txt,Landkreis Groß-Strehlitz/Adressbuch 1927,1927,563812,"tesseract by page: 173 Fraktur, 11 roman",,https://www.sbc.org.pl/publication/65307
+www.sbc.org.pl/96587.txt,Glogau und Landkreis Glogau/Adressbuch 1930,1930,2091151,"tesseract by page: 585 Fraktur, 12 roman",,https://www.sbc.org.pl/publication/96587
 www.stadt-brandenburg.de/1926-1927_compressed.txt,Brandenburg an der Havel/Adressbuch 1926-27,1926,2280629,"tesseract by page: 649 Fraktur, 20 roman",,https://www.stadt-brandenburg.de/fileadmin/pdf/17/Archivbestand/1926-1927_compressed.pdf
 www.stadt-brandenburg.de/1928-1929_compressed.txt,Brandenburg an der Havel/Adressbuch 1928-29,1928,2466008,"tesseract by page: 754 Fraktur, 10 roman",,https://www.stadt-brandenburg.de/fileadmin/pdf/17/Archivbestand/1928-1929_compressed.pdf
 www.stadt-brandenburg.de/1931-1932_compressed.txt,Brandenburg an der Havel/Adressbuch 1931-32,1931,2288904,"tesseract by page: 702 Fraktur, 8 roman",,https://www.stadt-brandenburg.de/fileadmin/pdf/17/Archivbestand/1931-1932_compressed.pdf
