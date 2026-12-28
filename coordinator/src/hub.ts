@@ -293,8 +293,8 @@ export class Hub extends DurableObject<Env> {
 	/** Fields of an image with a suggestion that is not decided yet. */
 	undecided(reel: string, frame: number): [number, string][] {
 		return this.all<{ card: number; field: string }>(
-			`SELECT DISTINCT s.card, s.field FROM suggestions s LEFT JOIN review r ON r.id = s.review_id
-			 WHERE s.reel = ? AND s.frame = ? AND (s.review_id IS NULL OR r.status = 'open')`, reel, frame).map((s) => [s.card, s.field]);
+			`SELECT DISTINCT s.card, s.field FROM suggestions s JOIN users u ON u.id = s.user_id LEFT JOIN review r ON r.id = s.review_id
+			 WHERE s.reel = ? AND s.frame = ? AND ((s.review_id IS NULL AND u.trust != 'blocked') OR r.status = 'open')`, reel, frame).map((s) => [s.card, s.field]);
 	}
 
 	/** Open images that somebody has answered in full, with those answers. */

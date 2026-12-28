@@ -227,9 +227,27 @@ def to_search(api, rows: list[dict], size: int = 200) -> None:
                 "cards": [found(r["frame"], r["card"], r["fields"]) for r in piece]})
 
 
+def newer_to_search(api, folder: Path, reels: set[str]) -> int:
+    """Corrections decided after the backup: `to_search` has just put the old values back, so the new ones go in again."""
+    count, cursor = 0, ""
+    while cursor is not None:
+        page = again(api, f"/admin/files?prefix=compared/&cursor={urllib.parse.quote(cursor)}")
+        cursor = page["cursor"]
+        new = [k for k, _ in page["files"] if "-person-" in k and not (folder / "files" / k).exists()]
+        for key in sorted(new, key=lambda k: age(k.rsplit("/", 1)[1])):
+            result = json.loads(again(raw, api, f"/admin/file?key={urllib.parse.quote(key)}"))
+            for n, frame in result["frames"].items() if result["reel"] in reels else ():
+                if frame.get("agreed"):
+                    again(api, f"/admin/search/{result['reel']}", {"from": int(n), "to": int(n), "cards": [found(int(n), i, c) for i, c in enumerate(frame["cards"], 1)]})
+                    count += 1
+    return count
+
+
 def publish(api, folder: Path, test: Path) -> dict:
     made = export(folder, test)
-    to_search(api, [json.loads(line) for line in gzip.decompress(made["cards.jsonl.gz"]).splitlines()])
+    rows = [json.loads(line) for line in gzip.decompress(made["cards.jsonl.gz"]).splitlines()]
+    to_search(api, rows)
+    newer_to_search(api, folder, {r["reel"] for r in rows})
     for name, data in made.items():  # info.json last
         write(folder / "public" / name, data)
         again(raw, api, f"/admin/publish/{name}", data)

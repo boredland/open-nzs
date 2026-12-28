@@ -191,3 +191,37 @@ def test_suggestions_that_do_not_fit_are_put_aside(api, tmp_path, card, test):
         gold.write_json(tmp_path / "gold" / "sample.json", [{"id": "x", "reel": REEL, "frame": 1}])
     online.sync(api, tmp_path / "online", tmp_path / "gold")
     assert [(p, b["cards"]) for p, b in api.sent] == [("suggestions", None)]
+
+
+def test_spelling_alone_needs_real_agreement(api, tmp_path):
+    api = Finished()
+    api.suggestions[0] |= {"field": "nachname", "values": ["Zwärg"]}
+    for f in api.files.values():
+        for c in f["frames"]["10"]["cards"]:
+            c["nachname"] = {"status": "agreed", "value": "Zwaerg", "readings": {"u1": "Zwaerg", "u2": "ZWAERG", "u3": "Zwerg"}}
+    online.sync(api, tmp_path, None)
+    name, ask = api.sent[0][1]["id"], api.sent[0][1]["cards"][1]["fields"]["nachname"]
+    assert sorted(ask["choices"]) == ["Zwaerg", "Zwerg", "Zwärg"]  # both spellings, readers' variants once
+    api.answers = [{"id": name, "need": 2, "answers": says("anna", card=1, nachname="Zwärg") + says("ben", card=1, nachname="Zwaerg")}]
+    api.sent = []
+    online.sync(api, tmp_path, None)
+    assert api.sent == [(f"review/{name}/need", {"need": 3})]
+    api.answers[0]["answers"] += says("cem", card=1, nachname="Zwärg")
+    online.sync(api, tmp_path, None)
+    assert api.sent[1][1]["result"]["frames"][10]["cards"][1]["nachname"]["value"] == "Zwärg"
+
+
+def test_decisions_go_on_while_the_archive_is_down(api, tmp_path, monkeypatch):
+    api = Finished()
+    online.sync(api, tmp_path, None)
+    api.answers = [{"id": api.sent[0][1]["id"], "need": 2, "answers": says("anna", card=1, wohnort="Leisnig") + says("ben", card=1, wohnort="Leisnig")}]
+    api.suggestions = [{"reel": REEL, "frame": 10, "card": 1, "field": f, "values": ["x"]} for f in ("gau", "ortsgr", "strasse")]
+    api.sent, tries = [], []
+
+    def down(url):
+        tries.append(url)
+        raise OSError("down")
+
+    monkeypatch.setattr(online, "HttpRangeFile", down)
+    assert online.sync(api, tmp_path, None) == 1  # the decision; the suggestions wait
+    assert [p.split("/")[0] for p, _ in api.sent] == ["correct", "search", "review"] and len(tries) == 2 and len(api.suggestions) == 3

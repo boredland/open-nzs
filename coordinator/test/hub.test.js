@@ -406,6 +406,11 @@ test("corrections from the viewer", async () => {
 	assert.equal((await admin("suggestions")).json.length, 1);
 	assert.equal((await ask({ id: `${reel}-00004.18`, cards: null })).status, 200); // put aside
 	assert.deepEqual([await seen(), (await admin("suggestions")).json], [[], []]);
+	await fix(wim, "Leipzig");
+	assert.equal((await seen()).length, 1);
+	const { id: wimId } = (await admin("table/users")).json.find((u) => u.handle === "wim");
+	assert.equal((await admin(`block/${wimId}`, {})).status, 200); // a blocked person's suggestion no longer shows
+	assert.deepEqual(await seen(), []);
 	assert.equal((await admin("files?prefix=review/A3340-MFOK-C0001")).json.files.length, 1);
 });
 

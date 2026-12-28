@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import random
 import time
 from collections import Counter
 from pathlib import Path
@@ -27,6 +28,7 @@ from .fields import CORE, FIELDS, normalise
 from .nara import HttpRangeFile, reel_url
 
 PER_ROUND = 40  # new images each time, so that checking other work does not wait long
+SUGGESTIONS = 10  # suggestions made into questions each time
 MOST = 5  # people asked about one image before it is left to a trusted person
 
 
@@ -48,6 +50,8 @@ def settle(row: dict, given: list[dict], trusted: set[str]) -> tuple[dict | None
         enough = 2
     people = {a["user"] for a in given}
     fields, no_card, right = {}, [], []
+    # A correction may be about the spelling alone ("Weiss" or "Weiß"), so there every letter counts.
+    alike = (lambda f, value: value.strip()) if row.get("correction") else same
 
     def winner(votes: dict[str, str]) -> str | None:
         top = Counter(votes.values()).most_common(2)
@@ -65,10 +69,10 @@ def settle(row: dict, given: list[dict], trusted: set[str]) -> tuple[dict | None
             continue
         for f in (f for k, f in asked(row) if k == i):
             votes = {a["user"]: a for a in here if a["field"] == f}
-            best = winner({u: same(f, a["value"]) for u, a in votes.items()})
+            best = winner({u: alike(f, a["value"]) for u, a in votes.items()})
             if best is None:
                 return None, []
-            agree = [a for a in votes.values() if same(f, a["value"]) == best]
+            agree = [a for a in votes.values() if alike(f, a["value"]) == best]
             q = row["cards"][i]["fields"][f]
             fields[f"{i}.{f}"] = {
                 "value": Counter(a["value"] for a in agree).most_common(1)[0][0], "shown": q["choices"], "was": q["value"],
@@ -118,56 +122,84 @@ def apply(api, row: dict, answer: dict) -> bool:
     return True
 
 
-def corrections(api, folder: Path, hidden: set[str], trusted: set[str]) -> int:
+def offers(field: str, now: str | None, new: list[str], readings: list[str | None], seed: str) -> list[str]:
+    """What people can choose from: the value on show and the new ones as they are written, then what readers saw
+    besides. Nobody is told which is which."""
+    out = list(dict.fromkeys(v.strip() for v in (now, *new) if v and v.strip() and "[unclear]" not in v))
+    known = {normalise(field, v) for v in out} | {None}
+    for v in readings:
+        if (key := normalise(field, v)) not in known:
+            known.add(key)
+            out.append(v.strip())
+    out = out[:9]  # as many as the page shows
+    random.Random(seed).shuffle(out)
+    return out
+
+
+class Corrections:
     """Suggestions from the viewer: each becomes a question of its own, and changes the card once people agree."""
-    index = folder / "corrections.json"
-    rows = {r["id"]: r for r in json.loads(index.read_text())} if index.exists() else {}
-    done = 0
 
-    def keep() -> None:
-        gold.write_json(index, list(rows.values()))
+    def __init__(self, api, folder: Path):
+        self.api, self.index = api, folder / "corrections.json"
+        self.rows = {r["id"]: r for r in json.loads(self.index.read_text())} if self.index.exists() else {}
 
-    def decide() -> int:
+    def keep(self) -> None:
+        gold.write_json(self.index, list(self.rows.values()))
+
+    def decide(self, items: list[dict], trusted: set[str]) -> int:
         count = 0
-        for item in api("/admin/review"):
-            row = rows.get(item["id"])
+        for item in items:
+            row = self.rows.get(item["id"])
             if not row or row.get("closed"):
                 continue
             answer, credit = settle(row, item["answers"], trusted)
             if not answer:
                 want = min(len({a["user"] for a in item["answers"]}) + 1, MOST)
                 if want > item["need"]:
-                    api(f"/admin/review/{item['id']}/need", {"need": want})
+                    self.api(f"/admin/review/{item['id']}/need", {"need": want})
                 continue
-            fits = apply(api, row, answer)
-            api(f"/admin/review/{item['id']}/close", {"credits": credit if fits else []})
+            fits = apply(self.api, row, answer)
+            self.api(f"/admin/review/{item['id']}/close", {"credits": credit if fits else []})
             row["closed"], row["answer"] = True, answer
-            keep()
+            self.keep()
             print(f"  correction: {item['id']} " + ("decided" if fits else "does not fit any more"), flush=True)
             count += 1
         return count
 
-    for s in api("/admin/suggestions"):
-        reel, frame, card, f = s["reel"], s["frame"], s["card"], s["field"]
-        name = f"{reel}-{frame:05d}.{time.time_ns() // 1_000_000}"
-        question = {"id": name, "reel": reel, "frame": frame, "card": card, "field": f}
-        now = None if reel in hidden else published(api, reel, frame)
-        done += 1
-        if not now or not 1 <= card <= len(now[1]["cards"]):
-            api("/admin/suggestions", question | {"cards": None})
-            continue
-        group, result = now
-        old = result["cards"][card - 1].get(f, {})
-        values = {**{str(k): v for k, v in old.get("readings", {}).items()}, "now": old.get("value"), **{f"new{i}": v for i, v in enumerate(s["values"])}}
-        # Nobody is told which value is on show now and which one is new.
-        offer = review.choices({(k, f): v for k, v in values.items() if v and "[unclear]" not in v}, name)
-        img = imaging.crop(imaging.render(pypdfium2.PdfDocument(HttpRangeFile(reel_url(reel))), frame, imaging.READ_DPI), group["frames"][0]["crop"])
-        cards = [{"fields": {}, "view": v} for v in review.views(img, len(result["cards"]))]
-        cards[card - 1]["fields"][f] = {"open": True, "value": old.get("value"), "choices": offer}
-        rows[name] = {"id": name, "reel": reel, "frame": frame, "cards": cards}
-        keep()
-        api("/admin/suggestions", question | {"cards": cards, "image": picture(img)})
-    return done + decide()
+    def ask(self, hidden: set[str]) -> int:
+        """Put new suggestions on the page. One whose scan does not load waits for another round."""
+        new, films, done, failed = self.api("/admin/suggestions"), {}, 0, 0
+        random.shuffle(new)  # so that some that keep failing do not block the others
+        for s in new[:SUGGESTIONS]:
+            reel, frame, card, f = s["reel"], s["frame"], s["card"], s["field"]
+            name = f"{reel}-{frame:05d}.{time.time_ns() // 1_000_000}"
+            question = {"id": name, "reel": reel, "frame": frame, "card": card, "field": f}
+            now = None if reel in hidden else published(self.api, reel, frame)
+            if not now or not 1 <= card <= len(now[1]["cards"]):
+                self.api("/admin/suggestions", question | {"cards": None})
+                done += 1
+                continue
+            group, result = now
+            try:
+                if reel not in films:
+                    films[reel] = pypdfium2.PdfDocument(HttpRangeFile(reel_url(reel)))
+                img = imaging.crop(imaging.render(films[reel], frame, imaging.READ_DPI), group["frames"][0]["crop"])
+            except Exception as e:
+                print(f"  correction: the scan of {reel} {frame} did not load, trying again later: {type(e).__name__}: {e}", flush=True)
+                films.pop(reel, None)
+                failed += 1
+                if failed == 2:  # the archive seems to be down
+                    break
+                continue
+            old = result["cards"][card - 1].get(f, {})
+            cards = [{"fields": {}, "view": v} for v in review.views(img, len(result["cards"]))]
+            cards[card - 1]["fields"][f] = {"open": True, "value": old.get("value"),
+                                            "choices": offers(f, old.get("value"), s["values"], list(old.get("readings", {}).values()), name)}
+            self.rows[name] = {"id": name, "reel": reel, "frame": frame, "cards": cards, "correction": True}
+            self.keep()
+            self.api("/admin/suggestions", question | {"cards": cards, "image": picture(img)})
+            done += 1
+        return done
 
 
 def add_images(api, folder: Path, rows: dict[str, dict], reel: str, books) -> int:
@@ -206,8 +238,10 @@ def sync(api, folder: Path, test: Path | None, trusted: set[str] = frozenset(), 
     rows = {r["id"]: r for r in json.loads(index.read_text())}
     # Test cards must stay unknown, so their reels never appear on the page.
     hidden = gold.reels_in(test) if test and (test / "sample.json").exists() else set()
-    done, credits = corrections(api, folder, hidden, trusted), {}
-    for item in api("/admin/review"):
+    fixes, items = Corrections(api, folder), api("/admin/review")
+    # Decisions first: they do not need the archive, so they go on when it is down.
+    done, credits = fixes.decide(items, trusted), {}
+    for item in items:
         row = rows.get(item["id"])
         if not row:
             continue
@@ -232,6 +266,7 @@ def sync(api, folder: Path, test: Path | None, trusted: set[str] = frozenset(), 
             row["closed"] = True
             done += 1
     gold.write_json(index, list(rows.values()))
+    done += fixes.ask(hidden)
     for reel in reels:
         if n := add_images(api, folder, rows, reel, books):
             print(f"  review page: {n} new images from {reel}", flush=True)
