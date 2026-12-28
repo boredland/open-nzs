@@ -125,6 +125,26 @@ in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in 
 - `kartei label --books FILE` shows matches on training cards, never on test cards, because
   they would give the surname away.
 
+**Whose entry is it?** Books print a surname once and then only dashes. Lines also begin with the rest of an
+address ("Straße 5"), and recognition loses dashes, so `kartei books` checks each first word:
+
+- If a first name follows, it is a surname. The first names come from the books themselves: words after the
+  dash in at least 15 books, about 2,000 with short and misread forms.
+- Otherwise it must fit alphabetically between the surnames around it.
+- A first name that fits neither way stands behind a lost dash and keeps the surname above.
+
+Compared on 28 December 2026 with the same 357 books:
+
+| | Before | After |
+|---|---|---|
+| Surnames that do not fit the alphabet around them, our text recognition | 29% | 11% |
+| The same, text from libraries | 27% | 10% |
+| Finished cards with an address match (of 846) | 20 | 28 |
+| Two-model cards with an address match (of 1,782) | 22 | 31 |
+| Address matches with another person's surname (of 846 and 1,782) | 0 and 1 | 0 and 2 |
+
+Entries fell from 48.7 to 35.2 million; a sample of the dropped lines was mostly unreadable text and pieces of addresses.
+
 Measured on 2,295 frames read by two models: 7 of about 1,190 disputed surnames were backed, all
 7 matching the card. With surnames swapped at random there were 0 matches in 1,660 tries. Only 2
 more frames were finished, since other main fields were often disputed too. The rules were tuned

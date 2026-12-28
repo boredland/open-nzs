@@ -122,3 +122,28 @@ def test_towns_match_with_and_without_additions():
         assert books.known_place(written, known) == town
     for other in ("Hallein", "Kölnmauen", "Bad Halle", ""):
         assert books.known_place(other, known) is None
+
+
+def test_surnames_survive_address_lines_and_lost_dashes():
+    text = """=== page 3 ===
+Stein, Paul, Maurer, Hauptstr. 4
+Steuer Heinrich, Bahngehilfe, Hauptstr. 5
+SEtrassel Alois, Feldhüter, Hauptstr. 221
+— Bernhard, Fabrikarb., Pirmasenser
+Straße 95
+— Emil, Schmied, Bergstr. 1
+Jakob, Maurer, Hauptstr. 221
+— Percy, Obsthändler, Jahnstr. 2
+| Teuscher Friedrich, Ackerer, Bahnhofstr. 67
+Straße 12
+Thiele Kaufm., Flurstr. 7
+Karl, Schlosser, Flurstr. 9
+Thoma, Anna, Flurstr. 11
+"""
+    assert [(name, rest.split(",")[0].split()[0]) for _, name, rest in books.entries(text)] == [
+        ("Stein", "Paul"), ("Steuer", "Heinrich"), ("SEtrassel", "Alois"), ("SEtrassel", "Bernhard"), ("SEtrassel", "Emil"),
+        ("SEtrassel", "Jakob"), ("SEtrassel", "Percy"), ("Teuscher", "Friedrich"), ("Thiele", "Kaufm."), ("Thiele", "Karl"), ("Thoma", "Anna")]
+
+
+def test_first_names_come_from_the_books():
+    assert "percy" in books.first_names([{"percy"}] * books.MANY) and "percy" not in books.first_names([{"percy"}])
