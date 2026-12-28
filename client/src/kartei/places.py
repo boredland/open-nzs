@@ -19,6 +19,7 @@ ALIKE = 65  # of 100; readings further apart are often different entries, not mi
 
 SHORT = r"(?:L[a-z]?[mn]|St|Stgm|Bd|Hgr|Anf|Hf|Kr|Bz|Amtsh|Gm|Epg|Eg|Sta|Ag|Fi|Ba|Ofl|Klb|Vw|Rg)"
 WORD = rf"(?!{SHORT}\b)[A-ZÄÖÜ][a-zäöüß]+"
+NUMBER = re.compile(r"\d+|\b[ivx]+\b")
 NAME = rf"{WORD}(?:[- ]{WORD})*"
 # "Badersleben Kr Oschersleben Lgm 1679 P Epg Sta - Kr Fi Oschersleben": what ends a name in the Ortsbuch
 KIND = rf"(?:{SHORT}|über|bei|heißt|am|an|im|in|ob|und|[A-ZÄÖÜ]|[sf|]|\d+)"
@@ -110,6 +111,7 @@ class Places:
 
 def alike(a: str, b: str) -> bool:
     a, b = clean(a), clean(b)
-    if re.findall(r"\d+", a) != re.findall(r"\d+", b):  # "Wien 11" says more than "Wien"
+    # "Wien 11", "Wien II" and "Wr. Neustadt" say more than "Wien" and "Neustadt": not a misread letter.
+    if len(a.split()) != len(b.split()) or NUMBER.findall(a) != NUMBER.findall(b):
         return False
     return min(len(a), len(b)) > 3 and abs(len(a) - len(b)) < 4 and fuzz.ratio(a, b) >= ALIKE

@@ -43,7 +43,10 @@ def test_chooses_only_between_similar_readings(known):
     assert choose("Güstron", "Gustrau") is None  # none is a place
     assert choose("Olbersleben", "Oldendorf") is None  # both are
     assert choose("Güstrow", "Rostok") is None  # another entry, not a misread letter
-    assert choose("Güstrow", "Güstron 11") is None  # a number says more
+    # What says more must not lose to the shorter reading.
+    for more in ("Güstron 11", "Güstrow II", "Wr.Güstrow", "Güstrow/W"):
+        assert choose("Güstrow", more) is None, more
+    assert choose("Güstrow I", "Güstrow II") is None
     assert choose("Güstrow", "Güstrow.") is None  # nothing to choose
 
 

@@ -164,17 +164,17 @@ check finds errors, it does not save readings.
 The Sudetenland is mostly missing. The books and the list stay on the project's computer.
 
 A disputed birthplace, residence or Ortsgruppe becomes `supported` if exactly one of the different
-readings is in the list and all others look like it (at least 65 of 100, same numbers). Readings that
-differ more are usually another entry on the card, not a misread letter.
+readings is in the list and all others look like it (at least 65 of 100, equally many words, same
+numbers). So "Neustadt" does not win over "Wr. Neustadt", which says more. Readings that differ more are usually another entry on the card, not a misread letter.
 
 Measured on 28 December 2026 with the published cards. The truth is the value that two readers or a person
 settled, the rival is what another reader saw:
 
 | | Picked right | Wrong | Disputed fields decided |
 |---|---|---|---|
-| Birthplace | 160 (90%) | 18 | 101 of 986 |
-| Residence | 30 (88%) | 4 | 42 of 1,750 |
-| Ortsgruppe | 127 (91%) | 12 | 102 of 1,136 |
+| Birthplace | 158 (90%) | 18 | 97 of 986 |
+| Residence | 28 (88%) | 4 | 35 of 1,750 |
+| Ortsgruppe | 126 (92%) | 11 | 98 of 1,136 |
 
 The rules were adjusted on the same cards, so expect slightly less elsewhere. Some of the "wrong" ones look like
 errors both readers shared (Chemitz for Chemnitz). Typical real ones are places outside the list

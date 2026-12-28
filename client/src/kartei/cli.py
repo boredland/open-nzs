@@ -213,14 +213,13 @@ def submit_review(args) -> None:
 def run_backup(args) -> None:
     from . import backup
 
-    if args.places:  # needs the `books` extra
-        from .places import Places
-
-        args.places = Places(args.places)
-
     api = admin_api(args)
     print("{rows} rows, {files} files ({new} new)".format(**backup.save(api, args.folder)), flush=True)
-    if args.publish:
+    if args.publish:  # the list is loaded only now: a problem with it must not cost the backup
+        if args.places:
+            from .places import Places  # needs the `books` extra
+
+            args.places = Places(args.places)
         print("published: {cards} cards from {images} images".format(**backup.publish(api, args.folder, args.publish, args.places)))
 
 
