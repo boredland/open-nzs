@@ -143,11 +143,11 @@ answers are kept in the `--review` folder in the same form as for `kartei review
 cd coordinator
 npx wrangler r2 bucket create open-nzs-results   # once
 npx wrangler secret put ADMIN_TOKEN              # once; the judge uses the same value
-npx wrangler secret put GITHUB_CLIENT_ID         # from a GitHub OAuth app with device flow enabled
 npx wrangler deploy                              # pages and coordinator together
 ```
 
-Until `GITHUB_CLIENT_ID` is set, visitors can look at cards but not sign in.
+`GITHUB_CLIENT_ID` in `wrangler.toml` belongs to a GitHub OAuth app with device flow enabled. For another site,
+create your own. Without it, visitors can look at cards but not sign in.
 
 ### Use address books as evidence
 
@@ -206,3 +206,10 @@ uv run kartei export-training ../training ../data/review --test ../gold --out ..
 What a match may and may not decide: `docs/address-books.md`.
 
 Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).
+
+## Licence
+
+- **Code:** [MIT](LICENSE).
+- **Readings and corrections by contributors:** [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **Not covered by either:** the scans, which come from the National Archives, and the address book texts on the
+  branch `address-books`, which were made from the scans of the libraries and archives named there.

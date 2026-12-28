@@ -87,12 +87,14 @@ const github = async (env: Env, path: string, params: Record<string, string>): P
 		headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "open-nzs" },
 		body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID ?? fail(503, "GitHub sign-in is not set up"), ...params }),
 	});
-	return r.ok ? r.json() : fail(502, "GitHub did not answer");
+	const answer: any = await r.json().catch(() => null); // refusals come as JSON too, with or without an error status
+	return r.ok || answer?.error ? answer : fail(502, "GitHub did not answer");
 };
 
 app.post("/auth/start", async (c) => {
 	agreed(await body(c.req.raw));
 	const d = await github(c.env, "/login/device/code", {});
+	if (!d?.device_code) fail(502, `GitHub refused the sign-in: ${d?.error ?? "no reason given"}`);
 	return c.json({ device_code: d.device_code, user_code: d.user_code, url: d.verification_uri, interval: d.interval });
 });
 
@@ -102,6 +104,7 @@ app.post("/auth/finish", async (c) => {
 	const t = await github(c.env, "/login/oauth/access_token", {
 		device_code: String(b.device_code), grant_type: "urn:ietf:params:oauth:grant-type:device_code",
 	});
+	if (!t) fail(502, "GitHub did not answer");
 	if (t.error) return c.json({ waiting: t.error }, 202);
 	const r = await fetch(`${c.env.GITHUB_API_URL ?? "https://api.github.com"}/user`, {
 		headers: { Authorization: `Bearer ${t.access_token}`, "User-Agent": "open-nzs" },

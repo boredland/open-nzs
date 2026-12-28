@@ -10,7 +10,7 @@ import { after, before, test } from "node:test";
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const URL_ = `http://127.0.0.1:${PORT}`;
 const state = mkdtempSync(join(tmpdir(), "open-nzs-test-"));
-let dev, github, log = "";
+let dev, github, refuse = false, log = "";
 
 const call = async (path, { token, body, method } = {}) => {
 	const r = await fetch(URL_ + path, {
@@ -47,7 +47,8 @@ before(async () => {
 			"/login/oauth/access_token": { access_token: "gh-secret" }, "/user": { login: "octo", id: 7 } }[req.url];
 		if (req.url === "/user") assert.equal(req.headers.authorization, "Bearer gh-secret");
 		res.setHeader("Content-Type", "application/json");
-		res.end(JSON.stringify(reply));
+		if (refuse) res.statusCode = 400;
+		res.end(JSON.stringify(refuse ? { error: "device_flow_disabled" } : reply));
 	}).listen(0, "127.0.0.1");
 	await new Promise((r) => github.once("listening", r));
 	const gh = `http://127.0.0.1:${github.address().port}`;
@@ -83,6 +84,11 @@ test("access rules", async () => {
 test("GitHub sign-in", async () => {
 	const s = (await call("/auth/start", { body: { agree_cc0: true } })).json;
 	assert.equal(s.user_code, "AB-12");
+	refuse = true;
+	const no = await call("/auth/start", { body: { agree_cc0: true } });
+	refuse = false;
+	assert.equal(no.status, 502);
+	assert.match(no.json.error, /device_flow_disabled/);
 	const r = (await call("/auth/finish", { body: { agree_cc0: true, device_code: s.device_code } })).json;
 	assert.equal(r.handle, "octo");
 	assert.equal((await call("/api/me", { token: r.token })).json.handle, "octo");

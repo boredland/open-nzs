@@ -2,6 +2,7 @@
 name = "kartei"
 version = "0.1.0"
 description = "Volunteer client for the distributed NSDAP card index project"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["pillow", "opencv-python-headless", "numpy", "pypdfium2", "openai>=2,<3"]
 
