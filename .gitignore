@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.wrangler/
+.env
+.dev.vars
+/data/
+# human labels for hidden test cards must never be published
+/gold/
+/training/

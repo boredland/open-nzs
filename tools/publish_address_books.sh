@@ -1,0 +1,19 @@
+#!/bin/sh
+# Commit and push finished address book texts to the `address-books` branch.
+# Usage: tools/publish_address_books.sh data/address-books-branch
+set -e
+cd "$1"
+[ "$(git branch --show-current)" = address-books ] || { echo "not the address-books branch"; exit 1; }
+rm -f index.tmp
+big=$(find . -name '*.txt' -size +95M)
+[ -z "$big" ] || { echo "too large for GitHub: $big"; exit 1; }
+other=$(find . -type f ! -path './.git*' ! -name '*.txt' ! -name index.csv ! -name README.md)
+[ -z "$other" ] || { echo "only text may be published: $other"; exit 1; }
+git add -A
+git diff --cached --quiet && { echo "nothing new"; exit 0; }
+n=$(($(wc -l < index.csv) - 1))
+git commit -qm "Address book texts: $n books
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+git push -q -u origin address-books
+echo "pushed: $n books"

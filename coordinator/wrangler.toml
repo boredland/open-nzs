@@ -1,0 +1,25 @@
+name = "nazis-verteilen"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Secrets never go in this file. Set them with `wrangler secret put`,
+# or in .dev.vars (git-ignored) for local use:
+#   ADMIN_TOKEN        used by the judge
+#   GITHUB_CLIENT_ID   GitHub OAuth app with device flow enabled
+#   DEV_LOGIN=1        local only: sign in without GitHub
+
+# The public pages. Everything else goes to the Worker.
+[assets]
+directory = "../website/public"
+
+[[r2_buckets]]
+binding = "RESULTS"
+bucket_name = "open-nzs-results"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

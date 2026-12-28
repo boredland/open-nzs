@@ -1,0 +1,137 @@
+# Address books as supporting evidence
+
+`catalog/address_books.csv` lists 11,834 online address books from
+[GenWiki](https://wiki.genealogy.net/Kategorie:Online-Adressbuch), 2,353 of them from
+1925-1945 and 835 more from 1946-1965. Rebuild it with `tools/find_address_books.py`. Books that
+GenWiki does not list, or lists with a dead or unusable link, are in
+`catalog/address_books_extra.csv`, which is kept by hand and never rebuilt.
+
+`tools/fetch_address_books.py` reads both lists and downloads what sites offer and their robots.txt
+allows. `tools/address_book_text.py` turns the downloads into text.
+
+| Site | Region | What we take |
+|---|---|---|
+| Martin-Opitz-Bibliothek | Silesia, East Prussia, Pomerania, Sudetenland | OCR text by page |
+| WLB Stuttgart, GWLB Hannover | Stuttgart; Hannover, Hildesheim, Einbeck, Stade | OCR text by page |
+| Goobi sites (ZLB Berlin, Kassel, Kiel, Saarland, HU Berlin and others) | | OCR text in one file |
+| Silesian, Opole and Koszalin digital libraries | Silesia, Pomerania | PDF |
+| SLUB Dresden, UB Freiburg, archives of Göttingen and Brno | Saxony, Baden, Göttingen, Brno | PDF |
+| Internet Archive | Danzig, Königsberg, Stettin, Stolp, Breslau, Elbing, Schwäbisch Gmünd | PDF |
+| Duisburg, ULB Darmstadt, Wroclaw University, Liberec, Karlovy Vary | | page scans |
+| opus4.kobv.de (Brandenburg state library) | Potsdam, Cottbus, Frankfurt (Oder) and districts | PDF, not published |
+
+Books that a person downloads in the browser, for example Wien, Frankfurt and Karlsruhe 1938, go into
+`data/address_books/von-hand/`. They are read first.
+
+Many PDFs carry a text layer in which Fraktur was read as roman type ("ftrafee"). Such pages are
+read again with Tesseract.
+
+The Brandenburg library marks its books "in copyright". Their text stays on this computer:
+`tools/address_book_text.py data/address_books data/address_book_text_private --private`.
+
+**Left alone** (checked in December 2026):
+
+- *Bot check:* DigiBib, Wien (Lehmann), Frankfurt, Hamburg, Bremen, Bonn and Aachen, Mannheim, Karlsruhe,
+  Heidelberg, Münster, Halle, Rostock, Braunschweig, Detmold, Calw, dilibri (Koblenz, Kaiserslautern),
+  zeitpunkt.nrw, Greifswald (scans of Stettin), Strasbourg, Deutsche Digitale Bibliothek, Litoměřice,
+  and the digital libraries of Danzig, Elbing, Thorn, Hirschberg, Grünberg, Posen, Stettin and
+  Lower Silesia.
+- *robots.txt forbids the files:* ThULB Jena (Erfurt, Weimar, Gera and others), Deutsches Museum, Heilbronn,
+  Bielefeld, Fulda, Paderborn, Olpe, Wiesbaden (scans and PDFs).
+- *Not reachable from here:* Düsseldorf, Köln, Lübeck. Worth another try.
+
+Only text is published (branch `address-books`), never page images. DigiBib (CompGen) has the
+most books but no text, and a bot check guards its page images, so we do not fetch from it.
+
+## What a match may do
+
+- **Settle a tie.** If readers disagree between Zwarg and Zwang, and the 1935 Halle book
+  lists "Zwarg, Erich, Maler, Friedrichstr. 25", that supports Zwarg.
+- **Order the work.** Values without any support are read again sooner.
+- **Check places.** Streets and local groups can be compared with real street names.
+
+Books from after 1945 count too: many people stayed at the same address, and far fewer
+books survive from 1940-45. Search every year, then weigh the distance. A match within a
+few years of the card is stronger than one from 1955. The same rare name in the same
+street stays strong at any distance; name and town alone get weaker, since the war and
+expulsion moved millions. For places that were no longer German after 1945, only
+earlier books help. Street names were often changed in 1945 (Adolf-Hitler-Straße), so a
+different street name is not evidence against a match.
+
+## What it may not do
+
+- **Never replace what the card says.** We transcribe cards. A match is stored beside the
+  value as evidence, with book, year and page.
+- **Never count as a reading.** Only people and models that looked at the card do.
+- **Never count a missing entry against a card.** Books mostly list heads of household, so
+  women, young people and lodgers are often absent, and many places had no book.
+- **Rate common names low.** "Müller, Karl, Berlin" matches somebody in any book. Weight a
+  match by how rare it is: name plus street plus occupation is strong, name alone is weak.
+
+## First trial (27 December 2026)
+
+Cards from our 304 test images with an address in a town for which we had a usable book of
+1930-45: only 6 people. Each was looked up by similar surname, first name, street and house
+number, then compared with the card itself.
+
+| Outcome | People |
+|---|---|
+| Name, street and number all match; for one it settled a disputed surname, for another swapped names | 3 |
+| Found by eye: same name and trade, but another house number or street | 2 |
+| Not found | 1 |
+
+- **For one of the two found by eye, both models had misread the street,** and only the book
+  shows the right one. So search by name first, and never require the street to match.
+- **Chance matches:** the same names at random real addresses matched with first name in 9 of
+  5,160 tries (0.2%), and by similar surname alone in 307 (6%). Only the full match is evidence.
+- **Berlin:** of about a dozen people, the 1925 and 1926 books confirmed none in full; for one,
+  a namesake lived at the same address. The books are too early and the text too poor.
+- **Badly read books still help:** one match came from a book with misread Fraktur, because the
+  comparison tolerates wrong letters.
+
+Six people are far too few for a rate. Repeat this with more cards before anything relies on it.
+
+## Second trial (27 December 2026)
+
+2,000 random images (2,458 people) read by GLM-5.3-Flash and Qwen4 35B, looked up by name first
+in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in Berlin.
+
+| Best match | People | Same search with shuffled surnames |
+|---|---|---|
+| Name, street and number | 19 | 1.5 |
+| Name and street | 14 | 9.0 |
+| Name and trade | 13 | 7.0 |
+
+- **Judged by eye, 22 of the 133 (17%) are the right person or household:** 14 of the 19 full
+  matches and 8 of the 27 weaker ones. The wrong full matches were mostly common names, or a
+  first name found in a street name ("Friedrich" in "Friedrichstraße").
+- **Disputed surnames:** the two models disagreed on 67 of the 133. For 8 of these a match looked
+  right, and the card agreed with the book all 8 times. In 2 of the 8, both models were wrong.
+- **So:** a full match may support one reading of a disputed surname, after excluding common
+  names and first names inside street names. Weaker matches are only hints for a person.
+- **The later Berlin books matter most.** In the first trial 1925 and 1926 confirmed nobody there.
+- The eye check was done by the assistant (Claude) that wrote the search, not by an independent person.
+
+## In the judge
+
+`kartei books` turns the texts into one local file (107 books: 31 million entries, 3 GB).
+
+- `kartei judge --books FILE` looks up disputed surnames. If exactly one of the surnames that
+  were read has a full match (first name, street, house number) and is not common in that book,
+  the field gets the status `supported`, with the book, year and image as evidence. The frame
+  then needs no further reader, provided the other main fields agree. All other matches are
+  stored as `hints` and decide nothing.
+- `kartei label --books FILE` shows matches on training cards, never on test cards, because
+  they would give the surname away.
+
+Measured on 2,295 frames read by two models: 7 of about 1,190 disputed surnames were backed, all
+7 matching the card. With surnames swapped at random there were 0 matches in 1,660 tries. Only 2
+more frames were finished, since other main fields were often disputed too. The rules were tuned
+on mostly the same cards, so check them again on new ones.
+
+## Order of work
+
+1. Structured entries already typed by volunteers (CompGen, about 14 million). Ask CompGen
+   for a data export and its terms; do not scrape the site.
+2. Books with downloadable full text, such as Berlin (ZLB, public domain).
+3. Books with scans only: a later volunteer task, using the same coordinator.

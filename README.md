@@ -1,0 +1,208 @@
+# open-nzs
+
+A volunteer effort to improve the open transcription of the NSDAP membership
+card index (NARA microfilm A3340, about 5,440 reels and 16 million frames) and to
+publish it as open data and searchable DjVu files.
+
+**Take part: https://nazis-verteilen.boredland.workers.dev**
+
+Status: just starting. One test reel is read, more follow.
+
+## Idea
+
+- Volunteers take small tasks: preparing scans, reading cards with a local model,
+  an API key or a coding agent, or building DjVu files.
+- Nobody sees earlier readings. A value counts as agreed only when independent
+  readers, using different model families, arrive at it separately.
+- [Kern & Vanberg's CC0 dataset](https://doi.org/10.7910/DVN/POLB8B) serves as one
+  of those readings.
+- Implausible values are flagged for another reading, never deleted. Example: a
+  birth year after 1927 (under 18 in 1945) is probably a misread digit.
+
+## Layout
+
+- `client/`: Python package `kartei`: scan access, cropping, frame classification,
+  field comparison rules, card reader
+- `coordinator/`: Cloudflare Worker that hands out work and collects results
+- `catalog/reels.csv`: all 5,443 known reels
+- `catalog/address_books.csv`, `catalog/address_books_extra.csv`: online address books, for checking names and places
+  (rules in `docs/address-books.md`)
+- `tools/`: maintenance scripts
+- `website/`: the public pages: start page with progress, and the page for reading cards in the browser
+- `docs/grounding.md`: which other evidence may settle disagreements, and how
+- `docs/model.md`: plan for training and releasing a small card-reading model
+
+## Development
+
+```bash
+cd client
+uv sync
+uv run pytest -n auto
+```
+
+### Run the whole thing locally
+
+```bash
+cd coordinator && npm install
+printf 'ADMIN_TOKEN=%s\nDEV_LOGIN=1\n' "$(openssl rand -hex 24)" > .dev.vars
+npm run dev                      # http://127.0.0.1:8790, test accounts without GitHub
+npm test                         # in another terminal
+
+cd ../client
+export KARTEI_ADMIN_TOKEN=...    # the same token
+uv run kartei judge --server http://127.0.0.1:8790 --add-reels A3340-MFKL-H0165 --push-gold --folder ../gold
+
+# as a volunteer, in another terminal
+uv run kartei login --server http://127.0.0.1:8790 --agree-cc0 --dev anna
+uv run kartei run prep --once
+uv run kartei run read --once --backend local --model <vision model>
+```
+
+A second volunteer needs another account and another kind of model; set `KARTEI_CONFIG`
+to a different file for each. Never set `DEV_LOGIN` on a public server: it lets anyone
+sign in under any name.
+
+### Read some cards
+
+```bash
+# local server (llama.cpp, vLLM, Ollama)
+uv run kartei read A3340-MFOK-Z0097 200-216 --model <vision model>
+
+# Doubleword, 24-hour batch prices, through autobatcher
+export DOUBLEWORD_API_KEY=...
+uv run --extra doubleword kartei read A3340-MFOK-Z0097 200-216 \
+  --backend doubleword --model Qwen/Qwen4-35B-A3B-FP8
+```
+
+Add `--dry-run` to prepare the images without sending anything. Keep a batch run
+open until it finishes: results still in flight are lost if it stops.
+
+### Typed and handwritten cards
+
+Preparing a reel also rates every card front from 0 (typed) to 1 (handwritten). From 0.2
+an image counts as handwritten, so a typed card with one handwritten entry usually does
+too. Work groups never mix the two:
+
+- **Typed:** any accepted model may read them.
+- **Handwritten:** strong models (`client/src/kartei/strong.json`) get them first. Weaker
+  ones only get those that need more than two readings.
+
+On 259 test images, 2 of 160 handwritten ones were rated typed, and 13 of 99 typed ones
+handwritten. The limit was chosen on these same images, and a model supplied the
+typed/handwritten labels, so expect somewhat worse results on new reels. To retrain,
+see `tools/train_script.py`.
+
+### Use spare Claude plan capacity
+
+```bash
+uv run kartei run read --backend claude --model claude-opus-5-6 --max-cards 50
+```
+
+This runs your own, unmodified Claude Code once per card image, without tools, settings
+or access to files. Disputed cards come first. It stops at `--max-cards` or when your
+plan's limit comes near, and uses the same limits as your normal work.
+
+- Start it yourself for a limited number of cards. Anthropic's plan limits assume
+  [ordinary, individual usage](https://code.claude.com/docs/en/legal-and-compliance), so do
+  not leave it running around the clock, and never share an account.
+- If Claude Code is set up with an API key, the command refuses to run, because cards
+  could then cost money. `--allow-api-key` overrides this.
+
+### Check cards by hand
+
+```bash
+cd client
+uv run kartei sample --reels ../catalog/reels.csv --count 300 --folder ../gold
+uv run kartei label --folder ../gold     # opens the page in your browser
+uv run kartei score --folder ../gold     # accuracy of each model, per field
+```
+
+`gold/` holds hidden test cards: never commit or train on it. The page shows no model
+suggestions for name, birth date and member number, so those scores stay fair. For training data, use a
+second folder: `kartei sample --purpose train --avoid ../gold --folder ../training ...`,
+then `kartei export-training`.
+
+### The public review page
+
+Images that still have open fields after all readings go to `/review/`, where signed-in people answer one
+question at a time. The judge puts them there and collects the answers:
+
+```bash
+export KARTEI_ADMIN_TOKEN=...
+uv run --extra books kartei judge --server ... --folder ../gold --books ../data/books.sqlite \
+  --review ../data/review-online --trusted NAME
+```
+
+An answer counts once two people have given the same one; if they differ, another person is asked, up to
+five. People named after `--trusted` decide alone. Reels with test cards never appear there. Questions and
+answers are kept in the `--review` folder in the same form as for `kartei review` below.
+
+### Deploy
+
+```bash
+cd coordinator
+npx wrangler r2 bucket create open-nzs-results   # once
+npx wrangler secret put ADMIN_TOKEN              # once; the judge uses the same value
+npx wrangler secret put GITHUB_CLIENT_ID         # from a GitHub OAuth app with device flow enabled
+npx wrangler deploy                              # pages and coordinator together
+```
+
+Until `GITHUB_CLIENT_ID` is set, visitors can look at cards but not sign in.
+
+### Use address books as evidence
+
+```bash
+git worktree add ../data/address-books-branch address-books
+uv run --extra books kartei books --texts ../data/address-books-branch --out ../data/books.sqlite
+uv run --extra books kartei judge --server ... --books ../data/books.sqlite
+uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
+```
+
+### Settling the fields on which models disagree
+
+`kartei review` asks only for the open main fields (surname, first name, birth date, member
+number), one at a time, with the card enlarged and the values that were read to choose from:
+
+```bash
+uv run --extra books kartei review-build --folder ../data/review --test ../gold \
+  --readings ../data/film/readings.jsonl --images ../data/film/images --books ../data/books.sqlite
+uv run kartei review --folder ../data/review     # opens the page in your browser
+```
+
+Keys: `1`-`9` choose a value, `E` type another, `U` unreadable, `0` nothing written there,
+`B` back, `N` next without an answer (that question comes again at the end). To correct a mistake on any other image, finished ones included, type its number
+under "Open image" and click the wrong field below the card. Each answer is saved at once in `answers/`, together with the values that were
+shown, so it can be used for training. Reels with test cards are refused, because suggestions
+for these fields are shown.
+
+To hand the answers to the coordinator (needs `KARTEI_ADMIN_TOKEN`), as often as you like:
+
+```bash
+uv run --extra books kartei review-submit --server ... --by NAME --folder ../data/review --books ../data/books.sqlite
+```
+
+Only images with every question answered are sent. Fields are marked `checked` with that name, or
+`unreadable`. Images that the coordinator had already finished are corrected. If you change an
+answer later, hand the answers in again: only what changed is sent. Finished images of a reel can
+be corrected once its final check is done.
+
+Every answer also makes the order on film clearer. Waiting images that this decides are finished
+by the same command, without a person.
+
+Afterwards, run `review-build` again with `--server ...`. The page then asks exactly what the
+coordinator still has open, plus the few finished images whose readings no longer clearly agree.
+Answers stay, and an image you have started gets any question that was missing.
+
+A stronger model can take over some of the questions: put its readings of the open images into
+`arbiter.jsonl` in the review folder. Rules and results: "A stronger model as arbiter" in
+`docs/grounding.md`.
+
+To turn the answers into training data, alone or together with fully checked cards:
+
+```bash
+uv run kartei export-training ../training ../data/review --test ../gold --out ../data/training-export
+```
+
+What a match may and may not decide: `docs/address-books.md`.
+
+Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).
