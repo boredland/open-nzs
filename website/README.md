@@ -10,4 +10,5 @@ cf deploy public
 ```
 
 The app name comes from `package.json`. When the project opens, update the "Not open yet" note
-and the `SERVER` address in `public/index.html`.
+and the `SERVER` address. Every change belongs in both languages: `public/index.html`
+(English) and `public/de/index.html` (German).
