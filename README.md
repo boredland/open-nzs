@@ -163,6 +163,10 @@ Afterwards, run `review-build` again with `--server ...`. The page then asks exa
 coordinator still has open, plus the few finished images whose readings no longer clearly agree.
 Answers stay, and an image you have started gets any question that was missing.
 
+A stronger model can take over some of the questions: put its readings of the open images into
+`arbiter.jsonl` in the review folder. Rules and results: "A stronger model as arbiter" in
+`docs/grounding.md`.
+
 To turn the answers into training data, alone or together with fully checked cards:
 
 ```bash

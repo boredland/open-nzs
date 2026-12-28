@@ -194,7 +194,7 @@ def submit_review(args) -> None:
     r = review.submit(admin_api(args), args.folder, args.by, open_books(args))
     print("{answered} images answered in full, {settled} settled now, {corrected} finished ones confirmed or corrected".format(**r))
     if r["alone"]:
-        print(f"{r['alone']} more finished without a person: the order on film decides them now")
+        print(f"{r['alone']} more finished without a person: {r['arbitrated']} by the arbiter, the others by the order on film")
     if r["partly"]:
         print(f"{r['partly']} not sent: some of their questions are still open")
     if r["do_not_fit"]:

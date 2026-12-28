@@ -24,7 +24,49 @@ from . import gold, judge
 from .fields import CORE, flags, normalise
 from .order import Film
 
-SETTLED = ("agreed", "supported")
+SETTLED = ("agreed", "supported", "arbitrated")
+# The arbiter was wrong too often on member numbers, mostly where stamps overlap.
+ARBITRATED = ("nachname", "vorname", "geb_datum")
+
+
+class Arbiter:
+    """A stronger model that read the open frames blind (`arbiter.jsonl` in the review folder).
+
+    It settles a disputed field only if it reads what another reader read as well. A surname must
+    also fit its place on film, and a birth date must be plausible. All else is left to a person."""
+
+    def __init__(self, folder: Path):
+        path = folder / "arbiter.jsonl"
+        rows = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+        self.rows = {(r["reel"], r["frame"]): r for r in rows if "cards" in r}
+
+    def decide(self, reel: str, results: dict[int, dict], film: Film) -> dict[int, dict]:
+        return {n: self._frame(self.rows[reel, n], n, r, film) if (reel, n) in self.rows and not r["agreed"] else r
+                for n, r in results.items()}
+
+    @staticmethod
+    def _frame(own: dict, n: int, result: dict, film: Film) -> dict:
+        if len(own["cards"]) != len(result["cards"]):
+            return result
+        # Pair with what most readers saw, in case the two cards were read in another order.
+        seen = [{f: max(v, key=v.count) for f, c in card.items()
+                 if (v := [x for x in c["readings"].values() if x])} for card in result["cards"]]
+        cards = []
+        for card, (_, mine) in zip(result["cards"], gold.pair_cards(seen, own["cards"])):
+            card = dict(card)
+            for f in ARBITRATED:
+                value = mine.get(f) or ""
+                if f not in card or card[f]["status"] in SETTLED or not value or "[unclear]" in value:
+                    continue
+                others = {normalise(f, v) for v in card[f]["readings"].values() if v and "[unclear]" not in v}
+                if normalise(f, value) not in others - {None} or flags({f: value}):
+                    continue
+                if f == "nachname" and film.fits(n, value) is False:
+                    continue
+                card[f] = card[f] | {"status": "arbitrated", "value": value.strip(), "by": own["model"]}
+            cards.append(card)
+        agreed = all(c.get(f, {}).get("status", "agreed") in SETTLED for c in cards for f in CORE)
+        return {"agreed": agreed, "cards": cards}
 
 
 def choices(readings: dict, seed: str) -> list[str]:
@@ -66,7 +108,7 @@ def questions(frame: str, result: dict) -> list[dict]:
             if f not in card:
                 continue
             c = card[f]
-            fields[f] = {"open": c["status"] not in SETTLED, "value": c["value"],
+            fields[f] = {"open": c["status"] not in SETTLED, "value": c["value"], **({"by": c["by"]} if c["status"] == "arbitrated" else {}),
                          "choices": choices({(u, f): v for u, v in c["readings"].items()}, f"{frame}{i}{f}")}
         film = card.get("nachname", {}).get("film")
         cards.append({"fields": fields} | ({"film": [film["after"]["surname"], film["before"]["surname"]]} if film else {}))
@@ -88,13 +130,13 @@ def add_choices(result: dict, more: dict) -> dict:
     return result | {"cards": cards}
 
 
-def on_coordinator(api, reel: str, frames: list[int], books) -> tuple[Film, dict[int, dict], set[int]]:
+def on_coordinator(api, reel: str, frames: list[int], books, arbiter: Arbiter) -> tuple[Film, dict[int, dict], set[int]]:
     """Surnames, comparisons and waiting frames of a reel as the coordinator has them now."""
     film, cache, results = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True), {}, {}
     waiting = api(f"/admin/people/{reel}")
     for group in waiting + api(f"/admin/closed/{reel}", {"frames": frames}):
         numbers, readings = judge.fetch(api, group, cache)
-        results |= judge.compare(numbers, readings, books, film)
+        results |= arbiter.decide(reel, judge.compare(numbers, readings, books, film), film)
     return film, results, {f["frame"] for g in waiting for f in g["frames"]}
 
 
@@ -137,7 +179,7 @@ def build(folder: Path, readings: list[Path], images: Path, test: Path, books=No
         film = Film(judge.surnames(judge.compare(numbers, seen)), True)
         results = {f"{reel}-{n:05d}": (n, r) for n, r in judge.compare(numbers, seen, books, film).items() if r["cards"]}
         if api:
-            film, there, waiting = on_coordinator(api, reel, numbers, books)
+            film, there, waiting = on_coordinator(api, reel, numbers, books, Arbiter(folder))
             for name, (n, mine) in list(results.items()):
                 if n in there:
                     results[name] = n, add_choices(there[n], mine)
@@ -235,9 +277,12 @@ def training_rows(folder: Path):
                  for key, given in answers["fields"].items() for i, f in [key.split(".")]
                  if int(i) not in answers["no_card"]
                  for shown in given["shown"] if normalise(f, shown) != normalise(f, given["value"])]
+        # What only the arbiter decided is not sure enough to learn from.
+        unsure = {f for i, c in enumerate(row["cards"]) if i not in answers["no_card"] for f, q in c["fields"].items()
+                  if "by" in q and f"{i}.{f}" not in answers["fields"]}
         yield {"image": str((folder / "images" / f"{name}.png").resolve()), "reel": row["reel"], "frame": row["frame"],
-               "by": "", "fields": list(CORE), "corrections": fixes,
-               "answer": {"cards": [{f: v for f, (v, _) in c.items() if v} for c in cards if c]}}
+               "by": "", "fields": [f for f in CORE if f not in unsure], "corrections": fixes,
+               "answer": {"cards": [{f: v for f, (v, _) in c.items() if v and f not in unsure} for c in cards if c]}}
 
 
 def overlay(result: dict, row: dict, answers: dict, by: str) -> dict | None:
@@ -284,9 +329,11 @@ def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
             partly += 1
         else:
             ready[r["reel"]][r["frame"]] = name
-    count = {"answered": sum(map(len, ready.values())), "partly": partly, "settled": 0, "alone": 0, "corrected": 0, "do_not_fit": 0}
+    count = {"answered": sum(map(len, ready.values())), "partly": partly, "settled": 0, "alone": 0, "arbitrated": 0, "corrected": 0, "do_not_fit": 0}
     cache: dict = {}
-    for reel, frames in sorted(ready.items()):
+    arbiter = Arbiter(folder)
+    for reel in sorted({r["reel"] for r in store.rows.values()}):
+        frames = ready.get(reel, {})
         film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
         versions = {n: hashlib.sha256(json.dumps(answers[name], sort_keys=True).encode()).hexdigest()[:16]
                     for n, name in frames.items()}
@@ -298,7 +345,7 @@ def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
             if not todo:
                 continue
             numbers, readings = judge.fetch(api, group, cache)
-            compared = judge.compare(sorted(todo), readings, books, film)
+            compared = arbiter.decide(reel, judge.compare(sorted(todo), readings, books, film), film)
             closed = {n: frame for n, result in compared.items()
                       if (frame := overlay(result, store.rows[frames[n]], answers[frames[n]], by))}
             count["do_not_fit"] += len(todo) - len(closed)
@@ -315,12 +362,14 @@ def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
         film = Film([tuple(x) for x in api(f"/admin/names/{reel}")], True)
         for group in api(f"/admin/people/{reel}"):
             numbers, readings = judge.fetch(api, group, cache)
-            good = {n: r for n, r in judge.compare(numbers, readings, books, film).items()
+            good = {n: r for n, r in arbiter.decide(reel, judge.compare(numbers, readings, books, film), film).items()
                     if r["agreed"] and f"{reel}-{n:05d}" not in started}
             if good:
                 api(f"/admin/settle/{group['id']}", {"open": [n for n in numbers if n not in good], "final": True,
                     "names": judge.surnames(good), "result": {"reel": reel, "frames": good}})
                 count["alone"] += len(good)
+                count["arbitrated"] += sum(any(f["status"] == "arbitrated" for c in r["cards"] for f in c.values())
+                                           for r in good.values())
     return count
 
 

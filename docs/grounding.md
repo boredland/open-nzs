@@ -198,6 +198,33 @@ been settled already, two frames were still open, and two had been finished with
 which was tried on a copy of the reel. Readers with
 `read-2` report both numbers, so new reels need no such check.
 
+### A stronger model as arbiter
+
+On the 441 frames still open, all four readers count the same, but they are not equally good. Where a
+person settled a field, Sonnet had been right in 48 of 70, and Kimi, Qwen and GLM in about 15%.
+
+Claude Fable read 88 frames blind that a person had already answered (0.37 million tokens, 97
+seconds). Alone it matched the person in 61 of 88 fields, no better than Sonnet. As an arbiter:
+
+| Rule | Settled | Same as the person |
+|---|---|---|
+| Fable reads what another reader read | 65 | 52 |
+| and a surname fits its place on film | 58 | 50 |
+| and no member numbers | 48 | 43 |
+
+The last rule is used. In the five cases that differ, the card clearly supports Fable once and
+probably three more times; one date is hidden by a stamp. This second look was not blind.
+
+Fable then read the 338 open frames that no person had answered (1.42 million tokens, six minutes).
+The rule settled 286 fields and finished 177 frames. Of 36 of these fields, read before looking at
+Fable's value, 33 were right and three could not be decided from the image.
+
+- Such a field gets the status `arbitrated` and the name of the model. It is less sure than
+  `agreed`, and is not used as training data or as a neighbour on film.
+- Implausible birth dates still go to a person.
+- Fable and Sonnet are from the same family and may share mistakes, so an arbiter never counts
+  as an independent reading.
+
 ## Web search
 
 - **Not for people.** A search can find the Kern & Vanberg transcription of the same card,

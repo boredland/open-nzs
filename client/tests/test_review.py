@@ -145,13 +145,13 @@ def test_answers_go_to_the_coordinator(folder):
     store, api = review.Store(folder / "review"), Coordinator(folder)
     assert review.submit(api, folder / "review", "me")["settled"] == 0 and not api.settled
     store.save(ID, {"card": 0, "field": "vorname", "value": "Erich"})
-    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 1, "alone": 0, "corrected": 0, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 1, "alone": 0, "arbitrated": 0, "corrected": 0, "do_not_fit": 0}
     (path, body), = api.settled
     card, = body["result"]["frames"][10]["cards"]
     assert path == "/admin/settle/t" and body["open"] == [12] and body["names"] == [(10, "Zwarg")] and body["checked"][0][0] == 10
     assert card["vorname"]["status"] == "checked" and card["vorname"]["by"] == "me"
     assert card["nachname"]["status"] == "agreed"
-    again = {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "corrected": 0, "do_not_fit": 0}
+    again = {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "arbitrated": 0, "corrected": 0, "do_not_fit": 0}
     assert review.submit(api, folder / "review", "me") == again and len(api.settled) == 1  # nothing twice
     store.save(ID, {"card": 0, "field": "vorname", "value": "Emil"})  # changed their mind
     assert review.submit(api, folder / "review", "me") == again | {"corrected": 1}
@@ -162,7 +162,7 @@ def test_finished_frames_can_be_corrected(folder):
     build(folder)
     store, api = review.Store(folder / "review"), Coordinator(folder)
     store.save(f"{REEL}-00011", {"card": 0, "field": "nachname", "value": "Zwang"})
-    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "corrected": 1, "do_not_fit": 0}
+    assert review.submit(api, folder / "review", "me") == {"answered": 1, "partly": 0, "settled": 0, "alone": 0, "arbitrated": 0, "corrected": 1, "do_not_fit": 0}
     (path, body), = api.settled
     assert path == "/admin/correct/t" and body["names"] == [(11, "Zwang")]
     assert body["result"]["frames"][11]["cards"][0]["nachname"]["value"] == "Zwang"
@@ -221,3 +221,56 @@ def test_what_needs_no_person_is_finished(folder):
     counts = review.submit(api, folder / "review", "me")
     assert counts["settled"] == 1 and counts["alone"] == 1 and api.waiting == [12]
     assert api.settled[-1][1]["final"] and set(api.settled[-1][1]["result"]["frames"]) == {11}
+
+
+def arbitrate(folder, api, **own):
+    (folder / "review" / "arbiter.jsonl").write_text("\n".join(json.dumps(
+        {"reel": REEL, "frame": n, "model": "strong", "cards": [A | own]}) for n in (10, 12)))
+    review.build(folder / "review", [folder / "readings.jsonl"], folder / "png", folder / "gold", api=api)
+    row = next(r for r in json.loads((folder / "review" / "review.json").read_text()) if r["id"] == ID)
+    return {f for f, q in row["cards"][0]["fields"].items() if q["open"]}
+
+
+def test_arbiter_settles_what_another_reader_saw(folder):
+    build(folder)
+    api = Coordinator(folder)
+    assert arbitrate(folder, api, vorname="Egon") == {"vorname"}  # nobody else read that
+    assert arbitrate(folder, api, vorname="[unclear]") == {"vorname"}
+    assert arbitrate(folder, api, vorname="Emil") == set()
+    counts = review.submit(api, folder / "review", "me")
+    assert counts["alone"] == counts["arbitrated"] == 1 and api.waiting == [12]
+    (_, body), = api.settled
+    card, = body["result"]["frames"][10]["cards"]
+    assert card["vorname"]["status"] == "arbitrated" and card["vorname"]["value"] == "Emil" and card["vorname"]["by"] == "strong"
+
+
+def test_arbiter_leaves_numbers_places_and_odd_dates_to_a_person(folder):
+    build(folder)
+    api = Coordinator(folder)
+    first = {"glm": "2679094", "qwen": "2679095"}
+    for r in api.rows:
+        r["cards"] = [A | {"nsdap_mitgl_nr": first.get(r["family"], "[unclear]")}]
+    assert arbitrate(folder, api) == {"nsdap_mitgl_nr"}
+    for r in api.rows:
+        r["cards"] = [A | {"geb_datum": {"glm": "14.4.02", "qwen": "14.4.42"}.get(r["family"], "[unclear]")}]
+    assert arbitrate(folder, api, geb_datum="14.4.42") == {"geb_datum"}
+    for r in api.rows:
+        r["cards"] = [A | {"nachname": {"glm": "Zwarg", "qwen": "Zworg"}.get(r["family"], "[unclear]")}]
+    assert arbitrate(folder, api, nachname="Zworg") == set()  # no neighbours known
+    film = review.Film([(n, "Zwarg") for n in (*range(1, 10), *range(11, 20))], True)
+    result = {10: {"agreed": False, "cards": [{"nachname": {"status": "disputed", "value": None, "readings": {"a": "Zwarg", "b": "Bauer"}}}]}}
+    arbiter = review.Arbiter(folder / "review")
+    arbiter.rows[REEL, 10]["cards"] = [{"nachname": "Bauer"}]
+    assert not arbiter.decide(REEL, result, film)[10]["agreed"]
+    arbiter.rows[REEL, 10]["cards"] = [{"nachname": "Zwarg"}]
+    assert arbiter.decide(REEL, result, film)[10]["agreed"]
+
+
+def test_nothing_is_learned_from_the_arbiter(folder):
+    build(folder)
+    api = Coordinator(folder)
+    arbitrate(folder, api, vorname="Emil")
+    review.Store(folder / "review").save(ID, {"card": 0, "field": "nachname", "value": "Zwang"})
+    row, = review.training_rows(folder / "review")
+    assert "vorname" not in row["fields"] and "vorname" not in row["answer"]["cards"][0]
+    assert row["answer"]["cards"][0]["nachname"] == "Zwang"
