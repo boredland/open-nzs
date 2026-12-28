@@ -9,13 +9,22 @@ conclusions about anyone.
 
 ## Sources
 
-Entries of two archives, from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/)
+Entries of six collections, from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/)
 (API version 2, metadata CC0):
 
 | Archive | Entries (December 2026) | What they give |
 |---|---|---|
 | Landesarchiv Nordrhein-Westfalen | about 1.1 million, many with scans | name, birth date, occupation |
 | Landesarchiv Baden-Württemberg | about 0.9 million, some with scans | name, birth date, often home, birthplace, occupation |
+| Landesarchiv Schleswig-Holstein | about 20,000, naming about 100,000 people | name, birth date |
+| Brandenburgisches Landeshauptarchiv | about 22,000, naming about 35,000 people | name, birth date |
+| Landesarchiv Berlin | about 3,000, naming about 3,000 people | name, birth date |
+| Bundesarchiv, R 9361-V | about 155,000, most with name and birth date | files of the Reichskulturkammer |
+
+Many files of Schleswig-Holstein and Brandenburg, and some of Berlin, are about several people. The link then says so.
+
+**The Reichskulturkammer files are not denazification files.** Artists, writers, musicians and journalists had to
+be members of this chamber to work. Such a link is shown separately and has its own column in the public data.
 
 The archives leave out people born too recently. Hesse has files in Arcinsys, but offers no list to download.
 We fetch the whole lists and compare them here, so no names from the cards are sent anywhere.
