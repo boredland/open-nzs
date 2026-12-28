@@ -22,6 +22,7 @@ import gzip
 import html
 import json
 import re
+import resource
 import shutil
 import threading
 import time
@@ -452,6 +453,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     a.folder.mkdir(parents=True, exist_ok=True)
+    # Books fetched page by page keep more than a thousand images open while the PDF is written.
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(65536, resource.getrlimit(resource.RLIMIT_NOFILE)[1]),) * 2)
     index = a.folder / "index.jsonl"
     past = [json.loads(line) for line in index.read_text().splitlines()] if index.exists() else []
     done = {r["key"] for r in past if r["final"]}
