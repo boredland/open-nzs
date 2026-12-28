@@ -1,7 +1,7 @@
 import script from "../../client/src/kartei/script.json";
 import { Hono } from "hono";
 import type { Env, FrameRef, Kind, User } from "./hub";
-import { fail } from "./hub";
+import { BACKUP, fail } from "./hub";
 import { getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { join } from "./pages";
@@ -49,6 +49,18 @@ let numbers: { at: number; stats: object } | undefined;
 app.get("/stats.json", async (c) => {
 	if (!numbers || c.env.DEV_LOGIN === "1" || Date.now() - numbers.at > 30_000) numbers = { at: Date.now(), stats: await hub(c.env).stats() };
 	return c.json({ ...numbers.stats, sign_in: Boolean(c.env.GITHUB_CLIENT_ID) || c.env.DEV_LOGIN === "1" });
+});
+
+const DOWNLOADS: Record<string, string> = {
+	"cards.csv": "text/csv; charset=utf-8", "cards.jsonl.gz": "application/gzip", "info.json": "application/json",
+};
+app.get("/data/:name", async (c) => {
+	const name = c.req.param("name");
+	const o = Object.hasOwn(DOWNLOADS, name) ? await c.env.RESULTS.get(`public/${name}`) : null;
+	if (!o) return c.notFound();
+	const headers = new Headers({ "Content-Type": DOWNLOADS[name], "Cache-Control": "public, max-age=300", ETag: o.httpEtag, "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" });
+	if (name !== "info.json") headers.set("Content-Disposition", `attachment; filename="nsdap-${name}"`);
+	return new Response(o.body, { headers });
 });
 
 const IMAGE = /^A3340-MF(KL|OK)-[A-Z0-9%]+-\d{5}$/;
@@ -236,12 +248,35 @@ app.post("/admin/review/:id/close", async (c) => {
 	return c.json({ ok: true });
 });
 
-app.post("/admin/restore", async (c) => c.json({ rows: await hub(c.env).restore((await body(c.req.raw, 25_000_000)).tables) }));
+app.get("/admin/tables", (c) => c.json(BACKUP));
+app.get("/admin/table/:name", async (c) => c.json(await hub(c.env).dump(c.req.param("name"), Math.max(0, Math.trunc(Number(c.req.query("offset"))) || 0))));
+
+/** Stored files, a page at a time. They are never overwritten, so a backup only needs the new ones. */
+app.get("/admin/files", async (c) => {
+	const l = await c.env.RESULTS.list({ cursor: c.req.query("cursor") || undefined });
+	return c.json({ files: l.objects.map((o) => [o.key, o.size]), cursor: l.truncated ? l.cursor : null });
+});
+app.get("/admin/file", async (c) => new Response(((await c.env.RESULTS.get(c.req.query("key") ?? "")) ?? fail(404, "no such file")).body));
+
+app.post("/admin/restore", async (c) => {
+	const b = await body(c.req.raw, 25_000_000);
+	if (!["begin", "rows", "end"].includes(b.step)) fail(400, "bad step");
+	return c.json({ rows: await hub(c.env).restore(b.step, b.table, b.rows) });
+});
+
+/** Results for everyone, made on the judge's machine. */
+app.post("/admin/publish/:name", async (c) => {
+	const name = c.req.param("name");
+	if (!Object.hasOwn(DOWNLOADS, name)) fail(400, "unknown file");
+	await c.env.RESULTS.put(`public/${name}`, c.req.raw.body ?? fail(400, "body missing"));
+	return c.json({ ok: true });
+});
 
 app.post("/admin/restore-file", async (c) => {
 	const b = await body(c.req.raw, 25_000_000);
-	if (!/^(submissions|compared)\/[\w-]+\.json$/.test(b.key ?? "") || typeof b.text !== "string") fail(400, "bad file");
-	const saved = await c.env.RESULTS.put(b.key, b.text, { onlyIf: new Headers({ "If-None-Match": "*" }) }); // never overwrites
+	const ok = /^((submissions|compared)\/[\w-]+\.json|review\/[\w%-]+\.jpg)$/.test(b.key ?? "") && typeof b.data === "string";
+	if (!ok) fail(400, "bad file");
+	const saved = await c.env.RESULTS.put(b.key, Uint8Array.from(atob(b.data), (x) => x.charCodeAt(0)), { onlyIf: new Headers({ "If-None-Match": "*" }) }); // never overwrites
 	return c.json({ saved: Boolean(saved) });
 });
 

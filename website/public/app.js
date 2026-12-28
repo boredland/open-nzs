@@ -20,3 +20,10 @@ fetch("/stats.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).t
 	$("contributors").hidden = !s.board.length;
 	$("numbers").hidden = false;
 }).catch(() => { $("offline").hidden = false; });
+
+fetch("/data/info.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((d) => {
+	$("cards").textContent = n(d.cards);
+	$("images").textContent = n(d.images);
+	$("made").textContent = new Date(`${d.made}T12:00`).toLocaleDateString(lang, { dateStyle: "long" });
+	$("download").hidden = false;
+}).catch(() => {});
