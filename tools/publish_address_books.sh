@@ -2,6 +2,7 @@
 # Commit and push finished address book texts to the `address-books` branch.
 # Usage: tools/publish_address_books.sh data/address-books-branch
 set -e
+tools=$(cd "$(dirname "$0")" && pwd)
 cd "$1"
 [ "$(git branch --show-current)" = address-books ] || { echo "not the address-books branch"; exit 1; }
 rm -f index.tmp
@@ -10,8 +11,9 @@ rm -f digital.zlb.de/34039536_*
 sed -i '/^digital\.zlb\.de\/34039536_/d' index.csv
 big=$(find . -name '*.txt' -size +95M)
 [ -z "$big" ] || { echo "too large for GitHub: $big"; exit 1; }
-other=$(find . -type f ! -path './.git*' ! -name '*.txt' ! -name index.csv ! -name README.md)
+other=$(find . -type f ! -path './.git*' ! -name '*.txt' ! -name index.csv ! -name places.csv ! -name README.md)
 [ -z "$other" ] || { echo "only text may be published: $other"; exit 1; }
+python3 -I "$tools/address_book_places.py" .
 git add -A
 n=$(($(wc -l < index.csv) - 1))
 git diff --cached --quiet || git commit -qm "Address book texts: $n books

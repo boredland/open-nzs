@@ -190,7 +190,8 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite
 uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
 ```
 
-The texts are also [one download](https://github.com/boredland/open-nzs/releases/tag/address-books); renew it with
+To find the books for one place, use [the address book page](https://nazis-verteilen.boredland.workers.dev/books/) or `places.csv` on
+that branch. The texts are also [one download](https://github.com/boredland/open-nzs/releases/tag/address-books); renew it with
 `tools/release_address_books.sh data/address-books-branch` after new books were pushed.
 
 ### Use a list of places as evidence
