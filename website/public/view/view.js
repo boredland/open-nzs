@@ -16,6 +16,7 @@ const T = {
 		mark: "Bookmark", copy: "Copy link", copied: "Copied", tiff: "Full scan (TIFF)", prev: "Previous image", next: "Next image", turn: "Turn", zin: "Zoom in", zout: "Zoom out", slide: "Position on the reel",
 		loading: "Loading …", failed: "The scan did not load: ", retry: "Click here to try again.", noreel: "There is no such reel.",
 		unread: "This image has not been read yet.", alone: (a) => a === "checked" ? "People decided this" : "Independent readers agree or further evidence decided", open: "not settled", unreadable: "unreadable", nothing: "nothing written there", empties: (n) => n === 1 ? "1 field where nothing was read" : `${n} fields where nothing was read`,
+		akte: "Denazification file, probably the same person", archive: { nrw: "State Archive of North Rhine-Westphalia", bw: "State Archive of Baden-Württemberg" }, scan: "with scan", noscan: "catalogue entry",
 		fix: "Correct", fixname: (f) => `Correct: ${f}`, fixwhat: "What does the card say?", fixhint: "Exactly as written. If something was struck out, the new entry counts. The card changes once a second person agrees.",
 		fixsave: "Suggest", fixunread: "Unreadable", fixnone: "Nothing written there", undecided: "correction suggested", same: "That is what it says already.", empty: "Type what the card says, or use one of the buttons.", notsaved: "Not saved: ",
 		warn: "A card records a party membership, not what a person did, and any reading can be wrong.",
@@ -34,6 +35,7 @@ const T = {
 		mark: "Lesezeichen", copy: "Link kopieren", copied: "Kopiert", tiff: "Voller Scan (TIFF)", prev: "Voriges Bild", next: "Nächstes Bild", turn: "Drehen", zin: "Vergrößern", zout: "Verkleinern", slide: "Stelle auf dem Film",
 		loading: "Lädt …", failed: "Der Scan ließ sich nicht laden: ", retry: "Klick hier für einen neuen Versuch.", noreel: "Diesen Film gibt es nicht.",
 		unread: "Dieses Bild ist noch nicht gelesen.", alone: (a) => a === "checked" ? "Menschen haben das entschieden" : "Unabhängige Lesungen stimmen überein oder weitere Belege haben entschieden", open: "nicht geklärt", unreadable: "unlesbar", nothing: "da steht nichts", empties: (n) => n === 1 ? "1 Feld, in dem nichts gelesen wurde" : `${n} Felder, in denen nichts gelesen wurde`,
+		akte: "Entnazifizierungsakte, wahrscheinlich dieselbe Person", archive: { nrw: "Landesarchiv Nordrhein-Westfalen", bw: "Landesarchiv Baden-Württemberg" }, scan: "mit Scan", noscan: "Verzeichniseintrag",
 		fix: "Korrigieren", fixname: (f) => `Korrigieren: ${f}`, fixwhat: "Was steht auf der Karte?", fixhint: "Genau wie geschrieben. Ist etwas durchgestrichen, zählt der neue Eintrag. Die Karte ändert sich, sobald eine zweite Person zustimmt.",
 		fixsave: "Vorschlagen", fixunread: "Unlesbar", fixnone: "Da steht nichts", undecided: "Korrektur vorgeschlagen", same: "Das steht dort schon.", empty: "Schreib, was auf der Karte steht, oder nimm einen der Knöpfe.", notsaved: "Nicht gespeichert: ",
 		warn: "Eine Karte belegt eine Parteimitgliedschaft, nicht was jemand getan hat, und jede Lesung kann falsch sein.",
@@ -245,6 +247,8 @@ async function cards() {
 	$("cards").replaceChildren(...list.map((c) => el("article", { className: `card${c.card === at.card ? " on" : ""}` },
 		el("h2", {}, title(c), el("button", { type: "button", textContent: `☆ ${T.mark}`, onclick: () => editMark({ reel, image, card: c.card, title: title(c) }) })),
 		el("dl", {}, ...Object.keys(T.names).filter((f) => read(c, f)).map((f) => line(c, f, undecided))),
+		...(c.files?.length ? [el("p", { className: "akte" }, `${T.akte}: `, ...c.files.flatMap((a, i) => [i ? " · " : "",
+			el("a", { href: `https://www.deutsche-digitale-bibliothek.de/item/${a.id}`, target: "_blank", rel: "noopener", textContent: `${T.archive[a.archive]} (${a.scan ? T.scan : T.noscan})` })]))] : []),
 		...((none) => none.length ? [el("details", {}, el("summary", { textContent: T.empties(none.length) }), el("dl", {}, ...none.map((f) => line(c, f, undecided))))] : [])(Object.keys(T.names).filter((f) => !read(c, f))))),
 	el("p", { className: "dim", textContent: T.warn }));
 	$("cards").scrollTop = 0;

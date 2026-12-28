@@ -104,7 +104,7 @@ def published(api, reel: str, frame: int, places=None) -> tuple[dict, dict] | No
     return None
 
 
-def apply(api, row: dict, answer: dict, places=None) -> bool:
+def apply(api, row: dict, answer: dict, places=None, akten=None) -> bool:
     """Put what people decided about one field into the published result. All else stays as it is."""
     reel, frame, (i, f) = row["reel"], row["frame"], asked(row)[0]
     now = published(api, reel, frame, places)
@@ -120,7 +120,7 @@ def apply(api, row: dict, answer: dict, places=None) -> bool:
     api(f"/admin/correct/{group['id']}", {
         "names": [(frame, c["nachname"]["value"]) for c in cards if c.get("nachname", {}).get("value")],
         "checked": [(frame, version)], "result": {"reel": reel, "frames": {frame: {"agreed": True, "cards": cards}}}})
-    api(f"/admin/search/{reel}", {"from": frame, "to": frame, "cards": [backup.found(frame, n, c) for n, c in enumerate(cards, 1)]})
+    api(f"/admin/search/{reel}", {"from": frame, "to": frame, "cards": [backup.found(frame, n, c, akten and akten.find(c)) for n, c in enumerate(cards, 1)]})
     return True
 
 
@@ -141,8 +141,8 @@ def offers(field: str, now: str | None, new: list[str], readings: list[str | Non
 class Corrections:
     """Suggestions from the viewer: each becomes a question of its own, and changes the card once people agree."""
 
-    def __init__(self, api, folder: Path, places=None):
-        self.api, self.index, self.places = api, folder / "corrections.json", places
+    def __init__(self, api, folder: Path, places=None, akten=None):
+        self.api, self.index, self.places, self.akten = api, folder / "corrections.json", places, akten
         self.rows = {r["id"]: r for r in json.loads(self.index.read_text())} if self.index.exists() else {}
 
     def keep(self) -> None:
@@ -160,7 +160,7 @@ class Corrections:
                 if want > item["need"]:
                     self.api(f"/admin/review/{item['id']}/need", {"need": want})
                 continue
-            fits = apply(self.api, row, answer, self.places)
+            fits = apply(self.api, row, answer, self.places, self.akten)
             self.api(f"/admin/review/{item['id']}/close", {"credits": credit if fits else []})
             row["closed"], row["answer"] = True, answer
             self.keep()
@@ -240,7 +240,7 @@ def sync(api, folder: Path, test: Path | None, trusted: set[str] = frozenset(), 
     rows = {r["id"]: r for r in json.loads(index.read_text())}
     # Test cards must stay unknown, so their reels never appear on the page.
     hidden = gold.reels_in(test) if test and (test / "sample.json").exists() else set()
-    fixes, items = Corrections(api, folder, books.places if books else None), api("/admin/review")
+    fixes, items = Corrections(api, folder, *((books.places, books.akten) if books else ())), api("/admin/review")
     # Decisions first: they do not need the archive, so they go on when it is down.
     done, credits = fixes.decide(items, trusted), {}
     for item in items:

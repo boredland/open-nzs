@@ -28,6 +28,7 @@ from .fields import FIELDS, flags, parse_date
 from .nara import reel_url, tiff_url
 from .review import SETTLED
 
+ITEM = "https://www.deutsche-digitale-bibliothek.de/item/"  # page of a denazification file
 KEEP_DAYS = 30  # after that, the first copy of each month stays
 SURE = (*SETTLED, "checked")
 
@@ -140,7 +141,7 @@ def age(name: str) -> tuple[int, int]:
     return int(m[1]), int(m[3] or bool(m[2]))
 
 
-def cards(folder: Path, hidden: set[str], places=None):
+def cards(folder: Path, hidden: set[str], places=None, akten=None):
     """Finished cards, one dict each, in film order. The list of `places` also decides cards that were finished before it existed."""
     tables = load(latest(folder))
     final = {r["reel"] for r in tables["finals"]} - hidden
@@ -171,6 +172,8 @@ def cards(folder: Path, hidden: set[str], places=None):
                            **({"by": c["by"]} if c["status"] in ("checked", "unreadable", "arbitrated") else {}),
                            "readings": [{"reader": people.get(u, "?"), "model": models.get(u, "?"), "value": v} for u, v in c["readings"].items()]}
                     for name in FIELDS if (c := card.get(name))}})
+    for c in out if akten else ():
+        c["files"] = akten.find(c["fields"])
     return sorted(out, key=lambda c: (c["reel"], c["frame"], c["card"]))
 
 
@@ -180,13 +183,13 @@ def cell(value: str | None) -> str:
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
-def export(folder: Path, test: Path, places=None) -> dict[str, bytes]:
+def export(folder: Path, test: Path, places=None, akten=None) -> dict[str, bytes]:
     if not (test / "sample.json").exists():
         raise SystemExit(f"{test} holds no test cards, so it is unknown which reels must stay out")
-    rows = cards(folder, gold.reels_in(test), places)
+    rows = cards(folder, gold.reels_in(test), places, akten)
     text = io.StringIO()
     w = csv.writer(text, lineterminator="\n")
-    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff"])
+    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff", "denazification_files"])
     for r in rows:
         values = {f: c["value"] for f, c in r["fields"].items()}
         r["flags"] = flags({f: v for f, v in values.items() if v})
@@ -194,7 +197,8 @@ def export(folder: Path, test: Path, places=None) -> dict[str, bytes]:
         by = sorted({c["by"] for c in r["fields"].values() if c["status"] in ("checked", "unreadable")})
         w.writerow([r["reel"], r["frame"], r["card"], *(cell(values.get(f)) for f in FIELDS), r["geb_datum_iso"] or "",
                     *(r["fields"].get(f, {}).get("status", "empty") for f in FIELDS), " ".join(f"{f}:{why}" for f, why in r["flags"].items()),
-                    cell("; ".join(by)), reel_url(r["reel"]), tiff_url(r["reel"], r["frame"])])
+                    cell("; ".join(by)), reel_url(r["reel"]), tiff_url(r["reel"], r["frame"]),
+                    " ".join(ITEM + a["id"] for a in r.get("files", []))])
     info = {"made": time.strftime("%Y-%m-%d"), "cards": len(rows), "images": len({(r["reel"], r["frame"]) for r in rows}),
             "reels": len({r["reel"] for r in rows}), "licence": "CC0-1.0"}
     return {  # the byte order mark makes spreadsheets show umlauts correctly
@@ -208,10 +212,10 @@ def iso(born: str | None) -> str | None:
     return "-".join(f"{x:02d}" for x in d if x) if d else None
 
 
-def found(frame: int, card: int, fields: dict) -> dict:
+def found(frame: int, card: int, fields: dict, files: list[dict] | None = None) -> dict:
     """A card as the viewer's search keeps it."""
     show = {f: [c["value"] if c["status"] in SURE else None, c["status"]] for f in FIELDS if (c := fields.get(f))}
-    return {"frame": frame, "card": card, "born": iso(show.get("geb_datum", [None])[0]), "fields": show}
+    return {"frame": frame, "card": card, "born": iso(show.get("geb_datum", [None])[0]), "fields": show, "files": files or []}
 
 
 def to_search(api, rows: list[dict], size: int = 200) -> None:
@@ -226,10 +230,10 @@ def to_search(api, rows: list[dict], size: int = 200) -> None:
         for i, piece in enumerate(pieces):
             again(api, f"/admin/search/{reel}", {
                 "from": 0 if i == 0 else piece[0]["frame"], "to": 99_999 if i == len(pieces) - 1 else pieces[i + 1][0]["frame"] - 1,
-                "cards": [found(r["frame"], r["card"], r["fields"]) for r in piece]})
+                "cards": [found(r["frame"], r["card"], r["fields"], r.get("files")) for r in piece]})
 
 
-def newer_to_search(api, folder: Path, reels: set[str], places=None) -> int:
+def newer_to_search(api, folder: Path, reels: set[str], places=None, akten=None) -> int:
     """Corrections decided after the backup: `to_search` has just put the old values back, so the new ones go in again."""
     count, cursor = 0, ""
     while cursor is not None:
@@ -242,16 +246,17 @@ def newer_to_search(api, folder: Path, reels: set[str], places=None) -> int:
                 if frame.get("agreed"):
                     for card in frame["cards"] if places else ():
                         places.settle(card)
-                    again(api, f"/admin/search/{result['reel']}", {"from": int(n), "to": int(n), "cards": [found(int(n), i, c) for i, c in enumerate(frame["cards"], 1)]})
+                    again(api, f"/admin/search/{result['reel']}", {"from": int(n), "to": int(n), "cards": [
+                        found(int(n), i, c, akten and akten.find(c)) for i, c in enumerate(frame["cards"], 1)]})
                     count += 1
     return count
 
 
-def publish(api, folder: Path, test: Path, places=None) -> dict:
-    made = export(folder, test, places)
+def publish(api, folder: Path, test: Path, places=None, akten=None) -> dict:
+    made = export(folder, test, places, akten)
     rows = [json.loads(line) for line in gzip.decompress(made["cards.jsonl.gz"]).splitlines()]
     to_search(api, rows)
-    newer_to_search(api, folder, {r["reel"] for r in rows}, places)
+    newer_to_search(api, folder, {r["reel"] for r in rows}, places, akten)
     for name, data in made.items():  # info.json last
         write(folder / "public" / name, data)
         again(raw, api, f"/admin/publish/{name}", data)

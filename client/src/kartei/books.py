@@ -142,8 +142,8 @@ def near(k: str) -> set[str]:
 
 
 class Books:
-    def __init__(self, path: Path, places=None):
-        self.places = places  # the list of places.py, which travels with the books
+    def __init__(self, path: Path, places=None, akten=None):
+        self.places, self.akten = places, akten  # places.py and files.py, which travel with the books
         self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
         self.books = {r[0]: r[1:] for r in self.db.execute("SELECT id, title, year, source, size FROM books")}
         self.by_place: dict[str, list[int]] = {}

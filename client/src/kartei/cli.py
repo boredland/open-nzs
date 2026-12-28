@@ -105,13 +105,20 @@ def read_gold(args) -> None:
 
 def open_books(args):
     if not args.books:
-        if args.places:
-            raise SystemExit("--places needs --books")
+        if args.places or args.files:
+            raise SystemExit("--places and --files need --books")
         return None
     from .books import Books
+    from .files import Files
     from .places import Places
 
-    return Books(args.books, args.places and Places(args.places))
+    return Books(args.books, args.places and Places(args.places), args.files and Files(args.files))
+
+
+def build_files(args) -> None:
+    from .files import build
+
+    print(", ".join(f"{n} {name}" for name, n in build(args.entries, args.out).items()))
 
 
 def build_places(args) -> None:
@@ -215,12 +222,16 @@ def run_backup(args) -> None:
 
     api = admin_api(args)
     print("{rows} rows, {files} files ({new} new)".format(**backup.save(api, args.folder)), flush=True)
-    if args.publish:  # the list is loaded only now: a problem with it must not cost the backup
+    if args.publish:  # the lists are loaded only now: a problem with them must not cost the backup
         if args.places:
             from .places import Places  # needs the `books` extra
 
             args.places = Places(args.places)
-        print("published: {cards} cards from {images} images".format(**backup.publish(api, args.folder, args.publish, args.places)))
+        if args.files:
+            from .files import Files
+
+            args.files = Files(args.files)
+        print("published: {cards} cards from {images} images".format(**backup.publish(api, args.folder, args.publish, args.places, args.files)))
 
 
 def run_restore(args) -> None:
@@ -304,6 +315,10 @@ def main() -> None:
     k.add_argument("--register", type=Path, required=True, help="the same for the Amtliches Gemeindeverzeichnis")
     k.add_argument("--out", type=Path, required=True)
     k.set_defaults(run=build_places)
+    k = sub.add_parser("files", help="turn fetched finding aid entries into a file for --files")
+    k.add_argument("--entries", type=Path, required=True, help="folder made by tools/fetch_denazification.py")
+    k.add_argument("--out", type=Path, required=True)
+    k.set_defaults(run=build_files)
     c = sub.add_parser("score", help="compare model readings with the checked cards")
     c.set_defaults(run=score)
     n = sub.add_parser("login", help="sign in to a coordinator")
@@ -342,6 +357,7 @@ def main() -> None:
     k.add_argument("--folder", type=Path, required=True)
     k.add_argument("--publish", type=Path, metavar="GOLD", help="also renew the public download; reels in this folder of test cards stay out")
     k.add_argument("--places", type=Path, help="list of places made by `kartei places`, to decide between readings")
+    k.add_argument("--files", type=Path, help="denazification files made by `kartei files`, to link to")
     k.set_defaults(run=run_backup)
     k = sub.add_parser("restore", help="fill an empty coordinator from a backup (project owner only)")
     k.add_argument("--server", required=True)
@@ -360,6 +376,7 @@ def main() -> None:
     for x in (b, j, q, y):
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
         x.add_argument("--places", type=Path, help="list of places made by `kartei places`; needs --books")
+        x.add_argument("--files", type=Path, help="denazification files made by `kartei files`; needs --books")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
     for x in (q, v, y):
