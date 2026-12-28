@@ -1,0 +1,209 @@
+"""Backup of the live coordinator, and the public download made from it.
+
+  <folder>/state/<date>.json.gz   its tables, one file a day
+  <folder>/files/...              everything it stored; files never change, so only new ones are fetched
+
+The download holds finished images of reels that had their final check. Reels with test cards are left out.
+"""
+
+from __future__ import annotations
+
+import base64
+import csv
+import gzip
+import io
+import json
+import os
+import re
+import time
+import urllib.parse
+import urllib.request
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from . import gold
+from .fields import FIELDS, flags, parse_date
+from .nara import reel_url, tiff_url
+from .review import SETTLED
+
+KEEP_DAYS = 30  # after that, the first copy of each month stays
+SURE = (*SETTLED, "checked")
+
+
+def raw(api, path: str, data: bytes | None = None) -> bytes:
+    req = urllib.request.Request(api.server + path, data, {
+        "User-Agent": "kartei/0.1.0", "Authorization": f"Bearer {api.token}", "Content-Type": "application/octet-stream"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return r.read()
+
+
+def again(work, *args, tries: int = 5):
+    for i in range(tries):
+        try:
+            return work(*args)
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(2**i)
+
+
+def write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def save(api, folder: Path, today: str | None = None) -> dict[str, int]:
+    today = today or time.strftime("%Y-%m-%d")
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    # Tables first: every file they mention is then already there to be fetched.
+    tables = {}
+    for name in again(api, "/admin/tables"):
+        rows = tables[name] = []
+        while part := again(api, f"/admin/table/{name}?offset={len(rows)}"):
+            rows += part
+    files, cursor = [], ""
+    while cursor is not None:
+        page = again(api, f"/admin/files?cursor={urllib.parse.quote(cursor)}")
+        files, cursor = files + page["files"], page["cursor"]
+    root = (folder / "files").resolve()
+
+    def fetch(item) -> int:
+        key, size = item
+        path = (root / key).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError(f"bad file name: {key!r}")
+        if path.exists() and path.stat().st_size == size:
+            return 0
+        data = again(raw, api, f"/admin/file?key={urllib.parse.quote(key)}")
+        if len(data) != size:
+            raise OSError(f"{key}: {len(data)} of {size} bytes")
+        write(path, data)
+        return 1
+
+    with ThreadPoolExecutor(16) as pool:
+        new = sum(pool.map(fetch, [f for f in files if not f[0].startswith("public/")]))
+    missing = [r["r2_key"] for r in tables["leases"] if r["r2_key"] and not (root / r["r2_key"]).exists()]
+    if missing:
+        raise SystemExit(f"backup incomplete: {len(missing)} files missing, e.g. {missing[0]}")
+    write(folder / "state" / f"{today}.json.gz", gzip.compress(json.dumps(tables).encode()))
+    thin(folder / "state")
+    return {"rows": sum(map(len, tables.values())), "files": len(files), "new": new}
+
+
+def thin(folder: Path) -> None:
+    days = sorted(p for p in folder.glob("*.json.gz") if re.fullmatch(r"\d{4}-\d\d-\d\d\.json\.gz", p.name))
+    months = {p.name[:7]: p for p in reversed(days)}
+    for p in days[:-KEEP_DAYS]:
+        if months[p.name[:7]] != p:
+            p.unlink()
+
+
+def latest(folder: Path) -> Path:
+    return max((folder / "state").glob("*.json.gz"))
+
+
+def load(path: Path) -> dict[str, list[dict]]:
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def restore(api, folder: Path, state: Path | None = None) -> dict[str, int]:
+    """Fill an empty coordinator from a backup."""
+    tables = load(state or latest(folder))
+    api("/admin/restore", {"step": "begin"})
+    files = [p for p in (folder / "files").rglob("*") if p.is_file() and p.suffix != ".tmp"]
+
+    def put(p: Path) -> None:
+        again(api, "/admin/restore-file", {"key": str(p.relative_to(folder / "files")), "data": base64.b64encode(p.read_bytes()).decode()})
+
+    with ThreadPoolExecutor(16) as pool:
+        list(pool.map(put, files))
+    for name, rows in tables.items():
+        for i in range(0, len(rows), 1000):  # not repeated on errors: rows could go in twice
+            api("/admin/restore", {"step": "rows", "table": name, "rows": [r for r in rows[i : i + 1000] if r.get("name") != "restoring"]})
+    api("/admin/restore", {"step": "end"})
+    return {"rows": sum(map(len, tables.values())), "files": len(files)}
+
+
+# --- public download ------------------------------------------------------------
+
+
+def age(name: str) -> tuple[int, int]:
+    """Sort key of a result file: its round, then when a person or the final check changed it."""
+    m = re.fullmatch(r"[0-9a-z]{15}-(\d+)(-(?:person|final))?(?:-(\d+))?\.json", name)
+    if not m:
+        raise ValueError(f"unknown result file: {name}")
+    return int(m[1]), int(m[3] or bool(m[2]))
+
+
+def cards(folder: Path, hidden: set[str]):
+    """Finished cards, one dict each, in film order."""
+    tables = load(latest(folder))
+    final = {r["reel"] for r in tables["finals"]} - hidden
+    people = {u["id"]: u["handle"] for u in tables["users"]}
+    models = {l["user_id"]: l["model"] for l in tables["leases"] if l["kind"] == "read"}
+    results = defaultdict(list)
+    for p in (folder / "files" / "compared").glob("*.json"):
+        results[p.name[:15]].append(p)
+    out = []
+    for t in tables["tasks"]:
+        if t["kind"] != "read" or t["reel"] not in final:
+            continue
+        waiting = set() if t["status"] == "done" else {f["frame"] for f in json.loads(t["frames"])}
+        frames: dict[int, dict] = {}
+        for p in sorted(results[t["id"]], key=lambda p: age(p.name)):
+            frames |= {int(n): f for n, f in json.loads(p.read_text())["frames"].items()}
+        for f in json.loads(t["crops"]):
+            n = f["frame"]
+            if n in waiting:
+                continue
+            if not frames.get(n, {}).get("agreed"):
+                raise SystemExit(f"{t['reel']} frame {n} is finished, but has no agreed result")
+            for i, card in enumerate(frames[n]["cards"], 1):
+                out.append({"reel": t["reel"], "frame": n, "card": i, "fields": {
+                    name: {"status": c["status"], "value": c["value"] if c["status"] in SURE else None,
+                           **({"by": c["by"]} if c["status"] in ("checked", "unreadable", "arbitrated") else {}),
+                           "readings": [{"reader": people.get(u, "?"), "model": models.get(u, "?"), "value": v} for u, v in c["readings"].items()]}
+                    for name in FIELDS if (c := card.get(name))}})
+    return sorted(out, key=lambda c: (c["reel"], c["frame"], c["card"]))
+
+
+def cell(value: str | None) -> str:
+    """Spreadsheets run text that starts like a formula, so that gets an apostrophe in front."""
+    value = value or ""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def export(folder: Path, test: Path) -> dict[str, bytes]:
+    if not (test / "sample.json").exists():
+        raise SystemExit(f"{test} holds no test cards, so it is unknown which reels must stay out")
+    rows = cards(folder, gold.reels_in(test))
+    text = io.StringIO()
+    w = csv.writer(text, lineterminator="\n")
+    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff"])
+    for r in rows:
+        values = {f: c["value"] for f, c in r["fields"].items()}
+        r["flags"] = flags({f: v for f, v in values.items() if v})
+        born = parse_date(values.get("geb_datum") or "", birth=True)
+        r["geb_datum_iso"] = "-".join(f"{x:02d}" for x in born if x) if born else None
+        by = sorted({c["by"] for c in r["fields"].values() if c["status"] in ("checked", "unreadable")})
+        w.writerow([r["reel"], r["frame"], r["card"], *(cell(values.get(f)) for f in FIELDS), r["geb_datum_iso"] or "",
+                    *(r["fields"].get(f, {}).get("status", "empty") for f in FIELDS), " ".join(f"{f}:{why}" for f, why in r["flags"].items()),
+                    cell("; ".join(by)), reel_url(r["reel"]), tiff_url(r["reel"], r["frame"])])
+    info = {"made": time.strftime("%Y-%m-%d"), "cards": len(rows), "images": len({(r["reel"], r["frame"]) for r in rows}),
+            "reels": len({r["reel"] for r in rows}), "licence": "CC0-1.0"}
+    return {  # the byte order mark makes spreadsheets show umlauts correctly
+        "cards.csv": b"\xef\xbb\xbf" + text.getvalue().encode(),
+        "cards.jsonl.gz": gzip.compress("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode(), mtime=0),
+        "info.json": json.dumps(info).encode()}
+
+
+def publish(api, folder: Path, test: Path) -> dict:
+    made = export(folder, test)
+    for name, data in made.items():  # info.json last
+        write(folder / "public" / name, data)
+        again(raw, api, f"/admin/publish/{name}", data)
+    return json.loads(made["info.json"])

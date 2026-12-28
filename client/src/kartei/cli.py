@@ -201,6 +201,21 @@ def submit_review(args) -> None:
         print(f"{r['do_not_fit']} left open: the coordinator has other readings than this folder")
 
 
+def run_backup(args) -> None:
+    from . import backup
+
+    api = admin_api(args)
+    print("{rows} rows, {files} files ({new} new)".format(**backup.save(api, args.folder)), flush=True)
+    if args.publish:
+        print("published: {cards} cards from {images} images".format(**backup.publish(api, args.folder, args.publish)))
+
+
+def run_restore(args) -> None:
+    from . import backup
+
+    print("{rows} rows and {files} files restored".format(**backup.restore(admin_api(args), args.folder, args.state)))
+
+
 def run_judge(args) -> None:
     api = admin_api(args)
     if args.add_reels:
@@ -304,6 +319,16 @@ def main() -> None:
                 f"/api/lease/{json.loads((a.folder_ / 'lease.json').read_text())['lease']}/heartbeat", {})))
     sub.add_parser("status", help="your recent work").set_defaults(
         run=lambda a: print(json.dumps(work.saved_api()("/api/me"), indent=1)))
+    k = sub.add_parser("backup", help="copy everything from the coordinator (project owner only)")
+    k.add_argument("--server", required=True)
+    k.add_argument("--folder", type=Path, required=True)
+    k.add_argument("--publish", type=Path, metavar="GOLD", help="also renew the public download; reels in this folder of test cards stay out")
+    k.set_defaults(run=run_backup)
+    k = sub.add_parser("restore", help="fill an empty coordinator from a backup (project owner only)")
+    k.add_argument("--server", required=True)
+    k.add_argument("--folder", type=Path, required=True)
+    k.add_argument("--state", type=Path, help="a file in state/, instead of the newest")
+    k.set_defaults(run=run_restore)
     j = sub.add_parser("judge", help="check submissions (project owner only)")
     j.add_argument("--server", required=True)
     j.add_argument("--once", action="store_true")

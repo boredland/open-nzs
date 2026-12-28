@@ -361,10 +361,27 @@ test("review page: two people, passing, credit", async () => {
 	assert.equal((await call("/api/me", { token: client })).status, 200);
 });
 
-test("state can only be restored into an empty coordinator", async () => {
-	assert.equal((await admin("restore", { tables: { tasks: [] } })).status, 409);
-	const file = (key, text) => admin("restore-file", { key, text });
+test("backup and public files", async () => {
+	const users = (await admin("table/users")).json;
+	assert.ok(users.length > 5 && users.every((u) => u.handle && !Object.keys(u).some((k) => k.includes("hash"))));
+	assert.equal((await admin("table/users?offset=5000")).json.length, 0);
+	assert.equal((await admin("table/sqlite_master")).status, 400);
+	assert.equal((await call("/admin/table/users")).status, 401);
+	assert.ok((await admin("tables")).json.includes("review_answers"));
+
+	assert.equal((await admin("restore", { step: "begin" })).status, 409); // in use
+	assert.equal((await admin("restore", { step: "rows", table: "users", rows: [] })).status, 409);
+	const file = (key, text) => admin("restore-file", { key, data: Buffer.from(text).toString("base64") });
 	assert.equal((await file("../x.json", "{}")).status, 400);
 	assert.deepEqual((await file("submissions/abc.json", "{}")).json, { saved: true });
 	assert.deepEqual((await file("submissions/abc.json", "[]")).json, { saved: false });
+	assert.ok((await admin("files")).json.files.some(([k, size]) => k === "submissions/abc.json" && size === 2));
+	assert.equal((await admin("file?key=submissions/abc.json")).text, "{}");
+
+	assert.equal((await call("/data/cards.csv")).status, 404); // nothing published yet
+	assert.equal((await admin("publish/evil.html", {})).status, 400);
+	assert.equal((await call("/admin/publish/info.json", { body: {} })).status, 401);
+	assert.equal((await admin("publish/info.json", { cards: 3 })).status, 200);
+	assert.deepEqual((await call("/data/info.json")).json, { cards: 3 });
+	assert.equal((await call("/data/constructor")).status, 404);
 });

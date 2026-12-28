@@ -29,6 +29,7 @@ Status: just starting. One test reel is read, more follow.
   (rules in `docs/address-books.md`)
 - `tools/`: maintenance scripts
 - `website/`: the public pages: start page with progress, and the page for reading cards in the browser
+- `docs/data.md`: the published data and its columns
 - `docs/grounding.md`: which other evidence may settle disagreements, and how
 - `docs/model.md`: plan for training and releasing a small card-reading model
 
@@ -148,6 +149,20 @@ npx wrangler deploy                              # pages and coordinator togethe
 
 `GITHUB_CLIENT_ID` in `wrangler.toml` belongs to a GitHub OAuth app with device flow enabled. For another site,
 create your own. Without it, visitors can look at cards but not sign in.
+
+### Backup and public download
+
+```bash
+export KARTEI_ADMIN_TOKEN=...
+uv run kartei backup --server ... --folder ../data/backup --publish ../gold
+uv run kartei restore --server ... --folder ../data/backup       # into an empty coordinator only
+```
+
+`backup` copies all tables and every new file. It keeps 30 days and then one copy a month. Sign-in tokens are
+not included, so after a restore people sign in again. The test cards are not on the server: after a restore, run
+`kartei judge --push-gold`, and keep your own copy of `gold/`.
+
+With `--publish` it also renews the [public files](docs/data.md). Reels in the given test folder stay out.
 
 ### Use address books as evidence
 

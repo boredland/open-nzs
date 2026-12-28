@@ -45,6 +45,8 @@ const MAX_READINGS = 4;
 /** Frames read in a reel before its groups are judged: a surname is checked against its neighbours on film. */
 const NEIGHBOURS = 20;
 const REVIEWS_PER_DAY = 3000;
+/** Everything worth keeping. Rows that point to others come first, so a copy made while people work has no loose ends. */
+export const BACKUP = ["claims", "names", "finals", "checked", "gold_seen", "counts", "review_answers", "review_seen", "review", "leases", "tasks", "users"];
 const MAX_PREP_LEASES = 8; // whole-reel downloads from NARA at the same time
 
 export function familyOf(model: string): string {
@@ -271,22 +273,36 @@ export class Hub extends DurableObject<Env> {
 			`SELECT DISTINCT reel FROM tasks WHERE kind = 'read' AND status = 'human' AND reel IN (SELECT reel FROM finals)`).map((r) => r.reel);
 	}
 
-	/** Take over the state of another coordinator. Only into an empty one. */
-	restore(tables: Record<string, Record<string, SqlStorageValue>[]>): number {
-		const known = ["users", "tasks", "leases", "claims", "names", "finals", "checked", "counts"];
+	// --- backup -------------------------------------------------------------
+
+	/** Part of a table. Sign-in tokens are left out: after a restore people sign in again. */
+	dump(table: string, offset: number): Record<string, SqlStorageValue>[] {
+		if (!BACKUP.includes(table)) fail(400, `unknown table ${table}`);
+		const columns = this.all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name).filter((c) => !/_hash$/.test(c));
+		return this.all(`SELECT ${columns.join()} FROM ${table} ORDER BY ${columns.join()} LIMIT 2000 OFFSET ?`, offset);
+	}
+
+	/** Put saved rows back, in several calls: `begin` needs an empty coordinator, `end` closes it again. */
+	restore(step: "begin" | "rows" | "end", table = "", rows: Record<string, SqlStorageValue>[] = []): number {
 		return this.ctx.storage.transactionSync(() => {
-			if (this.one("SELECT 1 x FROM tasks LIMIT 1") || this.one("SELECT 1 x FROM users LIMIT 1")) fail(409, "this coordinator is already in use");
-			let n = 0;
-			for (const [table, rows] of Object.entries(tables)) {
-				if (!known.includes(table)) fail(400, `unknown table ${table}`);
-				for (const row of rows) {
-					const columns = Object.keys(row);
-					if (!columns.every((c) => /^[a-z0-9_]+$/.test(c))) fail(400, "bad column");
-					this.sql.exec(`INSERT INTO ${table} (${columns.join()}) VALUES (${columns.map(() => "?").join()})`, ...Object.values(row));
-					n++;
-				}
+			const open = this.one("SELECT 1 x FROM counts WHERE name = 'restoring'");
+			if (step === "begin") {
+				if (this.one("SELECT 1 x FROM tasks LIMIT 1") || this.one("SELECT 1 x FROM users LIMIT 1")) fail(409, "this coordinator is already in use");
+				this.sql.exec("INSERT OR IGNORE INTO counts VALUES ('restoring', 1)");
+				return 0;
 			}
-			return n;
+			if (!open) fail(409, "begin first");
+			if (step === "end") {
+				this.sql.exec("DELETE FROM counts WHERE name = 'restoring'");
+				return 0;
+			}
+			if (!BACKUP.includes(table)) fail(400, `unknown table ${table}`);
+			for (const row of rows) {
+				const columns = Object.keys(row);
+				if (!columns.every((c) => /^[a-z0-9_]+$/.test(c))) fail(400, "bad column");
+				this.sql.exec(`INSERT INTO ${table} (${columns.join()}) VALUES (${columns.map(() => "?").join()})`, ...Object.values(row));
+			}
+			return rows.length;
 		});
 	}
 
