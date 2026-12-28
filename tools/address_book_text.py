@@ -37,6 +37,8 @@ WRONG = re.compile(r"[fji]tr\.|[fj]traße|mei[jf]ter|[fj]chaft")
 ODD = re.compile(r"[©®£$<>{}\\|^_*•»«\x00-\x08\x0e-\x1f\u0400-\u04ff]")
 PICKED = ("von-hand/", "img.sub.uni-hamburg.de/")  # folders of books that a person found
 MISREAD = "Fraktur misread by the library"
+# Left out on purpose: the Jewish address books of Berlin, 1929-31. They do not help to check party cards.
+LEFT_OUT = "digital.zlb.de/34039536_"
 
 
 def image(page):
@@ -168,7 +170,7 @@ def main():
             title = " | ".join(b["books"])
             year = re.search(r"\b1[89]\d\d\b", title)
             target = re.sub(r"\.(txt\.gz|pdf)$", ".txt", name)
-            if target in known or not year or int(year[0]) > a.last or b.get("private", False) != a.private:
+            if target in known or name.startswith(LEFT_OUT) or not year or int(year[0]) > a.last or b.get("private", False) != a.private:
                 continue
             if not a.limit:
                 break

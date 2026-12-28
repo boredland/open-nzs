@@ -190,6 +190,9 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite
 uv run --extra books kartei label --folder ../training --books ../data/books.sqlite
 ```
 
+The texts are also [one download](https://github.com/boredland/open-nzs/releases/tag/address-books); renew it with
+`tools/release_address_books.sh data/address-books-branch` after new books were pushed.
+
 ### Use a list of places as evidence
 
 Made from the recognised text of two books, one file a page (see [grounding.md](docs/grounding.md#list-of-places)).
@@ -206,7 +209,7 @@ uv run --extra books kartei backup --server ... --folder ../data/backup --publis
 See [denazification.md](docs/denazification.md).
 
 ```bash
-python tools/fetch_denazification.py data/denazification      # a few hours; can be resumed
+python tools/fetch_denazification.py data/denazification      # about half an hour; can be resumed
 cd client && uv run --extra books kartei files --entries ../data/denazification --out ../data/denazification.sqlite
 ```
 
