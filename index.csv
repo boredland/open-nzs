@@ -1,5 +1,6 @@
 file,title,year,characters,text,note,source
 archiv.brno.cz/Adresar_1946.txt,Brünn/Adressbuch 1946,1946,100950,"tesseract by page: 18 Fraktur, 17 roman",,https://archiv.brno.cz/documents/3815428/4989689/Adresar_1946.pdf/063dac76-5f8a-6b6e-6d09-6313b1ebdd39?t=1689935770152
+archive.org/Elbing-Address-Books_Elbing-Adressbuch-1926.txt,Elbing und Landkreis Elbing/Adressbuch 1925-26,1925,2911045,"tesseract by page: 651 Fraktur, 22 roman",,https://archive.org/download/Elbing-Address-Books/Elbing-Adressbuch-1926.pdf
 archive.org/Elbing-Address-Books_Elbing-Adressbuch-1930.txt,Elbing/Adressbuch 1930,1930,2160267,"tesseract by page: 654 Fraktur, 5 roman",,https://archive.org/download/Elbing-Address-Books/Elbing-Adressbuch-1930.pdf
 archive.org/Elbing-Address-Books_Elbing-Telefonbuch-1937.txt,Elbing/Telefonbuch 1937,1937,187944,from the library,,https://archive.org/download/Elbing-Address-Books/Elbing-Telefonbuch-1937.pdf
 archive.org/Marienwerder-Address-Books_Marienwerder_Adressbuch_1926.txt,Marienwerder/Adressbuch 1926,1926,627611,"tesseract by page: 198 Fraktur, 15 roman",,https://archive.org/download/Marienwerder-Address-Books/Marienwerder%20Adressbuch%201926.pdf
@@ -21,6 +22,7 @@ bibliotekacyfrowa.eu/231.txt,Kreis Kolberg-Körlin/Adressbuch 1937,1937,853940,"
 bibliotekacyfrowa.eu/232.txt,Stolp/Adressbuch 1934,1934,1657290,"tesseract by page: 467 Fraktur, 13 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=232
 bibliotekacyfrowa.eu/233.txt,Köslin/Adressbuch 1939,1939,1288411,"tesseract by page: 333 Fraktur, 5 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=233
 bibliotekacyfrowa.eu/252.txt,Belgard/Adressbuch 1937,1937,611736,"tesseract by page: 250 Fraktur, 2 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=252
+bibliotekacyfrowa.eu/298.txt,Stolp/Adressbuch 1936,1936,1778623,"tesseract by page: 506 Fraktur, 4 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=298
 bibliotekacyfrowa.eu/3029.txt,Schlawe/Adressbuch 1937,1937,432790,"tesseract by page: 105 Fraktur, 10 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=3029
 bibliotekacyfrowa.eu/3276.txt,Stolp/Adressbuch 1938,1938,1899973,"tesseract by page: 537 Fraktur, 5 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=3276
 bibliotekacyfrowa.eu/849.txt,Zwölf-Städte-Adressbuch 1933,1933,2867278,"tesseract by page: 927 Fraktur, 10 roman",,https://bibliotekacyfrowa.eu/dlibra/docmetadata?id=849
@@ -57,6 +59,7 @@ digital.martin-opitz-bibliothek.de/0220042-1943.txt,Landkreis Groß-Strehlitz/Ad
 digital.martin-opitz-bibliothek.de/0223683-1935-1936.txt,Landkreis Namslau/Adressbuch 1935-36,1935,316114,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0223683-1935-1936
 digital.martin-opitz-bibliothek.de/0228118-1931.txt,Landsberg an der Warthe/Adressbuch 1931,1931,1791841,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0228118-1931
 digital.martin-opitz-bibliothek.de/0229100-1935.txt,Fürstenwalde/Adressbuch 1935,1935,1446163,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0229100-1935
+digital.martin-opitz-bibliothek.de/0253147-26-1932.txt,Reichenberg (Sudetenland)/Adressbuch 1931,1931,2670981,from the library,,https://digital.martin-opitz-bibliothek.de/resolver/0253147-26-1932
 digital.martin-opitz-bibliothek.de/0428145-1932.txt,Wangerin (Regenwalde)/Adressbuch 1932,1932,74464,"tesseract by page: 47 Fraktur, 16 roman",,https://digital.martin-opitz-bibliothek.de/resolver/0428145-1932
 digital.martin-opitz-bibliothek.de/0430283-1934.txt,Landkreis Elbing/Adressbuch 1934,1934,200843,"tesseract by page: 92 Fraktur, 21 roman",,https://digital.martin-opitz-bibliothek.de/resolver/0430283-1934
 digital.martin-opitz-bibliothek.de/0430292-3-1941.txt,Asch (Böhmen)/Adressbuch 1941,1941,1141725,"tesseract by page: 295 Fraktur, 3 roman",,https://digital.martin-opitz-bibliothek.de/resolver/0430292-3-1941
@@ -231,6 +234,12 @@ digital.sulb.uni-saarland.de/870582461_1927.txt,Saargebiet/Adressbuch 1927,1927,
 digital.sulb.uni-saarland.de/878737820_1933.txt,St. Wendel/Adressbuch 1933,1933,904490,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690416
 digital.sulb.uni-saarland.de/878743812_1950.txt,St. Wendel/Adressbuch 1950,1950,1128395,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690734
 digital.sulb.uni-saarland.de/881144622_1935.txt,Westpfalz/Adressbuch 1935,1935,1808438,from the library,,https://digital.sulb.uni-saarland.de/viewer/resolver?urn=urn:nbn:de:bsz:291-sulbdigital-690856
+digital.wlb-stuttgart.de/bsz410342459-192901.txt,Stuttgart/Adressbuch 1929,1929,16107809,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-192901
+digital.wlb-stuttgart.de/bsz410342459-193009.txt,Stuttgart/Adressbuch 1930,1930,16734599,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193009
+digital.wlb-stuttgart.de/bsz410342459-193102.txt,Stuttgart/Adressbuch 1931,1931,16587722,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193102
+digital.wlb-stuttgart.de/bsz410342459-193205.txt,Stuttgart/Adressbuch 1932,1932,13481522,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193205
+digital.wlb-stuttgart.de/bsz410342459-193308.txt,Stuttgart/Adressbuch 1933,1933,13576018,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193308
+digital.wlb-stuttgart.de/bsz410342459-193401.txt,Stuttgart/Adressbuch 1934,1934,14469495,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193401
 digital.wlb-stuttgart.de/bsz410342459-193504.txt,Stuttgart/Adressbuch 1935,1935,14955481,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193504
 digital.wlb-stuttgart.de/bsz410342459-193607.txt,Stuttgart/Adressbuch 1936,1936,15327388,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193607
 digital.wlb-stuttgart.de/bsz410342459-193700.txt,Stuttgart/Adressbuch 1937,1937,15554196,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193700
@@ -238,6 +247,8 @@ digital.wlb-stuttgart.de/bsz410342459-193803.txt,Stuttgart/Adressbuch 1938,1938,
 digital.wlb-stuttgart.de/bsz410342459-193903.txt,Stuttgart/Adressbuch 1939,1939,10009904,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-193903
 digital.wlb-stuttgart.de/bsz410342459-194001.txt,Stuttgart/Adressbuch 1940,1940,14781567,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-194001
 digital.wlb-stuttgart.de/bsz410342459-194104.txt,Stuttgart/Adressbuch 1941,1941,14689151,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-194104
+digital.wlb-stuttgart.de/bsz410342459-194207.txt,Stuttgart/Adressbuch 1942,1942,14643144,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-194207
+digital.wlb-stuttgart.de/bsz410342459-194300.txt,Stuttgart/Adressbuch 1943,1943,14967933,from the library,,https://digital.wlb-stuttgart.de/mets/urn:nbn:de:bsz:24-digibib-bsz410342459-194300
 digital.zlb.de/15849338_1927.txt,Berlin/Telefonbuch 1927,1927,11816191,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15487486
 digital.zlb.de/15849338_1928.txt,Berlin/Telefonbuch 1928,1928,11055361,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15425119
 digital.zlb.de/15849338_1931.txt,Berlin/Telefonbuch 1931,1931,11107144,from the library,,https://digital.zlb.de/viewer/resolver?urn=urn:nbn:de:kobv:109-1-15486252
@@ -297,11 +308,20 @@ digitale-sammlungen.gwlb.de/185051495X-1925.txt,Landkreis Hildesheim/Adressbuch 
 digitale-sammlungen.gwlb.de/1889682071-1930.txt,Einbeck/Adressbuch 1930,1930,783225,from the library,,https://digitale-sammlungen.gwlb.de/content/1889682071-1930/1889682071-1930.xml
 digitale-sammlungen.gwlb.de/1890489778-1925.txt,Landkreis Hildesheim/Adressbuch 1925-26,1925,432379,from the library,,https://digitale-sammlungen.gwlb.de/content/1890489778-1925/1890489778-1925.xml
 digitale-sammlungen.gwlb.de/1935482327_1924.txt,Stade/Adressbuch 1924-25,1924,566813,from the library,,https://digitale-sammlungen.gwlb.de/content/1935482327_1924/1935482327_1924.xml
+digitale-sammlungen.gwlb.de/810649861_1932.txt,Hannover/Adressbuch 1932,1932,14689826,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1932/810649861_1932.xml
+digitale-sammlungen.gwlb.de/810649861_1933.txt,Hannover/Adressbuch 1933,1933,13798504,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1933/810649861_1933.xml
+digitale-sammlungen.gwlb.de/810649861_1934.txt,Hannover/Adressbuch 1934,1934,13526996,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1934/810649861_1934.xml
+digitale-sammlungen.gwlb.de/810649861_1935.txt,Hannover/Adressbuch 1935,1935,13962595,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1935/810649861_1935.xml
 digitale-sammlungen.gwlb.de/810649861_1936.txt,Hannover/Adressbuch 1936,1936,13777441,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1936/810649861_1936.xml
 digitale-sammlungen.gwlb.de/810649861_1937.txt,Hannover/Adressbuch 1937,1937,13909547,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1937/810649861_1937.xml
 digitale-sammlungen.gwlb.de/810649861_1938.txt,Hannover/Adressbuch 1938,1938,14403845,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1938/810649861_1938.xml
 digitale-sammlungen.gwlb.de/810649861_1939.txt,Hannover/Adressbuch 1939,1939,14594074,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1939/810649861_1939.xml
 digitale-sammlungen.gwlb.de/810649861_1940.txt,Hannover/Adressbuch 1940,1940,7374183,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1940/810649861_1940.xml
+digitale-sammlungen.gwlb.de/810649861_1941.txt,Hannover/Adressbuch 1941,1941,14956768,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1941/810649861_1941.xml
+digitale-sammlungen.gwlb.de/810649861_1942.txt,Hannover/Adressbuch 1942,1942,15216155,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1942/810649861_1942.xml
+digitale-sammlungen.gwlb.de/810649861_1943.txt,Hannover/Adressbuch 1943,1943,15399223,from the library,,https://digitale-sammlungen.gwlb.de/content/810649861_1943/810649861_1943.xml
+digitale-sammlungen.gwlb.de/860403521-1927.txt,Hildesheim/Adressbuch 1927,1927,3288627,from the library,,https://digitale-sammlungen.gwlb.de/content/860403521-1927/860403521-1927.xml
+digitale-sammlungen.gwlb.de/860403521-1928.txt,Hildesheim/Adressbuch 1928,1928,3059403,from the library,,https://digitale-sammlungen.gwlb.de/content/860403521-1928/860403521-1928.xml
 digitale-sammlungen.gwlb.de/860403521-1930.txt,Hildesheim/Adressbuch 1930,1930,2006996,from the library,,https://digitale-sammlungen.gwlb.de/content/860403521-1930/860403521-1930.xml
 digitale-sammlungen.gwlb.de/860403521-1931.txt,Hildesheim/Adressbuch 1931,1931,2181659,from the library,,https://digitale-sammlungen.gwlb.de/content/860403521-1931/860403521-1931.xml
 digitale-sammlungen.gwlb.de/860403521-1933.txt,Hildesheim/Adressbuch 1933,1933,2137954,from the library,,https://digitale-sammlungen.gwlb.de/content/860403521-1933/860403521-1933.xml
@@ -313,6 +333,7 @@ digitale-sammlungen.gwlb.de/860403807-1938.txt,Hildesheim/Adressbuch 1938,1938,2
 digitale-sammlungen.gwlb.de/860403807-1939.txt,Hildesheim/Adressbuch 1939,1939,2160994,from the library,,https://digitale-sammlungen.gwlb.de/content/860403807-1939/860403807-1939.xml
 digitale-sammlungen.gwlb.de/860403807_1942.txt,Hildesheim/Adressbuch 1942,1942,2367048,from the library,,https://digitale-sammlungen.gwlb.de/content/860403807_1942/860403807_1942.xml
 dl.ub.uni-freiburg.de/adr1946.txt,Freiburg im Breisgau/Adressbuch 1946,1946,442089,"tesseract by page: 69 Fraktur, 15 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-8417
+dl.ub.uni-freiburg.de/adr1947.txt,Freiburg im Breisgau/Adressbuch 1947,1947,1572341,"tesseract by page: 210 Fraktur, 44 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-8422
 dl.ub.uni-freiburg.de/adressbuch_radolfzell_1935.txt,Radolfzell am Bodensee/Adressbuch 1935,1935,611320,"tesseract by page: 228 Fraktur, 9 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-233286
 dl.ub.uni-freiburg.de/einwohnerbuch_amtsstadt_donaueschingen_1937.txt,Donaueschingen/Adressbuch 1937-38,1937,359075,"tesseract by page: 184 Fraktur, 9 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-231528
 dl.ub.uni-freiburg.de/einwohnerbuch_kreishauptstadt_konstanz_1936.txt,Konstanz/Adressbuch 1936,1936,1991233,"tesseract by page: 575 Fraktur, 2 roman",,https://nbn-resolving.org/urn:nbn:de:bsz:25-digilib-233236
@@ -613,6 +634,7 @@ www.sbc.org.pl/221216.txt,Landkreis Neustadt (Oberschlesien)/Adressbuch 1937,193
 www.sbc.org.pl/285.txt,Kattowitz/Adressbuch 1935 | Kattowitz/Adressbuch 1935-36,1935,2936702,from the library,,https://www.sbc.org.pl/publication/285
 www.sbc.org.pl/316681.txt,Schlesien/Güteradressbuch 1937,1937,3445954,"tesseract by page: 956 Fraktur, 10 roman",,https://www.sbc.org.pl/publication/316681
 www.sbc.org.pl/33602.txt,Waldenburg in Schlesien/Adressbuch 1929,1929,2118196,"tesseract by page: 624 Fraktur, 6 roman",,https://www.sbc.org.pl/dlibra/docmetadata?id=33602
+www.sbc.org.pl/343397.txt,Glogau und Landkreis Glogau/Adressbuch 1936,1936,2185261,"tesseract by page: 545 Fraktur, 9 roman",,https://www.sbc.org.pl/publication/343397
 www.sbc.org.pl/343403.txt,Landkreis Grottkau/Adressbuch 1926,1926,378595,"tesseract by page: 118 Fraktur, 8 roman",,https://www.sbc.org.pl/publication/343403
 www.sbc.org.pl/343404.txt,Landkreis Grottkau/Adressbuch 1929,1929,342468,"tesseract by page: 102 Fraktur, 12 roman",,https://www.sbc.org.pl/publication/343404
 www.sbc.org.pl/343405.txt,Landkreis Grottkau/Adressbuch 1936,1936,353632,"tesseract by page: 107 Fraktur, 3 roman",,https://www.sbc.org.pl/publication/343405
