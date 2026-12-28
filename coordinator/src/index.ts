@@ -5,6 +5,7 @@ import { BACKUP, fail } from "./hub";
 import { getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { join } from "./pages";
+import { REEL, load, onImage, search } from "./search";
 import { CORE, clean, isCrop } from "./validate";
 
 export { Hub } from "./hub";
@@ -86,6 +87,36 @@ app.get("/card/:id", async (c) => {
 	const o = IMAGE.test(id) ? await c.env.RESULTS.get(`review/${id}.jpg`) : null;
 	if (!o) return c.notFound();
 	return new Response(o.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+});
+
+// --- viewer ---------------------------------------------------------------
+
+app.get("/search", async (c) => c.json(await search(c.env.SEARCH, c.req.query()), 200, { "Cache-Control": "public, max-age=300" }));
+app.get("/cards/:reel/:frame", async (c) => {
+	const reel = c.req.param("reel").replace("`", "%60"), frame = Number(c.req.param("frame"));
+	if (!REEL.test(reel) || !Number.isInteger(frame)) return c.notFound();
+	return c.json({ cards: await onImage(c.env.SEARCH, reel, frame) }, 200, { "Cache-Control": "public, max-age=300" });
+});
+
+/** Pieces of a reel's PDF, one after the other. The archive's bucket does not let other sites' pages read it, so they pass through here. */
+const BLOCK = 65_536;
+app.get("/scan/:reel/:blocks", async (c) => {
+	const reel = c.req.param("reel"), list = c.req.param("blocks");
+	// Hono decodes %60 to a backtick, and one real reel name has it.
+	const name = reel.replace("`", "%60");
+	if (!REEL.test(name) || !/^\d{1,5}(,\d{1,5}){0,31}$/.test(list)) return c.notFound();
+	const base = c.env.SCANS_URL ?? "https://nara-nsdap.s3.us-east-2.amazonaws.com";
+	let size = "";
+	const parts = await Promise.all(list.split(",").map(async (n) => {
+		const r = await fetch(`${base}/${name.replace(/-[^-]*$/, "")}/${name}/${name}.pdf`, { headers: { Range: `bytes=${+n * BLOCK}-${(+n + 1) * BLOCK - 1}` } });
+		if (r.status !== 206) {
+			await r.body?.cancel();
+			fail(r.status === 404 || r.status === 416 ? 404 : 502, r.status === 404 ? "no such reel" : "the archive did not answer");
+		}
+		size = r.headers.get("Content-Range")?.split("/")[1] ?? "";
+		return r.arrayBuffer();
+	}));
+	return new Response(new Blob(parts).stream(), { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "public, max-age=31536000, immutable", "X-Size": size, "X-Content-Type-Options": "nosniff" } });
 });
 app.get("/join.txt", (c) => c.text(join(new URL(c.req.url).origin)));
 
@@ -279,6 +310,17 @@ app.post("/admin/restore", async (c) => {
 	const b = await body(c.req.raw, 25_000_000);
 	if (!["begin", "rows", "end"].includes(b.step)) fail(400, "bad step");
 	return c.json({ rows: await hub(c.env).restore(b.step, b.table, b.rows) });
+});
+
+/** The same results for the viewer's search, a stretch of one reel at a time. */
+app.post("/admin/search/:reel", async (c) => {
+	const reel = c.req.param("reel").replace("`", "%60");
+	const b = await body(c.req.raw);
+	const ok = REEL.test(reel) && [b.from, b.to].every(Number.isInteger) && Array.isArray(b.cards) && b.cards.length <= 500
+		&& b.cards.every((k: any) => Number.isInteger(k?.frame) && k.frame >= b.from && k.frame <= b.to && Number.isInteger(k.card) && typeof k.fields === "object" && k.fields);
+	if (!ok) fail(400, "bad cards");
+	await load(c.env.SEARCH, reel, b.from, b.to, b.cards);
+	return c.json({ cards: b.cards.length });
 });
 
 /** Results for everyone, made on the judge's machine. */

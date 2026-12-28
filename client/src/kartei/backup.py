@@ -12,6 +12,7 @@ import base64
 import csv
 import gzip
 import io
+import itertools
 import json
 import os
 import re
@@ -201,8 +202,25 @@ def export(folder: Path, test: Path) -> dict[str, bytes]:
         "info.json": json.dumps(info).encode()}
 
 
+def to_search(api, rows: list[dict], size: int = 200) -> None:
+    """Bring the search of the viewer up to date. Each piece covers a stretch of a reel, so cards that vanished go as well."""
+    for reel, group in itertools.groupby(rows, key=lambda r: r["reel"]):
+        frames = [list(g) for _, g in itertools.groupby(group, key=lambda r: r["frame"])]
+        pieces: list[list[dict]] = [[]]
+        for cards_ in frames:  # an image is never split
+            if len(pieces[-1]) + len(cards_) > size:
+                pieces.append([])
+            pieces[-1] += cards_
+        for i, piece in enumerate(pieces):
+            again(api, f"/admin/search/{reel}", {
+                "from": 0 if i == 0 else piece[0]["frame"], "to": 99_999 if i == len(pieces) - 1 else pieces[i + 1][0]["frame"] - 1,
+                "cards": [{"frame": r["frame"], "card": r["card"], "born": r["geb_datum_iso"],
+                           "fields": {f: [c["value"], c["status"]] for f, c in r["fields"].items()}} for r in piece]})
+
+
 def publish(api, folder: Path, test: Path) -> dict:
     made = export(folder, test)
+    to_search(api, [json.loads(line) for line in gzip.decompress(made["cards.jsonl.gz"]).splitlines()])
     for name, data in made.items():  # info.json last
         write(folder / "public" / name, data)
         again(raw, api, f"/admin/publish/{name}", data)

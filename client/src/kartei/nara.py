@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 
-BASE = "https://catalog.archives.gov/medialz/dc-metro/rg-242/12044361"
+BASE = "https://nara-nsdap.s3.us-east-2.amazonaws.com"  # the public bucket of the US National Archives; its catalog site asks programs to stay out
 USER_AGENT = "kartei-client/0.1"
 REEL_RE = re.compile(r"A3340-MF(?:KL|OK)-[A-Z]+[0-9]+(?:[A-Z]|%60)?")  # %60: one real reel name ends in a backtick
 

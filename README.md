@@ -138,6 +138,14 @@ An answer counts once two people have given the same one; if they differ, anothe
 five. People named after `--trusted` decide alone. Reels with test cards never appear there. Questions and
 answers are kept in the `--review` folder in the same form as for `kartei review` below.
 
+### The viewer
+
+`/view/` searches the finished cards and leafs through all reels. pdf.js draws the scans from the National
+Archives' [public bucket](https://nara-nsdap.s3.us-east-2.amazonaws.com/); `/scan/REEL/BLOCKS` passes the
+needed 64 KB pieces through, because the bucket does not let pages of other sites read it. The search is a copy
+of the public download in a D1 database, brought up to date by `backup --publish`. Bookmarks and notes stay in
+the visitor's browser.
+
 ### Deploy
 
 ```bash
@@ -231,5 +239,6 @@ Scans come from the [US National Archives](https://catalog.archives.gov/id/12044
 
 - **Code:** [MIT](LICENSE).
 - **Readings and corrections by contributors:** [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **pdf.js** in `website/public/view/pdfjs/`: Apache-2.0, its decoders have their own licences next to them.
 - **Not covered by either:** the scans, which come from the National Archives, and the address book texts on the
   branch `address-books`, which were made from the scans of the libraries and archives named there.

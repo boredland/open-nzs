@@ -5,6 +5,8 @@ import strong from "../../client/src/kartei/strong.json";
 export interface Env {
 	HUB: DurableObjectNamespace<Hub>;
 	RESULTS: R2Bucket;
+	SEARCH: D1Database;
+	SCANS_URL?: string; // tests point this at a fake archive
 	ADMIN_TOKEN?: string;
 	GITHUB_CLIENT_ID?: string;
 	GITHUB_URL?: string; // tests point these at a fake GitHub
