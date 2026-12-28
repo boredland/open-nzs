@@ -1,55 +1,51 @@
+import { api, signIn as askToSignIn } from "/signin.js";
+
 const wanted = new URLSearchParams(location.search).get("lang") ?? navigator.language;
 const lang = wanted.startsWith("de") ? "de" : "en";
 const T = {
 	en: {
-		title: "Read cards", names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", nsdap_mitgl_nr: "Member number" },
-		tips: { nachname: "If a name was struck out, the new one counts.", vorname: "Exactly as written, also abbreviations and titles.", geb_datum: "If it was corrected, the new date counts.", nsdap_mitgl_nr: "If a number was struck out, the new one counts." },
+		title: "Read cards", names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", nsdap_mitgl_nr: "Member number",
+			geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr_alt: "Older member number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Date of joining", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)" },
+		tips: { nachname: "If a name was struck out, the new one counts.", vorname: "Exactly as written, also abbreviations and titles.", geb_datum: "If it was corrected, the new date counts.", nsdap_mitgl_nr: "If a number was struck out, the new one counts.", other: "Exactly as written. If something was struck out, the new entry counts." },
 		place: ["Upper card", "Lower card", "Third card", "Fourth card"], film: (a, b) => `On the film this card lies between ${a} and ${b}.`,
 		hint: "Scroll to zoom, drag to move, double-click to reset", zin: "Zoom in", zout: "Zoom out", alt: "Scanned card",
 		else: "Something else", save: "Save", unclear: "Unreadable", empty: "Nothing written there", gone: "This is not a card front", back: "Back", pass: "Pass this card on",
 		yours: "Your answer: ", none: "nothing written there", unread: "unreadable", is_gone: "not a card front",
 		odd: (v) => `"${v}" looks unusual. Look again, then choose it once more to keep it.`, type: "Type what the card says, or use one of the buttons.",
 		done: "Nothing is open right now.", more: "New cards appear when more reels have been read. Thank you!", failed: "Not saved: ", load: "Could not load a card: ", settled: "This card is settled already, so your change was not saved.",
-		signin: "Sign in", signout: "Sign out", other: "Deutsch",
-		lt: "Sign in with GitHub to save answers", lp: "Your answers are published under CC0, so anyone may use them. Your GitHub name appears next to them. We only read your public GitHub profile.",
-		go: "Agree and get a code", cancel: "Not now", github: "Open GitHub", code: "Open GitHub and enter this code there. This page notices by itself when you are done.", expired: "The code ran out or was refused. Please try again.", closed: "Sign-in is not open yet. Until then you can only look around.",
+		search: "Search the cards", card: "← Back to the card", signin: "Sign in", signout: "Sign out", other: "Deutsch",
 	},
 	de: {
-		title: "Karten lesen", names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", nsdap_mitgl_nr: "Mitgliedsnummer" },
-		tips: { nachname: "Ist ein Name durchgestrichen, zählt der neue.", vorname: "Genau wie geschrieben, auch Abkürzungen und Titel.", geb_datum: "Wurde es korrigiert, zählt das neue Datum.", nsdap_mitgl_nr: "Ist eine Nummer durchgestrichen, zählt die neue." },
+		title: "Karten lesen", names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", nsdap_mitgl_nr: "Mitgliedsnummer",
+			geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr_alt: "Ältere Mitgliedsnummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eintrittsdatum", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau" },
+		tips: { nachname: "Ist ein Name durchgestrichen, zählt der neue.", vorname: "Genau wie geschrieben, auch Abkürzungen und Titel.", geb_datum: "Wurde es korrigiert, zählt das neue Datum.", nsdap_mitgl_nr: "Ist eine Nummer durchgestrichen, zählt die neue.", other: "Genau wie geschrieben. Ist etwas durchgestrichen, zählt der neue Eintrag." },
 		place: ["Obere Karte", "Untere Karte", "Dritte Karte", "Vierte Karte"], film: (a, b) => `Auf dem Film liegt diese Karte zwischen ${a} und ${b}.`,
 		hint: "Scrollen zum Zoomen, Ziehen zum Verschieben, Doppelklick setzt zurück", zin: "Vergrößern", zout: "Verkleinern", alt: "Gescannte Karte",
 		else: "Etwas anderes", save: "Speichern", unclear: "Unlesbar", empty: "Da steht nichts", gone: "Das ist keine Kartenvorderseite", back: "Zurück", pass: "Karte weitergeben",
 		yours: "Deine Antwort: ", none: "da steht nichts", unread: "unlesbar", is_gone: "keine Kartenvorderseite",
 		odd: (v) => `„${v}“ sieht ungewöhnlich aus. Sieh noch einmal hin und wähle es erneut, wenn es stimmt.`, type: "Schreib, was auf der Karte steht, oder nimm einen der Knöpfe.",
 		done: "Gerade ist nichts offen.", more: "Neue Karten kommen, sobald weitere Filme gelesen sind. Danke!", failed: "Nicht gespeichert: ", load: "Es ließ sich keine Karte laden: ", settled: "Diese Karte ist schon geklärt, deine Änderung wurde nicht gespeichert.",
-		signin: "Anmelden", signout: "Abmelden", other: "English",
-		lt: "Zum Speichern mit GitHub anmelden", lp: "Deine Antworten werden unter CC0 veröffentlicht, alle dürfen sie also nutzen. Dein GitHub-Name steht dabei. Wir lesen nur dein öffentliches GitHub-Profil.",
-		go: "Zustimmen und Code holen", cancel: "Jetzt nicht", github: "GitHub öffnen", code: "Öffne GitHub und gib dort diesen Code ein. Diese Seite merkt von selbst, wenn du fertig bist.", expired: "Der Code ist abgelaufen oder wurde abgelehnt. Bitte versuch es noch einmal.", closed: "Die Anmeldung ist noch nicht offen. Bis dahin kannst du dich nur umsehen.",
+		search: "Karten durchsuchen", card: "← Zurück zur Karte", signin: "Anmelden", signout: "Abmelden", other: "English",
 	},
 }[lang];
 const ORDER = Object.keys(T.names);
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-async function api(path, body) {
-	const r = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-	const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-	if (!r.ok) throw Object.assign(Error(j.error), { status: r.status });
-	return Object.assign(j, { status: r.status });
-}
-
 // --- texts ------------------------------------------------------------------
 document.documentElement.lang = lang;
 document.title = T.title;
 $("home").href = lang === "de" ? "/de/" : "/";
-Object.assign($("lang"), { href: `?lang=${lang === "de" ? "en" : "de"}`, textContent: T.other });
+// The viewer says which card was on show, as reel/image/card.
+const from = /^(A3340-MF(?:KL|OK)-[A-Z0-9%]+)\/(\d{1,5})\/(\d)$/.exec(new URLSearchParams(location.search).get("from") ?? "");
+$("search").href = `/view/?lang=${lang}${from ? `&reel=${encodeURIComponent(from[1])}&image=${from[2]}${from[3] === "0" ? "" : `&card=${from[3]}`}` : ""}`;
+$("search").textContent = from ? T.card : T.search;
+Object.assign($("lang"), { href: `?lang=${lang === "de" ? "en" : "de"}${from ? `&from=${encodeURIComponent(from[0])}` : ""}`, textContent: T.other });
 $("hint").textContent = T.hint; $("img").alt = T.alt; $("in").ariaLabel = T.zin; $("out").ariaLabel = T.zout;
 for (const [id, k] of [["unclear", "U"], ["empty", "0"], ["back", "B"], ["pass", "N"], ["else", "E"], ["save"], ["gone"]]) $(id).replaceChildren(...(k ? [el("kbd", { textContent: k })] : []), T[id]);
-for (const id of ["lt", "lp", "go", "cancel", "github"]) $(id).textContent = T[id];
 
 // --- questions ----------------------------------------------------------------
-let me = null, steps = [], at = -1, busy = false, odd = null, shown = "", afterLogin = null;
+let me = null, steps = [], at = -1, busy = false, odd = null, shown = "";
 const now = () => steps[at];
 const given = (s) => s.image.mine.find((a) => a.card === s.card && (a.field === s.field || a.field === ""));
 const say = (a) => a.field === "" ? T.is_gone : a.value === "" ? T.none : a.value === "[unclear]" ? T.unread : a.value;
@@ -71,8 +67,9 @@ function draw() {
 	if (over) { $("ask").textContent = T.done; $("more").textContent = T.more; $("img").hidden = true; shown = ""; return; }
 	const card = s.image.cards[s.card], a = given(s), choices = card.fields[s.field].choices.slice(0, 9);
 	odd = null;
+	$("gone").hidden = s.image.id.includes("."); // a correction asks about one field only
 	$("ask").textContent = `${s.image.cards.length > 1 ? `${T.place[s.card]}: ` : ""}${T.names[s.field]}?`;
-	$("more").textContent = (s.field === "nachname" && card.film ? `${T.film(...card.film)} ` : "") + T.tips[s.field];
+	$("more").textContent = (s.field === "nachname" && card.film ? `${T.film(...card.film)} ` : "") + (T.tips[s.field] ?? T.tips.other);
 	$("choices").append(...choices.map((v, i) => el("button", { type: "button", className: a?.field && a.value === v ? "on" : "", onclick: () => answer(v) }, el("kbd", { textContent: i + 1 }), v)));
 	$("own").value = a?.field && a.value !== "[unclear]" && !choices.includes(a.value) ? a.value : "";
 	if (a) $("msg").textContent = T.yours + say(a);
@@ -136,36 +133,13 @@ async function pass() {
 }
 
 // --- sign-in ------------------------------------------------------------------
-let attempt = 0;
 function who(handle) { me = handle; $("who").textContent = handle ?? ""; $("sign").textContent = handle ? T.signout : T.signin; }
-function signIn(then = null) {
-	afterLogin = then; attempt++;
-	$("go").hidden = false; $("go").disabled = false; $("github").hidden = $("codebox").hidden = true; $("lp").textContent = T.lp; $("lm").textContent = "";
-	if (!$("login").open) $("login").showModal();
+async function signIn(then) {
+	const handle = await askToSignIn(lang);
+	if (!handle) return;
+	who(handle);
+	if (then) then(); else { while (now()) at++; await load(); }
 }
-$("go").onclick = async () => {
-	const mine = ++attempt;
-	$("go").disabled = true;
-	try {
-		const s = await api("/auth/start", { agree_cc0: true });
-		if (new URL(s.url).origin !== "https://github.com") throw Error("GitHub");
-		$("go").hidden = true; $("github").hidden = $("codebox").hidden = false;
-		$("code").textContent = s.user_code; $("github").href = s.url; $("lp").textContent = T.code;
-		for (let wait = s.interval || 5; ;) {
-			await new Promise((r) => setTimeout(r, wait * 1000));
-			if (mine !== attempt) return;
-			const r = await api("/auth/finish", { device_code: s.device_code, agree_cc0: true, web: true });
-			if (r.handle) { who(r.handle); break; }
-			if (r.waiting === "slow_down") wait += 5;
-			else if (r.waiting !== "authorization_pending") { signIn(afterLogin); $("lm").textContent = T.expired; return; }
-		}
-		const then = afterLogin;
-		$("login").close();
-		if (then) then(); else { while (now()) at++; await load(); }
-	} catch (e) { $("lm").textContent = e.status === 503 ? T.closed : e.message; $("go").disabled = false; }
-};
-$("cancel").onclick = () => $("login").close();
-$("login").addEventListener("close", () => { attempt++; });
 $("sign").onclick = async () => {
 	if (!me) return signIn();
 	try { await api("/api/signout", {}); who(null); } catch (e) { $("msg").textContent = e.message; }
@@ -211,7 +185,7 @@ $("unclear").onclick = () => answer("[unclear]"); $("empty").onclick = () => ans
 $("back").onclick = () => { if (at > 0) { at--; draw(); } };
 $("pass").onclick = pass;
 addEventListener("keydown", (e) => {
-	if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || $("login").open) return;
+	if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector("dialog[open]")) return;
 	if (e.target.tagName === "INPUT") { if (e.key === "Escape") e.target.blur(); return; }
 	const k = e.key.toLowerCase(), b = /^[1-9]$/.test(k) && $("choices").children[k - 1];
 	const act = b ? () => b.click() : { 0: () => $("empty").click(), u: () => $("unclear").click(), b: () => $("back").click(), n: () => $("pass").click(), e: () => $("own").focus() }[k];

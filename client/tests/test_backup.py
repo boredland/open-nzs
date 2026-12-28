@@ -48,7 +48,11 @@ class Server:
         if path.startswith("/admin/table/"):
             name, offset = path.removeprefix("/admin/table/").split("?offset=")
             return self.tables[name][int(offset):][:2]  # two rows at a time
-        keys, start = sorted(self.files), int(path.partition("cursor=")[2] or 0)
+        if "prefix=" in path:
+            path, prefix = path.replace("prefix=compared/&", ""), "compared/"
+        else:
+            prefix = ""
+        keys, start = sorted(k for k in self.files if k.startswith(prefix)), int(path.partition("cursor=")[2] or 0)
         return {"files": [[k, len(self.files[k])] for k in keys[start : start + 3]], "cursor": str(start + 3) if start + 3 < len(keys) else None}
 
 
@@ -141,3 +145,16 @@ def test_search_pieces_cover_the_reel_and_keep_images_whole(api):
     rows = [{"reel": REEL, "frame": f, "card": c, "geb_datum_iso": None, "fields": {}} for f, c in [(3, 1), (3, 2), (7, 1), (8, 1), (8, 2)]]
     backup.to_search(api, rows, size=2)
     assert [(b["from"], b["to"], len(b["cards"])) for _, b in api.sent] == [(0, 6, 2), (7, 7, 1), (8, 99_999, 2)]
+
+
+def test_a_correction_decided_during_the_backup_stays_in_the_search(api, tmp_path):
+    (tmp_path / "gold").mkdir()
+    gold.write_json(tmp_path / "gold" / "sample.json", [{"id": "x", "reel": HIDDEN, "frame": 1}])
+    backup.save(api, tmp_path / "b")
+    late = lambda reel, frame, first: json.dumps({"reel": reel, "frames": {str(frame): result(first, "checked", by="anna")}}).encode()
+    api.files |= {f"compared/{'a' * 15}-10-person-1900.json": late(REEL, 10, "Neu"), f"compared/{'b' * 15}-2-person-1900.json": late(HIDDEN, 1, "Geheim")}
+    backup.publish(api, tmp_path / "b", tmp_path / "gold")
+    whole, fix = [b for p, b in api.sent if p.startswith("/admin/search/")]
+    assert whole["cards"][0]["fields"]["vorname"][0] == "=1+1"
+    assert (fix["from"], fix["to"], fix["cards"][0]["fields"]["vorname"]) == (10, 10, ["Neu", "checked"])
+    assert "Geheim" not in json.dumps(api.sent)

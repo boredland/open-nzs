@@ -1,7 +1,7 @@
 import type { Item, Kind } from "./hub";
 import { fail } from "./hub";
 
-const FIELDS = new Set(["nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand", "nsdap_mitgl_nr",
+export const FIELDS = new Set(["nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand", "nsdap_mitgl_nr",
 	"nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau"]);
 /** The fields that must agree before a card is finished. */
 export const CORE = new Set(["nachname", "vorname", "geb_datum", "nsdap_mitgl_nr"]);

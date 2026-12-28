@@ -369,6 +369,51 @@ test("review page: two people, passing, credit", async () => {
 	assert.equal((await call("/api/me", { token: client })).status, 200);
 });
 
+test("corrections from the viewer", async () => {
+	const reel = "A3340-MFOK-C0001", id = `${reel}-00004.17`;
+	const [vera, wim, xenia] = await Promise.all(["vera", "wim", "xenia"].map(browser));
+	const fix = (who, value, more = {}) => who("/api/correct", { reel, frame: 4, card: 2, field: "wohnort", value, ...more });
+	const fields = { nachname: ["Zwarg", "agreed"], wohnort: ["Colditz", "agreed"], gau: [null, "unreadable"] };
+	await admin(`search/${reel}`, { from: 0, to: 99999, cards: [{ frame: 4, card: 1, born: null, fields }, { frame: 4, card: 2, born: null, fields }] });
+	assert.equal((await call("/api/correct", { body: { reel, frame: 4, card: 2, field: "wohnort", value: "x" } })).status, 401);
+	assert.equal((await fix(vera, "Leisnig", { frame: 5 })).status, 404); // not published
+	for (const bad of [{ field: "evil" }, { value: 7 }, { value: "x".repeat(201) }, { value: "Colditz " }, { field: "gau", value: "[unclear]" }, { field: "strasse", value: "" }]) assert.equal((await fix(vera, "Leisnig", bad)).status, 400);
+
+	assert.equal((await fix(vera, "Leipzig")).status, 200);
+	assert.equal((await fix(vera, "Leisnig")).status, 200); // changed their mind
+	const seen = async () => (await call(`/cards/${reel}/4`)).json.undecided;
+	assert.deepEqual(await seen(), [[2, "wohnort"]]);
+	assert.deepEqual((await admin("suggestions")).json, [{ reel, frame: 4, card: 2, field: "wohnort", values: ["Leisnig"] }]);
+	const cards = [{ fields: {} }, { fields: { wohnort: { open: true, value: "Colditz", choices: ["Leisnig", "Colditz"] } } }];
+	const ask = (b) => admin("suggestions", { id, reel, frame: 4, card: 2, field: "wohnort", cards, image: "", ...b });
+	assert.equal((await ask({ card: 1 })).status, 400);
+	assert.equal((await ask({ id: `${reel}-00004` })).status, 400);
+	assert.equal((await ask({})).status, 200);
+	assert.deepEqual((await admin("suggestions")).json, []);
+	assert.equal((await call(`/card/${id}`)).status, 200);
+
+	const mine = async () => (await admin("review")).json.find((r) => r.id === id).answers.map((a) => [a.handle, a.card, a.value]);
+	assert.deepEqual(await mine(), [["vera", 1, "Leisnig"]]); // the suggestion counts as an answer
+	assert.equal((await wim("/review/next")).json.image.id, id);
+	assert.equal((await wim(`/api/review/${id}`, { card: 1, field: "", value: "no_card" })).status, 400);
+	assert.deepEqual((await wim(`/api/review/${id}`, { card: 1, field: "wohnort", value: "Leisnig" })).json, { left: 0 });
+	await fix(xenia, "Leißnig"); // the question is open already
+	assert.deepEqual((await admin("suggestions")).json, []);
+	assert.equal((await mine()).length, 3);
+	await admin(`review/${id}/close`, { credits: [] });
+	assert.deepEqual(await seen(), []);
+	await fix(vera, "Leipzig"); // later again: a new question
+	assert.equal((await admin("suggestions")).json.length, 1);
+	assert.equal((await ask({ id: `${reel}-00004.18`, cards: null })).status, 200); // put aside
+	assert.deepEqual([await seen(), (await admin("suggestions")).json], [[], []]);
+	await fix(wim, "Leipzig");
+	assert.equal((await seen()).length, 1);
+	const { id: wimId } = (await admin("table/users")).json.find((u) => u.handle === "wim");
+	assert.equal((await admin(`block/${wimId}`, {})).status, 200); // a blocked person's suggestion no longer shows
+	assert.deepEqual(await seen(), []);
+	assert.equal((await admin("files?prefix=review/A3340-MFOK-C0001")).json.files.length, 1);
+});
+
 test("backup and public files", async () => {
 	const users = (await admin("table/users")).json;
 	assert.ok(users.length > 5 && users.every((u) => u.handle && !Object.keys(u).some((k) => k.includes("hash"))));
@@ -432,7 +477,7 @@ test("the viewer finds cards and passes scans through", async () => {
 	await put({ from: 2, to: 5, cards: [cards[1]] }); // only this stretch is replaced
 	assert.deepEqual(await found({ surname: "m" }), ["Mayer", "Meier", "Meierling"]);
 	assert.equal((await call(`/cards/${reel}/1`)).json.cards[0].fields.ortsgr[0], "Bad Köstritz");
-	assert.deepEqual((await call(`/cards/${reel}/3`)).json, { cards: [] });
+	assert.deepEqual((await call(`/cards/${reel}/3`)).json, { cards: [], undecided: [] });
 
 	const scan = await fetch(`${URL_}/scan/${reel}/2,0`);
 	assert.equal(scan.headers.get("X-Size"), "150000");

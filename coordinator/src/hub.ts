@@ -47,8 +47,9 @@ const MAX_READINGS = 4;
 /** Frames read in a reel before its groups are judged: a surname is checked against its neighbours on film. */
 const NEIGHBOURS = 20;
 const REVIEWS_PER_DAY = 3000;
+const SUGGESTIONS_PER_DAY = 500;
 /** Everything worth keeping. Rows that point to others come first, so a copy made while people work has no loose ends. */
-export const BACKUP = ["claims", "names", "finals", "checked", "gold_seen", "counts", "review_answers", "review_seen", "review", "leases", "tasks", "users"];
+export const BACKUP = ["suggestions", "claims", "names", "finals", "checked", "gold_seen", "counts", "review_answers", "review_seen", "review", "leases", "tasks", "users"];
 const MAX_PREP_LEASES = 8; // whole-reel downloads from NARA at the same time
 
 export function familyOf(model: string): string {
@@ -119,6 +120,10 @@ export class Hub extends DurableObject<Env> {
 			CREATE INDEX IF NOT EXISTS review_answers_user ON review_answers (user_id, at);
 			CREATE TABLE IF NOT EXISTS review_seen ( -- who is through with an image; passed: without answering all of it
 				id TEXT NOT NULL, user_id TEXT NOT NULL, passed INTEGER NOT NULL, PRIMARY KEY (id, user_id)) WITHOUT ROWID;
+			CREATE TABLE IF NOT EXISTS suggestions ( -- corrections from the viewer; review_id: the question made from it, '' if it no longer fits
+				reel TEXT NOT NULL, frame INTEGER NOT NULL, card INTEGER NOT NULL, field TEXT NOT NULL, user_id TEXT NOT NULL,
+				value TEXT NOT NULL, at INTEGER NOT NULL, review_id TEXT, PRIMARY KEY (reel, frame, card, field, user_id)) WITHOUT ROWID;
+			CREATE INDEX IF NOT EXISTS suggestions_new ON suggestions (at) WHERE review_id IS NULL;
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
 		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
@@ -204,7 +209,8 @@ export class Hub extends DurableObject<Env> {
 	reviewAnswer(user: User, name: string, card: number, field: string, value: string): number {
 		if (user.trust === "blocked") fail(403, "this account is blocked");
 		const asks = this.asks(name);
-		const known = field === "" ? value === "no_card" && asks.some(([c]) => c === card) : asks.some(([c, f]) => c === card && f === field);
+		// Corrections (their names end in .number) ask about one field, never about the whole card.
+		const known = field === "" ? value === "no_card" && !name.includes(".") && asks.some(([c]) => c === card) : asks.some(([c, f]) => c === card && f === field);
 		if (!known) fail(400, "that was not asked");
 		const now = Date.now();
 		const today = this.one<{ n: number }>("SELECT count(*) n FROM review_answers WHERE user_id = ? AND at > ?", user.id, now - 24 * HOUR)!.n;
@@ -240,6 +246,55 @@ export class Hub extends DurableObject<Env> {
 		if (!asks.length) fail(400, "nothing is asked");
 		this.sql.exec("INSERT OR IGNORE INTO review (id, reel, cards, asks) VALUES (?, ?, ?, ?)",
 			name, reel, JSON.stringify(cards), JSON.stringify(asks));
+	}
+
+	// --- corrections suggested in the viewer ----------------------------------
+
+	/** Keep a suggestion. It is the person's answer to a question that the judge puts on the review page. */
+	suggest(user: User, reel: string, frame: number, card: number, field: string, value: string): void {
+		if (user.trust === "blocked") fail(403, "this account is blocked");
+		const now = Date.now();
+		const today = this.one<{ n: number }>("SELECT count(*) n FROM suggestions WHERE user_id = ? AND at > ?", user.id, now - 24 * HOUR)!.n;
+		if (today >= SUGGESTIONS_PER_DAY) fail(429, "that is enough for one day, thank you");
+		this.ctx.storage.transactionSync(() => {
+			const asked = this.one<{ id: string }>(
+				`SELECT r.id FROM suggestions s JOIN review r ON r.id = s.review_id AND r.status = 'open'
+				 WHERE s.reel = ? AND s.frame = ? AND s.card = ? AND s.field = ? LIMIT 1`, reel, frame, card, field)?.id ?? null;
+			this.sql.exec("INSERT OR REPLACE INTO suggestions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", reel, frame, card, field, user.id, value, now, asked);
+			if (asked) this.answerAs(asked, user.id, card - 1, field, value, now);
+		});
+	}
+
+	private answerAs(name: string, userId: string, card: number, field: string, value: string, at: number): void {
+		this.sql.exec("INSERT OR REPLACE INTO review_answers VALUES (?, ?, ?, ?, ?, ?)", name, userId, card, field, value, at);
+		this.sql.exec("INSERT OR REPLACE INTO review_seen VALUES (?, ?, 0)", name, userId);
+	}
+
+	/** Suggestions that are not a question yet, without telling who made them. */
+	suggested(): { reel: string; frame: number; card: number; field: string; values: string[] }[] {
+		return this.all<{ reel: string; frame: number; card: number; field: string; list: string }>(
+			`SELECT s.reel, s.frame, s.card, s.field, json_group_array(s.value) list FROM suggestions s JOIN users u ON u.id = s.user_id
+			 WHERE s.review_id IS NULL AND u.trust != 'blocked' GROUP BY 1, 2, 3, 4 ORDER BY min(s.at) LIMIT 100`,
+		).map(({ list, ...s }) => ({ ...s, values: JSON.parse(list) }));
+	}
+
+	/** Make a question of a suggestion, or without cards: put the suggestion aside. */
+	suggestionAsked(name: string, reel: string, frame: number, card: number, field: string, cards: Parameters<Hub["reviewAdd"]>[2] | null): void {
+		this.ctx.storage.transactionSync(() => {
+			if (cards) this.reviewAdd(name, reel, cards);
+			const mine = this.all<{ user_id: string; value: string; at: number }>(
+				"SELECT user_id, value, at FROM suggestions WHERE reel = ? AND frame = ? AND card = ? AND field = ? AND review_id IS NULL", reel, frame, card, field);
+			for (const s of cards ? mine : []) this.answerAs(name, s.user_id, card - 1, field, s.value, s.at);
+			this.sql.exec("UPDATE suggestions SET review_id = ? WHERE reel = ? AND frame = ? AND card = ? AND field = ? AND review_id IS NULL",
+				cards ? name : "", reel, frame, card, field);
+		});
+	}
+
+	/** Fields of an image with a suggestion that is not decided yet. */
+	undecided(reel: string, frame: number): [number, string][] {
+		return this.all<{ card: number; field: string }>(
+			`SELECT DISTINCT s.card, s.field FROM suggestions s JOIN users u ON u.id = s.user_id LEFT JOIN review r ON r.id = s.review_id
+			 WHERE s.reel = ? AND s.frame = ? AND ((s.review_id IS NULL AND u.trust != 'blocked') OR r.status = 'open')`, reel, frame).map((s) => [s.card, s.field]);
 	}
 
 	/** Open images that somebody has answered in full, with those answers. */
