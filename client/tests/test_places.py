@@ -1,0 +1,85 @@
+import pytest
+
+from kartei import judge, places
+
+ORTSBUCH = """Badendiek
+Badendiek Lgm 231 Sta - P über Güſtrow - Epg 8,5 km Kr Fi Ag Güſtrow -
+Baden-Baden St 30 000 P Epg
+Günters5berge über Gernrode Harz St 973 P Sta - Epg Güntersberge Harz
+"""
+REGISTER = """Alphabetisches Verzeichnis der Gemeinden
+
+Buckow, Stadt ... 4/29
+—//Wendisch .... 4/31
+Oken//Wehren- ... 7/11
+Olbersleben ...... 17/26
+Oldendorf ....... 2/18
+— rennen 8/37
+"""
+
+
+@pytest.fixture
+def known(tmp_path):
+    for name, text in (("o", ORTSBUCH), ("r", REGISTER)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "1.txt").write_text(text)
+    places.build(tmp_path / "o", tmp_path / "r", tmp_path / "places.txt")
+    return places.Places(tmp_path / "places.txt")
+
+
+def test_names_from_both_lists(known):
+    for name in ("Badendiek", "Güstrow", "Baden-Baden", "Güntersberge", "Gernrode Harz", "Buckow", "Wendisch Buckow",
+                 "Wehrenoken", "Olbersleben", "Oldendorf", "Kreis Güstrow", "Buckow a. d. O."):
+        assert known.known(name), name
+    for name in ("Badendick", "Lgm", "Wehren", "rennen", ""):
+        assert not known.known(name), name
+
+
+def test_chooses_only_between_similar_readings(known):
+    def choose(*readings):
+        return known.choose("geb_ort", list(readings))
+
+    assert choose("Güstrow", "Güstron", "[unclear]", None) == "Güstrow"
+    assert choose("Güstron", "Gustrau") is None  # none is a place
+    assert choose("Olbersleben", "Oldendorf") is None  # both are
+    assert choose("Güstrow", "Rostok") is None  # another entry, not a misread letter
+    # What says more must not lose to the shorter reading.
+    for more in ("Güstron 11", "Güstrow II", "Wr.Güstrow", "Güstrow/W"):
+        assert choose("Güstrow", more) is None, more
+    assert choose("Güstrow I", "Güstrow II") is None
+    assert choose("Güstrow", "Güstrow.") is None  # nothing to choose
+
+
+def test_in_the_comparison(known):
+    class Books:
+        places = known
+
+        def find(self, readings):
+            return []
+
+    def compare(a, b, books=Books()):
+        same = {"nachname": "Laschke", "vorname": "Käte", "geb_datum": "1.2.1890", "nsdap_mitgl_nr": "4155814"}
+        return judge.compare([1], [("u1", "glm", {"1": {"cards": [same | a]}}), ("u2", "qwen", {"1": {"cards": [same | b]}})], books)[1]["cards"][0]
+
+    town = compare({"wohnort": "Güstrow", "beruf_stand": "Olbersleben"}, {"wohnort": "Güstron", "beruf_stand": "Olbersleden"})
+    assert (town["wohnort"]["status"], town["wohnort"]["value"]) == ("supported", "Güstrow")
+    assert town["beruf_stand"]["status"] == "disputed"  # places only
+    # What readers agree on stays, even if it is not in the list.
+    assert compare({"wohnort": "Güstron"}, {"wohnort": "Güstron"})["wohnort"]["status"] == "agreed"
+
+
+def test_cards_finished_before_the_list_are_decided_when_published(known, tmp_path):
+    import json
+
+    from kartei import backup
+
+    field = {"status": "disputed", "value": None, "readings": {"u1": "Güstrow", "u2": "Güstron"}}
+    task = "a" * 15
+    state = {"finals": [{"reel": "R"}], "users": [], "leases": [], "tasks": [
+        {"id": task, "kind": "read", "reel": "R", "status": "done", "frames": "[]", "crops": '[{"frame": 1}]'}]}
+    backup.write(tmp_path / "state" / "2026-12-28.json.gz", backup.gzip.compress(json.dumps(state).encode()))
+    backup.write(tmp_path / "files" / "compared" / f"{task}-1.json",
+                 json.dumps({"frames": {"1": {"agreed": True, "cards": [{"geb_ort": field}]}}}).encode())
+    before, after = (backup.cards(tmp_path, set(), p)[0]["fields"]["geb_ort"] for p in (None, known))
+    assert (before["status"], before["value"]) == ("disputed", None)
+    assert (after["status"], after["value"], len(after["readings"])) == ("supported", "Güstrow", 2)

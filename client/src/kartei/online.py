@@ -91,21 +91,23 @@ def picture(img) -> str:
     return base64.b64encode(jpg.tobytes()).decode()
 
 
-def published(api, reel: str, frame: int) -> tuple[dict, dict] | None:
+def published(api, reel: str, frame: int, places=None) -> tuple[dict, dict] | None:
     """The group of a finished image and its newest result, which is what the viewer shows."""
     for group in api(f"/admin/closed/{reel}", {"frames": [frame]}):
         files = [k for k, _ in api(f"/admin/files?prefix=compared/{group['id']}-")["files"]]
         for key in sorted(files, key=lambda k: backup.age(k.rsplit("/", 1)[1]), reverse=True):
             result = api(f"/admin/file?key={key}")["frames"].get(str(frame))
             if result:
+                for card in result["cards"] if places else ():
+                    places.settle(card)
                 return (group, result) if result["agreed"] else None
     return None
 
 
-def apply(api, row: dict, answer: dict) -> bool:
+def apply(api, row: dict, answer: dict, places=None) -> bool:
     """Put what people decided about one field into the published result. All else stays as it is."""
     reel, frame, (i, f) = row["reel"], row["frame"], asked(row)[0]
-    now = published(api, reel, frame)
+    now = published(api, reel, frame, places)
     if not now or len(now[1]["cards"]) != len(row["cards"]):
         return False
     group, cards = now[0], [dict(c) for c in now[1]["cards"]]
@@ -139,8 +141,8 @@ def offers(field: str, now: str | None, new: list[str], readings: list[str | Non
 class Corrections:
     """Suggestions from the viewer: each becomes a question of its own, and changes the card once people agree."""
 
-    def __init__(self, api, folder: Path):
-        self.api, self.index = api, folder / "corrections.json"
+    def __init__(self, api, folder: Path, places=None):
+        self.api, self.index, self.places = api, folder / "corrections.json", places
         self.rows = {r["id"]: r for r in json.loads(self.index.read_text())} if self.index.exists() else {}
 
     def keep(self) -> None:
@@ -158,7 +160,7 @@ class Corrections:
                 if want > item["need"]:
                     self.api(f"/admin/review/{item['id']}/need", {"need": want})
                 continue
-            fits = apply(self.api, row, answer)
+            fits = apply(self.api, row, answer, self.places)
             self.api(f"/admin/review/{item['id']}/close", {"credits": credit if fits else []})
             row["closed"], row["answer"] = True, answer
             self.keep()
@@ -174,7 +176,7 @@ class Corrections:
             reel, frame, card, f = s["reel"], s["frame"], s["card"], s["field"]
             name = f"{reel}-{frame:05d}.{time.time_ns() // 1_000_000}"
             question = {"id": name, "reel": reel, "frame": frame, "card": card, "field": f}
-            now = None if reel in hidden else published(self.api, reel, frame)
+            now = None if reel in hidden else published(self.api, reel, frame, self.places)
             if not now or not 1 <= card <= len(now[1]["cards"]):
                 self.api("/admin/suggestions", question | {"cards": None})
                 done += 1
@@ -238,7 +240,7 @@ def sync(api, folder: Path, test: Path | None, trusted: set[str] = frozenset(), 
     rows = {r["id"]: r for r in json.loads(index.read_text())}
     # Test cards must stay unknown, so their reels never appear on the page.
     hidden = gold.reels_in(test) if test and (test / "sample.json").exists() else set()
-    fixes, items = Corrections(api, folder), api("/admin/review")
+    fixes, items = Corrections(api, folder, books.places if books else None), api("/admin/review")
     # Decisions first: they do not need the archive, so they go on when it is down.
     done, credits = fixes.decide(items, trusted), {}
     for item in items:

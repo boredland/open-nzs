@@ -21,7 +21,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Order on the film.** Cards are filed by name, so a surname must fit between its neighbours. | surname | Order held for 92 of 95 neighbouring pairs, though these were often hundreds of frames apart. File order is partly phonetic (Paetzold/Petzold). |
 | **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | In the judge, see [below](#member-number-against-admission-date). Does not catch errors in the last digits. |
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
-| **Place list** (GeoNames, later GOV and Meyers). | birthplace, residence, Ortsgruppe | Contained 34 of 41 correct places, but also 29 of 87 wrong readings. Good for choosing between two values, not as proof. |
+| **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
 | **Closed list of Gaue**, with places per Gau. | Gau, Ortsgruppe | Not measured. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
@@ -152,6 +152,33 @@ Effect on stored readings: of about 5,250 agreed numbers 80 became doubtful, and
 about half were real misreadings, mostly a pale digit that was dropped. 41 numbers were settled
 by the date. The number of finished frames hardly changes (1,795 before, 1,773 after): the
 check finds errors, it does not save readings.
+
+## List of places
+
+`kartei places` takes about 149,000 spellings of place names from the recognised text of two books:
+
+- *Müllers Großes Deutsches Ortsbuch*, 7th edition, 1938: about 140,000 places, hamlets included.
+- *Amtliches Gemeindeverzeichnis für das Deutsche Reich*, 4th edition, 1939, part I: municipalities of
+  Germany and Austria.
+
+The Sudetenland is mostly missing. The books and the list stay on the project's computer.
+
+A disputed birthplace, residence or Ortsgruppe becomes `supported` if exactly one of the different
+readings is in the list and all others look like it (at least 65 of 100, equally many words, same
+numbers). So "Neustadt" does not win over "Wr. Neustadt", which says more. Readings that differ more are usually another entry on the card, not a misread letter.
+
+Measured on 28 December 2026 with the published cards. The truth is the value that two readers or a person
+settled, the rival is what another reader saw:
+
+| | Picked right | Wrong | Disputed fields decided |
+|---|---|---|---|
+| Birthplace | 158 (90%) | 18 | 97 of 986 |
+| Residence | 28 (88%) | 4 | 35 of 1,750 |
+| Ortsgruppe | 126 (92%) | 11 | 98 of 1,136 |
+
+The rules were adjusted on the same cards, so expect slightly less elsewhere. Some of the "wrong" ones look like
+errors both readers shared (Chemitz for Chemnitz). Typical real ones are places outside the list
+(Saaz, Zwittau). These fields are therefore less sure than `agreed` ones.
 
 ## A fourth reader for what stays open
 
