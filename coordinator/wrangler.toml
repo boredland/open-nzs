@@ -25,3 +25,9 @@ class_name = "Hub"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Hub"]
+
+# Search of the viewer: a copy of the public results. The judge's machine fills it and creates the table.
+[[d1_databases]]
+binding = "SEARCH"
+database_name = "open-nzs-search"
+database_id = "a4836fb3-69d9-42b5-9ce5-bccaf860322b"

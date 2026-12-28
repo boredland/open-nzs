@@ -105,6 +105,9 @@ def test_public_download(api, tmp_path):
         backup.publish(api, folder, test)
     gold.write_json(test / "sample.json", [{"id": "x", "reel": HIDDEN, "frame": 1}])
     assert backup.publish(api, folder, test)["cards"] == 2
+    [(path, piece)] = api.sent  # the viewer's search gets the same cards
+    assert path == f"/admin/search/{REEL}" and (piece["from"], piece["to"]) == (0, 99_999)
+    assert [c["frame"] for c in piece["cards"]] == [10, 11] and piece["cards"][1]["fields"]["gau"] == [None, "disputed"]
     text = api.files["public/cards.csv"].decode("utf-8-sig")
     first, second = csv.DictReader(io.StringIO(text))
     assert [first["frame"], second["frame"]] == ["10", "11"]  # 12 waits, other reels are hidden or not final
@@ -132,3 +135,9 @@ def test_restore(api, tmp_path):
     assert {b["table"]: b["rows"] for b in steps[1:-1]} == api.tables
     files = {b["key"]: base64.b64decode(b["data"]) for p, b in api.sent if p == "/admin/restore-file"}
     assert files == {k: v for k, v in api.files.items() if not k.startswith("public/")}
+
+
+def test_search_pieces_cover_the_reel_and_keep_images_whole(api):
+    rows = [{"reel": REEL, "frame": f, "card": c, "geb_datum_iso": None, "fields": {}} for f, c in [(3, 1), (3, 2), (7, 1), (8, 1), (8, 2)]]
+    backup.to_search(api, rows, size=2)
+    assert [(b["from"], b["to"], len(b["cards"])) for _, b in api.sent] == [(0, 6, 2), (7, 7, 1), (8, 99_999, 2)]

@@ -27,6 +27,8 @@ const admin = (path, body) => call(`/admin/${path}`, { token: "test-admin", body
 const user = async (handle) => (await call("/auth/dev", { body: { handle, agree_cc0: true } })).json.token;
 const lease = (token, body) => call("/api/lease", { token, body });
 
+const SCAN = "/A3340-MFOK/A3340-MFOK-H0030%60/A3340-MFOK-H0030%60.pdf";
+const PDF = Buffer.from(Uint8Array.from({ length: 150_000 }, (_, i) => (i * 7 + (i >> 8)) % 256));
 const CROP = [0.1, 0.1, 0.9, 0.9];
 const prepBody = (kinds) => ({ pages: kinds.length, bytes: 1, sha256: "a".repeat(64), frames: kinds.map((k) => k === "front" ? [k, CROP, 0.02] : k === "hand" ? ["front", CROP, 0.98] : [k, CROP]) });
 const readBody = (items, cards = [{ nachname: "Zwarg", evil: "x" }]) => ({
@@ -43,6 +45,12 @@ async function prepare(reel, fronts, who) {
 
 before(async () => {
 	github = createServer((req, res) => {
+		if (req.url === SCAN) { // the archive's bucket
+			const [a, b] = /bytes=(\d+)-(\d+)/.exec(req.headers.range).slice(1).map(Number);
+			if (a >= PDF.length) return res.writeHead(416).end();
+			return res.writeHead(206, { "Content-Range": `bytes ${a}-${Math.min(b, PDF.length - 1)}/${PDF.length}` }).end(PDF.subarray(a, b + 1));
+		}
+		if (req.url.endsWith(".pdf")) return res.writeHead(404).end();
 		const reply = { "/login/device/code": { device_code: "d", user_code: "AB-12", verification_uri: "https://github.com/login/device", interval: 1 },
 			"/login/oauth/access_token": { access_token: "gh-secret" }, "/user": { login: "octo", id: 7 } }[req.url];
 		if (req.url === "/user") assert.equal(req.headers.authorization, "Bearer gh-secret");
@@ -52,7 +60,7 @@ before(async () => {
 	}).listen(0, "127.0.0.1");
 	await new Promise((r) => github.once("listening", r));
 	const gh = `http://127.0.0.1:${github.address().port}`;
-	const vars = { ADMIN_TOKEN: "test-admin", DEV_LOGIN: "1", LEASE_SECONDS: "3", GITHUB_CLIENT_ID: "x", GITHUB_URL: gh, GITHUB_API_URL: gh };
+	const vars = { ADMIN_TOKEN: "test-admin", DEV_LOGIN: "1", LEASE_SECONDS: "3", GITHUB_CLIENT_ID: "x", GITHUB_URL: gh, GITHUB_API_URL: gh, SCANS_URL: gh };
 	dev = spawn("npx", ["wrangler", "dev", "--port", PORT, "--inspector-port", PORT + 1, "--persist-to", state, "--show-interactive-dev-session=false",
 		...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 	dev.stdout.on("data", (d) => (log += d));
@@ -393,4 +401,41 @@ test("backup and public files", async () => {
 	assert.equal((await admin("publish/info.json", { cards: 3 })).status, 200);
 	assert.deepEqual((await call("/data/info.json")).json, { cards: 3 });
 	assert.equal((await call("/data/constructor")).status, 404);
+});
+
+test("the viewer finds cards and passes scans through", async () => {
+	const reel = "A3340-MFOK-H0030%60";
+	const get = async (q) => (await call(`/search?${new URLSearchParams(q)}`)).json;
+	const found = async (q) => (await get(q)).hits.map((h) => h.fields.nachname[0]);
+	assert.deepEqual(await get({ surname: "Meier" }), { hits: [], more: false }); // nothing loaded yet
+	const card = (frame, nachname, vorname, born, nr, more = {}) => ({ frame, card: 1, born, fields: { nachname: [nachname, "agreed"], vorname: [vorname, "checked"], nsdap_mitgl_nr: [nr, "agreed"], ...more } });
+	const cards = [card(1, "Meier", "Karl Heinz", "1884-07-30", "8.970.208", { ortsgr: ["Bad Köstritz", "agreed"] }), card(2, "Mayer", "Anna", "1901-02-03", "12"),
+		card(3, "Müller-Weiß", "'; DROP TABLE cards", "1884", "77", { nsdap_mitgl_nr_alt: ["55", "agreed"] }), card(9, "Meierling", "Ida", null, "5")];
+	const put = (b, r = reel) => admin(`search/${r}`, { from: 0, to: 99999, cards, ...b });
+	assert.equal((await put({}, "evil")).status, 400);
+	assert.equal((await put({ from: 2 })).status, 400);
+	assert.equal((await call(`/admin/search/${reel}`, { body: {} })).status, 401);
+	assert.equal((await put({})).status, 200);
+
+	assert.deepEqual(await found({ surname: "Meier" }), ["Meier", "Meierling", "Mayer"]); // exact, same start, same sound
+	assert.deepEqual(await found({ surname: "muller weiss" }), ["Müller-Weiß"]);
+	assert.deepEqual(await found({ surname: "m", first: "heinz" }), ["Meier"]);
+	assert.deepEqual(await found({ born: "30.7.84" }), ["Meier"]);
+	assert.deepEqual(await found({ born: "1884" }), ["Meier", "Müller-Weiß"]);
+	assert.deepEqual(await found({ number: "8970208" }), ["Meier"]);
+	assert.deepEqual(await found({ number: "55" }), ["Müller-Weiß"]); // an old number counts too
+	assert.deepEqual(await found({ place: "Badkö" }), ["Meier"]);
+	assert.deepEqual(await found({ surname: "%" , number: "12" }), ["Mayer"]);
+	for (const q of [{}, { surname: "%_" }, { born: "32.1.1900" }, { born: "Mai" }]) assert.equal((await call(`/search?${new URLSearchParams(q)}`)).status, 400);
+	assert.equal((await get({ surname: "Meier", skip: "1" })).hits.length, 2);
+
+	await put({ from: 2, to: 5, cards: [cards[1]] }); // only this stretch is replaced
+	assert.deepEqual(await found({ surname: "m" }), ["Mayer", "Meier", "Meierling"]);
+	assert.equal((await call(`/cards/${reel}/1`)).json.cards[0].fields.ortsgr[0], "Bad Köstritz");
+	assert.deepEqual((await call(`/cards/${reel}/3`)).json, { cards: [] });
+
+	const scan = await fetch(`${URL_}/scan/${reel}/2,0`);
+	assert.equal(scan.headers.get("X-Size"), "150000");
+	assert.deepEqual(Buffer.from(await scan.arrayBuffer()), Buffer.concat([PDF.subarray(131072), PDF.subarray(0, 65536)]));
+	for (const path of [`${reel}/9`, `${reel}/0-5`, "A3340-MFOK-A0001/0", "..%2Fsecret/0", `${reel}/${Array(33).fill(0)}`]) assert.equal((await fetch(`${URL_}/scan/${path}`)).status, 404);
 });

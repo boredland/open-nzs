@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search the cards</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='2' fill='%231f5f8b'/%3E%3Cpath d='M7 13h18M7 19h11' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/view/view.css">
+<script type="module" src="/view/view.js"></script>
+</head>
+<body>
+<header>
+  <a id="home" href="/">Nazis verteilen</a><span class="gap"></span><a id="read" href="/review/"></a><a id="lang" href="?"></a>
+</header>
+<aside id="side">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-find" aria-controls="find"></button><button type="button" role="tab" id="tab-marks" aria-controls="marks"></button>
+  </div>
+  <section id="find" role="tabpanel" aria-labelledby="tab-find">
+    <form id="form" autocomplete="off">
+      <label><span></span><input name="surname" spellcheck="false"></label>
+      <label><span></span><input name="first" spellcheck="false"></label>
+      <label><span></span><input name="born" spellcheck="false" placeholder="1884 · 30.7.1884"></label>
+      <label><span></span><input name="number" spellcheck="false" inputmode="numeric"></label>
+      <label class="wide"><span></span><input name="place" spellcheck="false"></label>
+      <button class="primary wide" id="go"></button>
+    </form>
+    <p id="found" role="status"></p>
+    <ul id="hits" class="list"></ul>
+    <button type="button" id="more" hidden></button>
+    <p id="scope" class="dim"></p>
+  </section>
+  <section id="marks" role="tabpanel" aria-labelledby="tab-marks" hidden>
+    <p id="local" class="dim"></p>
+    <ul id="marklist" class="list"></ul>
+    <div class="line"><button type="button" id="export"></button><button type="button" id="import"></button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <p id="marknote" role="status"></p>
+  </section>
+</aside>
+<main>
+  <div id="bar">
+    <label><span id="reel-l"></span><input id="reel" list="reels" spellcheck="false"><datalist id="reels"></datalist></label>
+    <label><span id="no-l"></span><input id="no" inputmode="numeric" size="5"></label><span id="of" class="dim"></span>
+    <span class="gap"></span>
+    <button type="button" id="mark"></button><button type="button" id="copy"></button><a id="tiff" class="button"></a>
+  </div>
+  <div id="view" tabindex="0">
+    <img id="img" alt="" draggable="false" hidden><p id="state" role="status"></p>
+    <button type="button" id="prev" class="side">‹</button><button type="button" id="next" class="side">›</button>
+    <div id="tools"><button type="button" id="turn">⟳</button><button type="button" id="in">+</button><button type="button" id="out">−</button></div>
+  </div>
+  <div id="film"><div id="strip"></div><input type="range" id="slide" min="1" value="1"></div>
+  <div id="cards"></div>
+</main>
+<dialog id="note">
+  <form method="dialog" id="noteform">
+    <h2 id="nt"></h2><p id="nw" class="dim"></p>
+    <label><span id="nl"></span><textarea id="text" rows="4" maxlength="5000"></textarea></label>
+    <div class="line"><button type="submit" value="save" class="primary" id="ns"></button><button type="button" id="nc"></button><span class="gap"></span><button type="button" id="nd"></button></div>
+  </form>
+</dialog>
+</body>
+</html>
