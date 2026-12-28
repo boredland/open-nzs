@@ -1,4 +1,4 @@
-"""Denazification files of the people on the cards, from the archives' finding aids (docs/denazification.md).
+"""Denazification and some other files of the people on the cards, from the archives' finding aids (docs/denazification.md).
 
 `tools/fetch_denazification.py` fetches the entries, `build` makes one SQLite file of them and
 `Files` finds those of a card. A link only says "probably the same person"; it changes no value.
@@ -19,46 +19,70 @@ from .fields import parse_date
 
 SETTLED = ("agreed", "supported", "arbitrated", "checked")
 MOST = 5  # files shown for one card
+# North Rhine-Westphalia, Baden-Württemberg, Schleswig-Holstein, Brandenburg, Berlin, and the files of the
+# Reichskulturkammer in the Bundesarchiv, which are no denazification files and are never called so.
+ARCHIVES = ("nrw", "bw", "sh", "bb", "be", "rkk")
 
 
-def person(archive: str, label: str, view: list[str]) -> tuple[str, str, str] | None:
-    """(surname, first name, birth date) of an entry; None if it is not about one person."""
+DATE = r"\d{1,2}\.\s?\d{1,2}\.\s?\d{4}"
+WORD = r"[^\W\d_][\w'’.-]*"
+
+
+def people(archive: str, label: str, view: list[str]) -> list[tuple[str, str, str]]:
+    """(surname, first name, birth date) of everybody an entry names. Some entries list a whole box of files."""
+    text = "\n".join([label, *view])
     if archive == "nrw":  # "Entnazifizierung Karl Beispiel , geb. 23.09.1904 (Prokurist)"
-        m = re.match(r"Entnazifizierung\s+(.+?)\s*,\s*geb\.\s*(\d\d?\.\d\d?\.\d{4})", label)
-        if not m or " " not in m[1]:
-            return None
-        first, last = m[1].rsplit(" ", 1)
-        born = m[2]
-    else:  # "Beispiel, Karl" and a line "Geburtsdatum: 24.10.1899"
-        m = re.search(r"Geburtsdatum: (\d\d?\.\d\d?\.\d{4})", "\n".join(view))
-        if not m or "," not in label:
-            return None
-        last, first = (x.strip() for x in label.split(",", 1))
-        born = m[1]
-    date = parse_date(born, birth=True)
-    return (last, first, "-".join(f"{x:02d}" for x in date)) if date and key(last) and first else None
+        found = [(m[2], m[1], m[3]) for m in re.finditer(rf"^Entnazifizierung\s+(.+)\s(\S+?)\s*,\s*geb\.\s*({DATE})", label)]
+    elif archive == "bw":  # "Beispiel, Karl" and a line "Geburtsdatum: 24.10.1899"
+        m = re.search(rf"Geburtsdatum: ({DATE})", text)
+        found = [(*label.split(",", 1), m[1])] if m and "," in label else []
+    elif archive == "sh":  # "Angaben zur Person (2): Personenname: Beispiel, Karl", then the same with "Geburtsdatum"
+        who = re.findall(r"Angaben zur Person( \(\d+\))?: (Personenname|Geburtsdatum): ([^\n]+)", text)
+        born = {n: v for n, what, v in who if what == "Geburtsdatum"}
+        found = [(*v.split(",", 1), born[n]) for n, what, v in who if what == "Personenname" and "," in v and n in born]
+        # "Fragebögen von: Beispiel, Karl (geb. 03.01.1885) Muster, Anna (geb. ...)"
+        found += re.findall(rf"(?<!\w)({WORD}(?: {WORD})?), ({WORD}(?: {WORD}){{0,4}}) \(geb\.?\s*({DATE})\)", text)
+        m = re.search(rf"^Enthält: geb\. ({DATE})", text, re.M)  # the label is the name
+        found += [(*label.split(",", 1), m[1])] if m and "," in label else []
+    elif archive == "bb":  # "Beispiel (Beyspiel), Karl, *13.07.1911. - Muster geb. Probe, Anna, *..."
+        if "außerhalb Entnazifizierung" in text or "Entnazifizierung" not in text and "Kontrollratsdirektive" not in text and "SMAD-Befehl" not in text:
+            return []
+        found = re.findall(rf"(?<!\w)({WORD}(?: {WORD}){{0,3}})(?: \([^)]*\))?, ({WORD}(?: {WORD}){{0,4}}), \*\s?({DATE})", text)
+    elif archive == "be":  # "Entnazifizierungsverfahren Anna Muster geb. Probe (*17.01.1910)", "Vorgang Nr. 4451 Karl Beispiel (*...).- Nr. 4452 ..."
+        found = [(m[2], m[1], m[3]) for m in re.finditer(
+            rf"(?:verfahren|\bzu|\bund|\bNr\. [\dIVX/]+) ((?:{WORD} ){{1,5}}?)((?:(?:von|van|de|der) )*{WORD})(?: geb\. [^(]+)? \(\*({DATE})", text)]
+    else:  # rkk: "Beispiel, Karl Geburtsdatum: 19.9.1906"
+        found = re.findall(rf"^([^,\n]+), ([^\n]+?) Geburtsdatum: ({DATE})", text, re.M)
+    out = {}
+    for last, first, born in found:
+        last = re.sub(r"\s*(?:\(.*|\bgeb\..*|\bverw\..*)", "", last).strip(" -.")
+        date = parse_date(re.sub(r"\s", "", born), birth=True)
+        if date and None not in date and key(last) and first.strip():
+            out.setdefault((key(last), first.strip(), date), (last, first.strip(), "-".join(f"{x:02d}" for x in date)))
+    return list(out.values())
 
 
 def build(entries: Path, out: Path) -> dict[str, int]:
-    """`entries` holds a folder per archive (nrw, bw) with the fetched pieces."""
+    """`entries` holds a folder per archive with the fetched pieces."""
     tmp = out.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
     db = sqlite3.connect(tmp)
-    db.execute("CREATE TABLE files (born TEXT, surname TEXT, first TEXT, id TEXT PRIMARY KEY, archive TEXT, scan INTEGER) WITHOUT ROWID")
+    db.execute("CREATE TABLE files (born TEXT, surname TEXT, first TEXT, id TEXT, archive TEXT, scan INTEGER, people INTEGER)")
     count = {}
-    for archive in ("nrw", "bw"):
+    for archive in ARCHIVES:
         if not json.loads((entries / archive / "cursor.json").read_text())["done"]:
             raise SystemExit(f"{archive} is not fetched completely")
-        seen = people = 0
+        seen = named = 0
         for piece in sorted((entries / archive).glob("*.json.gz")):
             rows = []
             for d in json.loads(gzip.decompress(piece.read_bytes())):
                 seen += 1
-                if (p := person(archive, d["label"][0], d.get("view", []))) and re.fullmatch(r"[0-9A-Z]{32}", d["id"]):
-                    rows.append((p[2], p[0], p[1], d["id"], archive, d.get("digitalisat") == "true"))
-            db.executemany("INSERT OR IGNORE INTO files VALUES (?,?,?,?,?,?)", rows)
-            people += len(rows)
-        count |= {f"{archive} entries": seen, f"{archive} people": people}
+                if re.fullmatch(r"[0-9A-Z]{32}", d["id"]):
+                    who = people(archive, d["label"][0], d.get("view", []))
+                    rows += [(born, last, first, d["id"], archive, d.get("digitalisat") == "true", len(who)) for last, first, born in who]
+            db.executemany("INSERT INTO files VALUES (?,?,?,?,?,?,?)", rows)
+            named += len(rows)
+        count |= {f"{archive} entries": seen, f"{archive} people": named}
     db.execute("CREATE INDEX by_born ON files (born)")
     db.commit()
     db.close()
@@ -90,7 +114,9 @@ class Files:
         date = parse_date(settled("geb_datum"), birth=True) if settled("geb_datum") else None
         if not date or None in date:
             return []
-        rows = self.db.execute("SELECT surname, first, id, archive, scan FROM files WHERE born = ? ORDER BY scan DESC, id",
+        rows = self.db.execute("SELECT surname, first, id, archive, scan, people FROM files WHERE born = ? ORDER BY archive = 'rkk', scan DESC, id",
                                ("-".join(f"{x:02d}" for x in date),))
-        return [{"id": i, "archive": archive, "scan": bool(scan)} for last, first, i, archive, scan in rows
-                if same_surname(last, settled("nachname")) and same_first(first, settled("vorname"))][:MOST]
+        found = {i: {"id": i, "archive": archive, "scan": bool(scan), "several": people > 1}
+                 for last, first, i, archive, scan, people in rows
+                 if same_surname(last, settled("nachname")) and same_first(first, settled("vorname"))}
+        return list(found.values())[:MOST]

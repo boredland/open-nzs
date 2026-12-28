@@ -189,7 +189,7 @@ def export(folder: Path, test: Path, places=None, akten=None) -> dict[str, bytes
     rows = cards(folder, gold.reels_in(test), places, akten)
     text = io.StringIO()
     w = csv.writer(text, lineterminator="\n")
-    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff", "denazification_files"])
+    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff", "denazification_files", "reichskulturkammer_files"])
     for r in rows:
         values = {f: c["value"] for f, c in r["fields"].items()}
         r["flags"] = flags({f: v for f, v in values.items() if v})
@@ -198,7 +198,7 @@ def export(folder: Path, test: Path, places=None, akten=None) -> dict[str, bytes
         w.writerow([r["reel"], r["frame"], r["card"], *(cell(values.get(f)) for f in FIELDS), r["geb_datum_iso"] or "",
                     *(r["fields"].get(f, {}).get("status", "empty") for f in FIELDS), " ".join(f"{f}:{why}" for f, why in r["flags"].items()),
                     cell("; ".join(by)), reel_url(r["reel"]), tiff_url(r["reel"], r["frame"]),
-                    " ".join(ITEM + a["id"] for a in r.get("files", []))])
+                    *(" ".join(ITEM + a["id"] for a in r.get("files", []) if (a["archive"] == "rkk") == rkk) for rkk in (False, True))])
     info = {"made": time.strftime("%Y-%m-%d"), "cards": len(rows), "images": len({(r["reel"], r["frame"]) for r in rows}),
             "reels": len({r["reel"] for r in rows}), "licence": "CC0-1.0"}
     return {  # the byte order mark makes spreadsheets show umlauts correctly

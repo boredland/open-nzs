@@ -61,11 +61,12 @@ export interface Card {
 	card: number;
 	born: string | null; // year-month-day
 	fields: Record<string, [value: string | null, status: string]>;
-	files?: { id: string; archive: string; scan: boolean }[]; // denazification files, probably of the same person
+	files?: { id: string; archive: string; scan: boolean; several?: boolean }[]; // files probably about the same person; several: and about others
 }
 /** Whether a card's list of files is as it should be. Older judges send none. */
 export const isFiles = (f: any) => f === undefined || (Array.isArray(f) && f.length <= 5
-	&& f.every((x) => /^[0-9A-Z]{32}$/.test(x?.id) && ["nrw", "bw"].includes(x.archive) && typeof x.scan === "boolean"));
+	&& f.every((x) => /^[0-9A-Z]{32}$/.test(x?.id) && ["nrw", "bw", "sh", "bb", "be", "rkk"].includes(x.archive) && typeof x.scan === "boolean"
+		&& [undefined, true, false].includes(x.several)));
 
 /** Replace the cards of one stretch of a reel. Rows that did not change are not written again. */
 export async function load(db: D1Database, reel: string, from: number, to: number, cards: Card[]): Promise<void> {

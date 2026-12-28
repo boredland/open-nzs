@@ -1,4 +1,4 @@
-"""Fetch the finding aid entries on denazification from the Deutsche Digitale Bibliothek.
+"""Fetch the finding aid entries on denazification, and on the Reichskulturkammer, from the Deutsche Digitale Bibliothek.
 
 Usage: python tools/fetch_denazification.py data/denazification
 
@@ -30,14 +30,22 @@ def ask(**query):
     raise SystemExit("gave up; run it again later")
 
 
-for name, provider in (("nrw", "Landesarchiv Nordrhein-Westfalen"), ("bw", "Landesarchiv Baden-Württemberg")):
+SOURCES = {
+    "nrw": (QUERY, "Landesarchiv Nordrhein-Westfalen"),
+    "bw": (QUERY, "Landesarchiv Baden-Württemberg"),
+    "sh": (QUERY, "Landesarchiv Schleswig-Holstein"),
+    "bb": (QUERY, "Brandenburgisches Landeshauptarchiv"),
+    "be": (QUERY, "Landesarchiv Berlin"),
+    "rkk": ('"R 9361-V"', "Bundesarchiv"),  # files of the Reichskulturkammer, no denazification files
+}
+for name, (query, provider) in SOURCES.items():
     folder = here / name
     folder.mkdir(parents=True, exist_ok=True)
     mark = folder / "cursor.json"
     s = json.loads(mark.read_text()) if mark.exists() else {"cursor": "*", "n": 0, "rows": 0, "done": False}
     while not s["done"]:
         t = time.time()
-        r = ask(q=f'{QUERY} AND provider_fct:"{provider}" AND apd_level_of_description:(htype_034 OR htype_035)',
+        r = ask(q=f'{query} AND provider_fct:"{provider}" AND apd_level_of_description:(htype_034 OR htype_035)',
                 rows=5000, sort="id asc", cursorMark=s["cursor"], fl="id,label,view,digitalisat,metadata_rights")
         docs, total = r["response"]["docs"], r["response"]["numFound"]
         if docs:
