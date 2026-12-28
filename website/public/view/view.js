@@ -188,6 +188,7 @@ function labels() {
 	document.title = `${at.reel} · ${at.image} – ${T.title}`;
 	$("lang").href = q.replace(`lang=${lang}`, `lang=${lang === "de" ? "en" : "de"}`);
 	const folder = `https://nara-nsdap.s3.us-east-2.amazonaws.com/${at.reel.replace(/-[^-]*$/, "")}/${at.reel}/${at.reel}`;
+	$("read").href = `/review/?lang=${lang}&from=${encodeURIComponent(key(at))}`;
 	$("tiff").href = `${folder}-${String(at.image).padStart(5, "0")}.tif`;
 	$("img").alt = `${at.reel}, ${T.image} ${at.image}`;
 	for (const b of document.querySelectorAll(".list .open")) b.classList.toggle("here", b.dataset.key === key(at) || b.dataset.key === key({ ...at, card: 0 }));

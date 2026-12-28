@@ -13,7 +13,7 @@ const T = {
 		yours: "Your answer: ", none: "nothing written there", unread: "unreadable", is_gone: "not a card front",
 		odd: (v) => `"${v}" looks unusual. Look again, then choose it once more to keep it.`, type: "Type what the card says, or use one of the buttons.",
 		done: "Nothing is open right now.", more: "New cards appear when more reels have been read. Thank you!", failed: "Not saved: ", load: "Could not load a card: ", settled: "This card is settled already, so your change was not saved.",
-		signin: "Sign in", signout: "Sign out", other: "Deutsch",
+		search: "Search the cards", card: "← Back to the card", signin: "Sign in", signout: "Sign out", other: "Deutsch",
 	},
 	de: {
 		title: "Karten lesen", names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", nsdap_mitgl_nr: "Mitgliedsnummer",
@@ -25,7 +25,7 @@ const T = {
 		yours: "Deine Antwort: ", none: "da steht nichts", unread: "unlesbar", is_gone: "keine Kartenvorderseite",
 		odd: (v) => `„${v}“ sieht ungewöhnlich aus. Sieh noch einmal hin und wähle es erneut, wenn es stimmt.`, type: "Schreib, was auf der Karte steht, oder nimm einen der Knöpfe.",
 		done: "Gerade ist nichts offen.", more: "Neue Karten kommen, sobald weitere Filme gelesen sind. Danke!", failed: "Nicht gespeichert: ", load: "Es ließ sich keine Karte laden: ", settled: "Diese Karte ist schon geklärt, deine Änderung wurde nicht gespeichert.",
-		signin: "Anmelden", signout: "Abmelden", other: "English",
+		search: "Karten durchsuchen", card: "← Zurück zur Karte", signin: "Anmelden", signout: "Abmelden", other: "English",
 	},
 }[lang];
 const ORDER = Object.keys(T.names);
@@ -36,7 +36,11 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 document.documentElement.lang = lang;
 document.title = T.title;
 $("home").href = lang === "de" ? "/de/" : "/";
-Object.assign($("lang"), { href: `?lang=${lang === "de" ? "en" : "de"}`, textContent: T.other });
+// The viewer says which card was on show, as reel/image/card.
+const from = /^(A3340-MF(?:KL|OK)-[A-Z0-9%]+)\/(\d{1,5})\/(\d)$/.exec(new URLSearchParams(location.search).get("from") ?? "");
+$("search").href = `/view/?lang=${lang}${from ? `&reel=${encodeURIComponent(from[1])}&image=${from[2]}${from[3] === "0" ? "" : `&card=${from[3]}`}` : ""}`;
+$("search").textContent = from ? T.card : T.search;
+Object.assign($("lang"), { href: `?lang=${lang === "de" ? "en" : "de"}${from ? `&from=${encodeURIComponent(from[0])}` : ""}`, textContent: T.other });
 $("hint").textContent = T.hint; $("img").alt = T.alt; $("in").ariaLabel = T.zin; $("out").ariaLabel = T.zout;
 for (const [id, k] of [["unclear", "U"], ["empty", "0"], ["back", "B"], ["pass", "N"], ["else", "E"], ["save"], ["gone"]]) $(id).replaceChildren(...(k ? [el("kbd", { textContent: k })] : []), T[id]);
 
