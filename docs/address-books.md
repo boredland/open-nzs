@@ -20,6 +20,9 @@ allows. `tools/address_book_text.py` turns the downloads into text.
 | Duisburg, ULB Darmstadt, Wroclaw University, Liberec, Karlovy Vary | | page scans |
 | opus4.kobv.de (Brandenburg state library) | Potsdam, Cottbus, Frankfurt (Oder) and districts | PDF, not published |
 
+Books that a person downloads in the browser, for example Wien, Frankfurt and Karlsruhe 1938, go into
+`data/address_books/von-hand/`. They are read first.
+
 Many PDFs carry a text layer in which Fraktur was read as roman type ("ftrafee"). Such pages are
 read again with Tesseract.
 

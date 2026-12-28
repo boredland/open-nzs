@@ -35,6 +35,7 @@ FIELDS = ["file", "title", "year", "characters", "text", "note", "source"]
 RIGHT = re.compile(r"str\.|straße|meister|schaft")
 WRONG = re.compile(r"[fji]tr\.|[fj]traße|mei[jf]ter|[fj]chaft")
 ODD = re.compile(r"[©®£$<>{}\\|^_*•»«\x00-\x08\x0e-\x1f\u0400-\u04ff]")
+PICKED = ("von-hand/", "img.sub.uni-hamburg.de/")  # folders of books that a person found
 MISREAD = "Fraktur misread by the library"
 
 
@@ -144,8 +145,9 @@ def main():
     known = {r["file"]: r for r in csv.DictReader(index.open())} if index.exists() else {}
     books = {r["file"]: r for r in map(json.loads, (a.source / "index.jsonl").read_text().splitlines()) if r["file"]}
     with ProcessPoolExecutor(a.workers) as pool:
-        # Ready-made text first, then small PDFs.
-        for name, b in sorted(books.items(), key=lambda x: (x[0].endswith(".pdf"), x[1]["bytes"])):
+        # Books that a person picked first, then ready-made text, then small PDFs.
+        for name, b in sorted(books.items(), key=lambda x: (
+                not x[0].startswith(PICKED), x[0].endswith(".pdf"), x[1]["bytes"])):
             title = " | ".join(b["books"])
             year = re.search(r"\b1[89]\d\d\b", title)
             target = re.sub(r"\.(txt\.gz|pdf)$", ".txt", name)
