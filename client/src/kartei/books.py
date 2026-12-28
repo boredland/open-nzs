@@ -38,8 +38,9 @@ def key(surname: str) -> str:
 
 
 def place(s: str) -> str:
-    """A town without what follows it: "Frankfurt am Main", "Lüneburg und Landkreis Lüneburg"."""
+    """A town without what follows it: "Frankfurt am Main", "Kreis Moers"."""
     p = plain(re.split(r"[/(,]", s)[0]).strip()
+    p = re.sub(r"^((land|stadt)?kreise?) (grafschaft )?", "", p)
     p = re.sub(r" (am|an|im|in|ob|und)( .*)?$", "", p)
     return "berlin" if re.match(r"(berlin|bln)\b", p) else p
 

@@ -113,6 +113,9 @@ def test_judge_closes_a_group_with_the_help_of_a_book(found, capsys):
 def test_towns_match_with_and_without_additions():
     assert books.place("Frankfurt am Main/Adressbuch 1938") == "frankfurt"
     assert books.place("Lüneburg und Landkreis Lüneburg/Adressbuch 1930") == "luneburg"
+    assert books.place("Kreis Moers/Adressbuch 1938") == "moers"
+    assert books.place("Landkreis Grafschaft Hoya/Adressbuch 1936") == "hoya"
+    assert books.place("Kreischa/Adressbuch 1936") == "kreischa"
     known = {"frankfurt", "koln", "halle", "mulheim", "berlin"}
     for written, town in (("Frankfurt a.M.", "frankfurt"), ("Frankfurt-M.", "frankfurt"), ("Köln-Mülheim", "koln"),
                           ("Halle a. S.", "halle"), ("Mülheim-Ruhr", "mulheim"), ("Bln. N 4", "berlin")):
