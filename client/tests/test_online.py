@@ -72,6 +72,8 @@ class Coordinator:
             return {"work": [{"id": "g", "task": "t"}], "data": {"results": {"g": {str(n): {"cards": [card]} for n in (10, 11)}}}}
         if what.startswith(("names/", "closed/")):
             return []
+        if what == "suggestions":
+            return []
         if what == "review":
             return self.answers
         if what.startswith("settle/"):
@@ -110,3 +112,82 @@ def test_a_card_from_question_to_result(api, tmp_path):
 def test_reels_with_test_cards_stay_off_the_page(api, tmp_path):
     gold.write_json(tmp_path / "sample.json", [{"id": "x", "reel": REEL, "frame": 1}])
     assert online.sync(api, tmp_path / "online", tmp_path) == 0 and not api.page
+
+
+class Finished:
+    """One finished image with two cards. The newer file holds what a person decided before."""
+
+    TASK = "a" * 15
+
+    def __init__(self, version="v1"):
+        card = lambda first, town: {"nachname": {"status": "agreed", "value": "Zwarg", "readings": {"u1": "Zwarg"}},
+                                    "vorname": {"status": "checked", "value": first, "by": "Dora", "readings": {"u1": "Emil"}},
+                                    "wohnort": {"status": "disputed", "value": None, "readings": {"u1": "Colditz", "u2": "Collm"}},
+                                    "geb_datum": {"status": "agreed", "value": town, "readings": {}}}
+        frames = lambda first: {"frames": {"10": {"agreed": True, "cards": [card("Anna", "1.2.03"), card(first, "14.4.02")]}}}
+        self.files = {f"compared/{self.TASK}-2.json": frames("Old"), f"compared/{self.TASK}-2-person-5.json": frames("Erich")}
+        self.version, self.answers, self.sent = version, [], []
+        self.suggestions = [{"reel": REEL, "frame": 10, "card": 2, "field": "wohnort", "values": ["Leisnig"]}]
+
+    def __call__(self, path, body=None):
+        what = path.removeprefix("/admin/")
+        if body is not None and not what.startswith("closed/"):
+            self.sent.append((what, body))
+            if what == "suggestions":
+                self.suggestions = []
+            return {}
+        if what.startswith("closed/"):
+            return [{"id": self.TASK, "leases": [], "frames": [{"frame": 10, "crop": CROP, "version": self.version}]}] if body["frames"] == [10] else []
+        if what.startswith("files?prefix="):
+            return {"files": [[k, 1] for k in self.files if k.startswith(what.partition("=")[2])], "cursor": None}
+        if what.startswith("file?key="):
+            return self.files[what.partition("=")[2]]
+        return {"suggestions": self.suggestions, "review": self.answers, "waiting": []}[what]
+
+
+@pytest.mark.parametrize("version", ["v1", None])
+def test_a_correction_changes_one_field_and_nothing_else(api, tmp_path, version):
+    api = Finished(version)
+    assert online.sync(api, tmp_path, None) == 1
+    (_, question), = api.sent
+    name, asks = question["id"], question["cards"][1]["fields"]
+    assert name.startswith(f"{REEL}-00010.") and question["cards"][0]["fields"] == {}
+    assert sorted(asks["wohnort"]["choices"]) == ["Colditz", "Collm", "Leisnig"] and "new" not in json.dumps(asks)
+
+    api.answers = [{"id": name, "need": 2, "answers": says("anna", card=1, wohnort="Leisnig")}]
+    api.sent = []
+    assert online.sync(api, tmp_path, None) == 0 and not api.sent  # one person is not enough
+    api.answers[0]["answers"] += says("ben", card=1, wohnort="Leisnig")
+    assert online.sync(api, tmp_path, None) == 1
+    (fix, body), (search, shown), (close, credit) = api.sent
+    first, second = body["result"]["frames"][10]["cards"]
+    assert fix == f"correct/{api.TASK}" and first["wohnort"]["status"] == "disputed"
+    assert (second["wohnort"]["value"], second["wohnort"]["status"], second["wohnort"]["by"]) == ("Leisnig", "checked", "Anna + Ben")
+    assert second["vorname"] == {"status": "checked", "value": "Erich", "by": "Dora", "readings": {"u1": "Emil"}}  # an earlier decision stays
+    assert body["checked"] == [(10, version or f"correction-{name}")] and body["names"] == [(10, "Zwarg"), (10, "Zwarg")]
+    assert search == f"search/{REEL}" and shown["from"] == shown["to"] == 10
+    assert shown["cards"][1]["fields"]["wohnort"] == ["Leisnig", "checked"] and shown["cards"][1]["born"] == "1902-04-14"
+    assert close == f"review/{name}/close" and credit == {"credits": ["anna", "ben"]}
+    api.sent = []
+    assert online.sync(api, tmp_path, None) == 0 and not api.sent  # once only
+
+
+def test_trusted_people_correct_alone_and_unreadable_empties_the_field(api, tmp_path):
+    api = Finished()
+    online.sync(api, tmp_path, None)
+    api.answers = [{"id": api.sent[0][1]["id"], "need": 2, "answers": says("anna", card=1, wohnort="[unclear]")}]
+    api.sent = []
+    online.sync(api, tmp_path, None, {"Anna"})
+    town = api.sent[0][1]["result"]["frames"][10]["cards"][1]["wohnort"]
+    assert (town["value"], town["status"]) == (None, "unreadable") and api.sent[1][1]["cards"][1]["fields"]["wohnort"] == [None, "unreadable"]
+
+
+@pytest.mark.parametrize("card, test", [(3, False), (2, True)])
+def test_suggestions_that_do_not_fit_are_put_aside(api, tmp_path, card, test):
+    api = Finished()
+    api.suggestions[0]["card"] = card
+    if test:
+        (tmp_path / "gold").mkdir()
+        gold.write_json(tmp_path / "gold" / "sample.json", [{"id": "x", "reel": REEL, "frame": 1}])
+    online.sync(api, tmp_path / "online", tmp_path / "gold")
+    assert [(p, b["cards"]) for p, b in api.sent] == [("suggestions", None)]

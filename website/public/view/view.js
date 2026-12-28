@@ -1,3 +1,4 @@
+import { api, signIn } from "/signin.js";
 import { PDFDataRangeTransport, GlobalWorkerOptions, getDocument } from "/view/pdfjs/pdf.min.mjs";
 GlobalWorkerOptions.workerSrc = "/view/pdfjs/pdf.worker.min.mjs";
 
@@ -14,7 +15,9 @@ const T = {
 		reel: "Reel", image: "Image", of: (n) => `of ${n}`, central: "central file", local: "local group file",
 		mark: "Bookmark", copy: "Copy link", copied: "Copied", tiff: "Full scan (TIFF)", prev: "Previous image", next: "Next image", turn: "Turn", zin: "Zoom in", zout: "Zoom out", slide: "Position on the reel",
 		loading: "Loading …", failed: "The scan did not load: ", retry: "Click here to try again.", noreel: "There is no such reel.",
-		unread: "This image has not been read yet.", alone: (a) => a === "checked" ? "People decided this" : "Independent readers agree or further evidence decided", open: "not settled", unreadable: "unreadable",
+		unread: "This image has not been read yet.", alone: (a) => a === "checked" ? "People decided this" : "Independent readers agree or further evidence decided", open: "not settled", unreadable: "unreadable", nothing: "nothing written there", empties: (n) => n === 1 ? "1 field where nothing was read" : `${n} fields where nothing was read`,
+		fix: "Correct", fixname: (f) => `Correct: ${f}`, fixwhat: "What does the card say?", fixhint: "Exactly as written. If something was struck out, the new entry counts. The card changes once a second person agrees.",
+		fixsave: "Suggest", fixunread: "Unreadable", fixnone: "Nothing written there", undecided: "correction suggested", same: "That is what it says already.", empty: "Type what the card says, or use one of the buttons.", notsaved: "Not saved: ",
 		warn: "A card records a party membership, not what a person did, and any reading can be wrong.",
 		localonly: "Your bookmarks and notes stay in this browser and are not sent to us. Save a copy as a file now and then.", nomarks: "No bookmarks yet.",
 		export: "Save as file", import: "Load file", loaded: (n) => `${n} bookmarks loaded.`, badfile: "This is not a bookmark file.", full: "This browser did not save it: ",
@@ -30,7 +33,9 @@ const T = {
 		reel: "Film", image: "Bild", of: (n) => `von ${n}`, central: "Zentralkartei", local: "Ortsgruppenkartei",
 		mark: "Lesezeichen", copy: "Link kopieren", copied: "Kopiert", tiff: "Voller Scan (TIFF)", prev: "Voriges Bild", next: "Nächstes Bild", turn: "Drehen", zin: "Vergrößern", zout: "Verkleinern", slide: "Stelle auf dem Film",
 		loading: "Lädt …", failed: "Der Scan ließ sich nicht laden: ", retry: "Klick hier für einen neuen Versuch.", noreel: "Diesen Film gibt es nicht.",
-		unread: "Dieses Bild ist noch nicht gelesen.", alone: (a) => a === "checked" ? "Menschen haben das entschieden" : "Unabhängige Lesungen stimmen überein oder weitere Belege haben entschieden", open: "nicht geklärt", unreadable: "unlesbar",
+		unread: "Dieses Bild ist noch nicht gelesen.", alone: (a) => a === "checked" ? "Menschen haben das entschieden" : "Unabhängige Lesungen stimmen überein oder weitere Belege haben entschieden", open: "nicht geklärt", unreadable: "unlesbar", nothing: "da steht nichts", empties: (n) => n === 1 ? "1 Feld, in dem nichts gelesen wurde" : `${n} Felder, in denen nichts gelesen wurde`,
+		fix: "Korrigieren", fixname: (f) => `Korrigieren: ${f}`, fixwhat: "Was steht auf der Karte?", fixhint: "Genau wie geschrieben. Ist etwas durchgestrichen, zählt der neue Eintrag. Die Karte ändert sich, sobald eine zweite Person zustimmt.",
+		fixsave: "Vorschlagen", fixunread: "Unlesbar", fixnone: "Da steht nichts", undecided: "Korrektur vorgeschlagen", same: "Das steht dort schon.", empty: "Schreib, was auf der Karte steht, oder nimm einen der Knöpfe.", notsaved: "Nicht gespeichert: ",
 		warn: "Eine Karte belegt eine Parteimitgliedschaft, nicht was jemand getan hat, und jede Lesung kann falsch sein.",
 		localonly: "Deine Lesezeichen und Notizen bleiben in diesem Browser und werden nicht an uns gesendet. Speichere ab und zu eine Kopie als Datei.", nomarks: "Noch keine Lesezeichen.",
 		export: "Als Datei speichern", import: "Datei laden", loaded: (n) => `${n} Lesezeichen geladen.`, badfile: "Das ist keine Lesezeichen-Datei.", full: "Der Browser hat es nicht gespeichert: ",
@@ -47,7 +52,7 @@ $("home").href = lang === "de" ? "/de/" : "/";
 $("read").href = `/review/?lang=${lang}`; $("read").textContent = T.read; $("lang").textContent = T.other;
 $("tab-find").textContent = T.find; $("tab-marks").textContent = T.marks;
 for (const l of document.querySelectorAll("#form label")) l.querySelector("span").textContent = T.form[l.querySelector("input").name];
-for (const [id, t] of Object.entries({ go: T.go, more: T.more, "reel-l": T.reel, "no-l": T.image, mark: T.mark, copy: T.copy, tiff: T.tiff, export: T.export, import: T.import, local: T.localonly, nl: T.note, ns: T.save, nc: T.cancel, nd: T.del })) $(id).textContent = t;
+for (const [id, t] of Object.entries({ go: T.go, more: T.more, "reel-l": T.reel, "no-l": T.image, mark: T.mark, copy: T.copy, tiff: T.tiff, export: T.export, import: T.import, local: T.localonly, nl: T.note, ns: T.save, nc: T.cancel, nd: T.del, fl: T.fixwhat, fh: T.fixhint, fs: T.fixsave, fu: T.fixunread, fn: T.fixnone, fc: T.cancel })) $(id).textContent = t;
 for (const [id, t] of Object.entries({ prev: T.prev, next: T.next, turn: T.turn, in: T.zin, out: T.zout, slide: T.slide })) { $(id).ariaLabel = t; $(id).title = t; }
 
 // --- the scans --------------------------------------------------------------------
@@ -152,6 +157,7 @@ let timer = 0;
 /** Go to an image. Everything on the page follows from here. */
 async function go(reel, image, card = 0) {
 	const other = reel !== film?.name || film.failed;
+	if ($("fix").open && (reel !== at.reel || image !== at.image)) $("fix").close();
 	at = { reel, image, card };
 	if (other) {
 		$("state").textContent = T.loading; $("img").hidden = true; $("strip").replaceChildren(); $("cards").replaceChildren(); $("of").textContent = "";
@@ -227,24 +233,59 @@ const SETTLED = ["agreed", "supported", "arbitrated", "checked"];
 let asked = 0;
 async function cards() {
 	const mine = ++asked, { reel, image } = at;
-	let list;
+	let list, undecided;
 	try {
 		const r = await fetch(`/cards/${encodeURIComponent(reel)}/${image}`);
 		if (!r.ok) throw Error();
-		list = (await r.json()).cards;
+		({ cards: list, undecided } = await r.json());
 	} catch { list = []; }
 	if (mine !== asked || at.reel !== reel || at.image !== image) return;
 	if (!list.length) return $("cards").replaceChildren(el("p", { className: "dim", textContent: T.unread }));
 	$("cards").replaceChildren(...list.map((c) => el("article", { className: `card${c.card === at.card ? " on" : ""}` },
 		el("h2", {}, title(c), el("button", { type: "button", textContent: `☆ ${T.mark}`, onclick: () => editMark({ reel, image, card: c.card, title: title(c) }) })),
-		el("dl", {}, ...Object.entries(T.names).filter(([f]) => c.fields[f] && c.fields[f][1] !== "empty").map(([f, name]) => {
-			const [value, status] = c.fields[f], sure = SETTLED.includes(status) && value;
-			return el("div", {}, el("dt", { textContent: name }), sure ? el("dd", { className: "ok", textContent: value, title: T.alone(status) }) : el("dd", { className: "open-value", textContent: status === "unreadable" ? T.unreadable : T.open }));
-		})))), el("p", { className: "dim", textContent: T.warn }));
+		el("dl", {}, ...Object.keys(T.names).filter((f) => read(c, f)).map((f) => line(c, f, undecided))),
+		...((none) => none.length ? [el("details", {}, el("summary", { textContent: T.empties(none.length) }), el("dl", {}, ...none.map((f) => line(c, f, undecided))))] : [])(Object.keys(T.names).filter((f) => !read(c, f))))),
+	el("p", { className: "dim", textContent: T.warn }));
 	$("cards").scrollTop = 0;
+}
+const read = (c, f) => c.fields[f] && c.fields[f][1] !== "empty";
+/** One field with its state and a way to correct it. */
+function line(c, f, undecided) {
+	const [value, status] = c.fields[f] ?? ["", "empty"], settled = SETTLED.includes(status), pending = undecided.some(([card, field]) => card === c.card && field === f);
+	const says = settled && value ? value : status === "unreadable" ? T.unreadable : status === "empty" || settled ? T.nothing : T.open;
+	const dd = el("dd", settled && value ? { title: T.alone(status) } : { className: "open-value" }, el("span", settled && value ? { className: "ok" } : {}, says), " ",
+		el("button", { type: "button", className: "fix", title: T.fix, ariaLabel: T.fixname(T.names[f]), onclick: () => correct(c, f) }));
+	if (pending) dd.append(el("small", { textContent: T.undecided }));
+	return el("div", {}, el("dt", { textContent: T.names[f] }), dd);
 }
 const val = (c, f) => c.fields[f]?.[0] ?? "";
 const title = (c) => [val(c, "nachname") || "?", val(c, "vorname")].filter(Boolean).join(", ");
+
+// --- corrections ---------------------------------------------------------------------------
+let fixing = null;
+function correct(c, field) {
+	fixing = { reel: c.reel, frame: c.frame, card: c.card, field };
+	$("ft").textContent = T.fixname(T.names[field]);
+	$("fw").textContent = title(c);
+	$("fixed").value = val(c, field); $("fm").textContent = "";
+	$("fix").show(); // beside the scan, which can still be moved and zoomed
+	 $("fixed").select();
+}
+async function suggest(value) {
+	const what = fixing;
+	for (const id of ["fs", "fu", "fn"]) $(id).disabled = true;
+	try {
+		await api("/api/correct", { ...what, value });
+		if ($("fix").open && fixing === what) $("fix").close();
+		if (at.reel === what.reel && at.image === what.frame) await cards();
+	} catch (e) {
+		if (e.status === 401) { if (await signIn(lang)) return suggest(value); }
+		else $("fm").textContent = e.message === "same" ? T.same : T.notsaved + e.message;
+	} finally { for (const id of ["fs", "fu", "fn"]) $(id).disabled = false; }
+}
+$("fixform").onsubmit = (e) => { e.preventDefault(); const v = $("fixed").value.trim(); if (v) suggest(v); else $("fm").textContent = T.empty; };
+$("fu").onclick = () => suggest("[unclear]"); $("fn").onclick = () => suggest(""); $("fc").onclick = () => $("fix").close();
+$("fix").onkeydown = (e) => { if (e.key === "Escape") $("fix").close(); };
 
 // --- search ------------------------------------------------------------------------------
 let query = "", hits = 0, searches = 0;
@@ -397,7 +438,7 @@ $("copy").onclick = async () => {
 	try { await navigator.clipboard.writeText(new URL(link(at.reel, at.image, at.card), location.origin).href); $("copy").textContent = T.copied; setTimeout(() => { $("copy").textContent = T.copy; }, 1500); } catch {}
 };
 addEventListener("keydown", (e) => {
-	if (e.ctrlKey || e.metaKey || e.altKey || $("note").open || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+	if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
 	const act = { ArrowRight: () => step(1), ArrowLeft: () => step(-1), PageDown: () => step(10), PageUp: () => step(-10), Home: () => go(at.reel, 1), End: () => go(at.reel, Infinity),
 		"+": () => zoom(1.4), "-": () => zoom(1 / 1.4), 0: fit, r: () => $("turn").click(), b: () => $("mark").click(), "/": () => { tab("find"); $("form").surname.focus(); } }[e.key];
 	if (act) { e.preventDefault(); act(); }

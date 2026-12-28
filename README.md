@@ -146,6 +146,10 @@ needed 64 KB pieces through, because the bucket does not let pages of other site
 of the public download in a D1 database, brought up to date by `backup --publish`. Bookmarks and notes stay in
 the visitor's browser.
 
+Signed-in visitors can correct any field of a published card. The judge turns each suggestion into a question on
+the review page, where nobody is told which value is the old one. Once two people agree (or one `--trusted`
+person decides), only that field changes, in the viewer at once and in the download the next night.
+
 ### Deploy
 
 ```bash

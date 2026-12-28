@@ -188,8 +188,7 @@ def export(folder: Path, test: Path) -> dict[str, bytes]:
     for r in rows:
         values = {f: c["value"] for f, c in r["fields"].items()}
         r["flags"] = flags({f: v for f, v in values.items() if v})
-        born = parse_date(values.get("geb_datum") or "", birth=True)
-        r["geb_datum_iso"] = "-".join(f"{x:02d}" for x in born if x) if born else None
+        r["geb_datum_iso"] = iso(values.get("geb_datum"))
         by = sorted({c["by"] for c in r["fields"].values() if c["status"] in ("checked", "unreadable")})
         w.writerow([r["reel"], r["frame"], r["card"], *(cell(values.get(f)) for f in FIELDS), r["geb_datum_iso"] or "",
                     *(r["fields"].get(f, {}).get("status", "empty") for f in FIELDS), " ".join(f"{f}:{why}" for f, why in r["flags"].items()),
@@ -200,6 +199,17 @@ def export(folder: Path, test: Path) -> dict[str, bytes]:
         "cards.csv": b"\xef\xbb\xbf" + text.getvalue().encode(),
         "cards.jsonl.gz": gzip.compress("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode(), mtime=0),
         "info.json": json.dumps(info).encode()}
+
+
+def iso(born: str | None) -> str | None:
+    d = parse_date(born or "", birth=True)
+    return "-".join(f"{x:02d}" for x in d if x) if d else None
+
+
+def found(frame: int, card: int, fields: dict) -> dict:
+    """A card as the viewer's search keeps it."""
+    show = {f: [c["value"] if c["status"] in SURE else None, c["status"]] for f in FIELDS if (c := fields.get(f))}
+    return {"frame": frame, "card": card, "born": iso(show.get("geb_datum", [None])[0]), "fields": show}
 
 
 def to_search(api, rows: list[dict], size: int = 200) -> None:
@@ -214,8 +224,7 @@ def to_search(api, rows: list[dict], size: int = 200) -> None:
         for i, piece in enumerate(pieces):
             again(api, f"/admin/search/{reel}", {
                 "from": 0 if i == 0 else piece[0]["frame"], "to": 99_999 if i == len(pieces) - 1 else pieces[i + 1][0]["frame"] - 1,
-                "cards": [{"frame": r["frame"], "card": r["card"], "born": r["geb_datum_iso"],
-                           "fields": {f: [c["value"], c["status"]] for f, c in r["fields"].items()}} for r in piece]})
+                "cards": [found(r["frame"], r["card"], r["fields"]) for r in piece]})
 
 
 def publish(api, folder: Path, test: Path) -> dict:

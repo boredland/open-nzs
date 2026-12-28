@@ -6,7 +6,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { join } from "./pages";
 import { REEL, load, onImage, search } from "./search";
-import { CORE, clean, isCrop } from "./validate";
+import { CORE, FIELDS, clean, isCrop } from "./validate";
 
 export { Hub } from "./hub";
 
@@ -81,7 +81,7 @@ app.get("/data/:name", async (c) => {
 	return new Response(o.body, { headers });
 });
 
-const IMAGE = /^A3340-MF(KL|OK)-[A-Z0-9%]+-\d{5}$/;
+const IMAGE = /^A3340-MF(KL|OK)-[A-Z0-9%]+-\d{5}(\.\d{1,15})?$/; // with a number at the end: a question about a correction
 app.get("/card/:id", async (c) => {
 	const id = c.req.param("id");
 	const o = IMAGE.test(id) ? await c.env.RESULTS.get(`review/${id}.jpg`) : null;
@@ -95,7 +95,8 @@ app.get("/search", async (c) => c.json(await search(c.env.SEARCH, c.req.query())
 app.get("/cards/:reel/:frame", async (c) => {
 	const reel = c.req.param("reel").replace("`", "%60"), frame = Number(c.req.param("frame"));
 	if (!REEL.test(reel) || !Number.isInteger(frame)) return c.notFound();
-	return c.json({ cards: await onImage(c.env.SEARCH, reel, frame) }, 200, { "Cache-Control": "public, max-age=300" });
+	const [cards, undecided] = await Promise.all([onImage(c.env.SEARCH, reel, frame), hub(c.env).undecided(reel, frame)]);
+	return c.json({ cards, undecided }, 200, { "Cache-Control": "no-cache" });
 });
 
 /** Pieces of a reel's PDF, one after the other. The archive's bucket does not let other sites' pages read it, so they pass through here. */
@@ -202,9 +203,22 @@ app.post("/api/review/:id", async (c) => {
 		await hub(c.env).reviewPass(c.get("user"), id);
 		return c.json({ passed: true });
 	}
-	const ok = Number.isInteger(b.card) && typeof b.value === "string" && b.value.length <= 200 && (b.field === "" || CORE.has(b.field));
+	const ok = Number.isInteger(b.card) && typeof b.value === "string" && b.value.length <= 200 && (b.field === "" || FIELDS.has(b.field));
 	if (!ok) fail(400, "bad answer");
 	return c.json({ left: await hub(c.env).reviewAnswer(c.get("user"), id, b.card, b.field, b.value.trim()) });
+});
+
+/** A correction from the viewer. Only for cards that are published, so never for hidden test cards. */
+app.post("/api/correct", async (c) => {
+	const b = await body(c.req.raw, 10_000);
+	const reel = String(b.reel ?? "");
+	const ok = REEL.test(reel) && Number.isInteger(b.frame) && Number.isInteger(b.card) && FIELDS.has(b.field) && typeof b.value === "string" && b.value.length <= 200;
+	if (!ok) fail(400, "bad correction");
+	const card = (await onImage(c.env.SEARCH, reel, b.frame)).find((k) => k.card === b.card) ?? fail(404, "this card is not published");
+	const value = b.value.trim(), [now, status] = card.fields[b.field] ?? ["", "empty"];
+	if (value === (status === "unreadable" ? "[unclear]" : status === "empty" ? "" : now)) fail(400, "same");
+	await hub(c.env).suggest(c.get("user"), reel, b.frame, b.card, b.field, value);
+	return c.json({ kept: true });
 });
 
 app.post("/api/signout", async (c) => {
@@ -296,12 +310,26 @@ app.post("/admin/review/:id/close", async (c) => {
 	return c.json({ ok: true });
 });
 
+app.get("/admin/suggestions", async (c) => c.json(await hub(c.env).suggested()));
+
+/** Make a question of a suggestion, or put it aside if the card has changed too much. */
+app.post("/admin/suggestions", async (c) => {
+	const b = await body(c.req.raw);
+	const aside = b.cards === null;
+	const ok = IMAGE.test(b.id ?? "") && b.id.includes(".") && REEL.test(b.reel ?? "") && Number.isInteger(b.frame) && Number.isInteger(b.card) && FIELDS.has(b.field)
+		&& (aside || (typeof b.image === "string" && Array.isArray(b.cards) && b.cards.length <= 4 && b.cards[b.card - 1]?.fields?.[b.field]?.open === true));
+	if (!ok) fail(400, "bad question");
+	if (!aside) await c.env.RESULTS.put(`review/${b.id}.jpg`, Uint8Array.from(atob(b.image), (x) => x.charCodeAt(0)));
+	await hub(c.env).suggestionAsked(b.id, b.reel, b.frame, b.card, b.field, b.cards);
+	return c.json({ ok: true });
+});
+
 app.get("/admin/tables", (c) => c.json(BACKUP));
 app.get("/admin/table/:name", async (c) => c.json(await hub(c.env).dump(c.req.param("name"), Math.max(0, Math.trunc(Number(c.req.query("offset"))) || 0))));
 
 /** Stored files, a page at a time. They are never overwritten, so a backup only needs the new ones. */
 app.get("/admin/files", async (c) => {
-	const l = await c.env.RESULTS.list({ cursor: c.req.query("cursor") || undefined });
+	const l = await c.env.RESULTS.list({ cursor: c.req.query("cursor") || undefined, prefix: c.req.query("prefix") || undefined });
 	return c.json({ files: l.objects.map((o) => [o.key, o.size]), cursor: l.truncated ? l.cursor : null });
 });
 app.get("/admin/file", async (c) => new Response(((await c.env.RESULTS.get(c.req.query("key") ?? "")) ?? fail(404, "no such file")).body));
@@ -333,7 +361,7 @@ app.post("/admin/publish/:name", async (c) => {
 
 app.post("/admin/restore-file", async (c) => {
 	const b = await body(c.req.raw, 25_000_000);
-	const ok = /^((submissions|compared)\/[\w-]+\.json|review\/[\w%-]+\.jpg)$/.test(b.key ?? "") && typeof b.data === "string";
+	const ok = /^((submissions|compared)\/[\w-]+\.json|review\/[\w%.-]+\.jpg)$/.test(b.key ?? "") && typeof b.data === "string";
 	if (!ok) fail(400, "bad file");
 	const saved = await c.env.RESULTS.put(b.key, Uint8Array.from(atob(b.data), (x) => x.charCodeAt(0)), { onlyIf: new Headers({ "If-None-Match": "*" }) }); // never overwrites
 	return c.json({ saved: Boolean(saved) });
