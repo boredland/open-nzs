@@ -17,9 +17,9 @@ const words = (s) => s.toLowerCase().replaceAll("ß", "ss").replace(/ae|oe|ue/g,
 
 export const wide = (row) => /^(Deutsches Reich|Provinz|(Ober|Reichs)?post|Postdirektion)/i.test(row.place);
 
-/** Books of the place in an address. Says which part of the address named the place. */
+/** Books of the place in an address: of the same name, of similar names, and of other places that cover the village. */
 export function find(rows, query) {
-	const local = rows.filter((r) => !wide(r)).map((r) => [r, words(r.place)]);
+	const local = rows.filter((r) => !wide(r)).map((r) => [r, words(r.place), (r.villages ?? "").split("; ").map((v) => words(v).join(" "))]);
 	const parts = query.split(/[,;\n]/).map(words).filter((p) => p.length);
 	for (let cut = 0; cut < Math.max(0, ...parts.map((p) => p.length)); cut++)
 		for (const part of parts) {
@@ -27,7 +27,10 @@ export function find(rows, query) {
 			if (!some.length || some.join("").length < 3) continue;
 			const same = local.filter(([, p]) => p.join(" ") === some.join(" "));
 			const near = local.filter(([, p]) => p.join(" ") !== some.join(" ") && some.every((w) => p.some((x) => x === w || w.length > 3 && x.startsWith(w))));
-			if (same.length || near.length) return { same: same.map(([r]) => r), near: near.map(([r]) => r) };
+			const known = new Set([...same, ...near]);
+			const within = local.filter((x) => !known.has(x) && x[2].includes(some.join(" ")))
+				.sort(([a], [b]) => Math.abs(a.year - 1938) - Math.abs(b.year - 1938));
+			if (known.size || within.length) return { same: same.map(([r]) => r), near: near.map(([r]) => r), within: within.map(([r]) => r) };
 		}
-	return { same: [], near: [] };
+	return { same: [], near: [], within: [] };
 }
