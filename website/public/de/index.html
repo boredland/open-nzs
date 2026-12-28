@@ -4,21 +4,49 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nazis verteilen: Hilf mit, die NSDAP-Kartei zu lesen</title>
-<meta name="description" content="Freiwillige lesen die Mitgliederkartei der NSDAP neu, immer ein paar Karten auf einmal. So funktioniert es, und das kannst du tun.">
+<meta name="description" content="Freiwillige lesen die Mitgliederkartei der NSDAP neu, immer ein paar Karten auf einmal. Sieh den Stand, lies eine Karte oder lass deinen Computer helfen.">
 <link rel="alternate" hreflang="en" href="https://nazis-verteilen.boredland.workers.dev/">
 <link rel="alternate" hreflang="de" href="https://nazis-verteilen.boredland.workers.dev/de/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='2' fill='%231f5f8b'/%3E%3Cpath d='M7 13h18M7 19h11' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
 </head>
 <body>
+<nav>
+  <strong>Nazis verteilen</strong>
+  <a href="/review/?lang=de">Karten lesen</a>
+  <a href="https://github.com/boredland/open-nzs">GitHub</a>
+  <a href="/" lang="en" hreflang="en">English</a>
+</nav>
 <header>
-  <p class="name">Nazis verteilen <a href="/" lang="en" hreflang="en">English</a></p>
   <h1>Hilf mit, 12&nbsp;Millionen NSDAP-Karteikarten zu lesen</h1>
   <p class="lead">Die Mitgliederkartei der NSDAP liegt auf Mikrofilm im US-Nationalarchiv. Wir verteilen die Arbeit, sie zu lesen: Alle übernehmen ein paar Karten, und das Ergebnis ist für alle frei.</p>
-  <p class="status"><strong>Noch nicht geöffnet.</strong> Wir testen noch mit einem ersten Film. Der Code und die Anmeldung sind noch nicht öffentlich, deshalb funktionieren die Befehle unten heute noch nicht. Sie zeigen, wie das Mitmachen aussehen wird.</p>
+  <p class="actions"><a class="button" href="/review/?lang=de">Eine Karte lesen</a> <a href="#computer">Deinen Computer helfen lassen</a></p>
+  <p class="status" id="closed" hidden><strong>Die Anmeldung öffnet bald.</strong> Karten ansehen kannst du schon, Antworten speichern oder Arbeit übernehmen noch nicht.</p>
 </header>
 
 <main>
+<section id="progress">
+  <h2>So weit sind wir</h2>
+  <div id="numbers" hidden>
+    <p class="big"><span id="agreed"></span> <small>von <span id="total"></span> Kartenbildern sind geklärt</small></p>
+    <div class="meter"><div id="fill"></div></div>
+    <dl class="tiles">
+      <div><dd id="review"></dd><dt>Kartenbilder warten auf einen Menschen</dt></div>
+      <div><dd id="reels"></dd><dt>von 5.443 Filmen vorbereitet</dt></div>
+      <div><dd id="people"></dd><dt>Mitwirkende</dt></div>
+    </dl>
+    <p>Bisher ist das ein erster Testfilm. Die anderen folgen, sobald Freiwillige sie vorbereiten.</p>
+    <p id="nobody"></p>
+    <div class="scroll" id="contributors"><table class="nums">
+      <caption>Mitwirkende, nach angenommener Arbeit</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Karten geprüft</th><th scope="col">Kartengruppen gelesen</th><th scope="col">Filme vorbereitet</th></tr></thead>
+      <tbody id="board"></tbody>
+    </table></div>
+  </div>
+  <p id="offline" hidden>Die aktuellen Zahlen sind gerade nicht abrufbar.</p>
+  <noscript><p>Für die aktuellen Zahlen ist JavaScript nötig.</p></noscript>
+</section>
 <section>
   <h2>Warum noch einmal lesen?</h2>
   <p>Es gibt schon eine offene Abschrift von <a href="https://doi.org/10.7910/DVN/POLB8B">Kern &amp; Vanberg</a> mit etwa 12,4 Millionen Karten. Ein Modell hat jede Karte einmal gelesen. Bei <a href="https://nsdap-kartei.de/en/hinweise">ihrer eigenen Prüfung von 200 Karten</a> war so viel richtig:</p>
@@ -49,7 +77,13 @@
 </section>
 
 <section>
-  <h2>Was du tun kannst</h2>
+  <h2>Selbst Karten lesen</h2>
+  <p>An manchen Karten scheitern die Modelle, oft an Kurrent oder Sütterlin. Auf der <a href="/review/?lang=de">Leseseite</a> siehst du so eine Karte vergrößert und beantwortest immer nur eine kurze Frage, zum Beispiel nach dem Nachnamen. Du musst nichts installieren.</p>
+  <p>Eine Antwort zählt, sobald zwei Menschen dasselbe gelesen haben. Kannst du etwas nicht lesen, gib es weiter.</p>
+</section>
+
+<section id="computer">
+  <h2>Deinen Computer helfen lassen</h2>
   <p>Du brauchst ein GitHub-Konto, eine Internetverbindung und Python mit <a href="https://docs.astral.sh/uv/">uv</a>. Dann such dir aus, was zu deinem Computer passt.</p>
 
   <h3>Jeder Computer: Filme vorbereiten</h3>
@@ -66,20 +100,19 @@
 
   <h3>Coding-Agent: lesen lassen</h3>
   <p>Dein Agent holt sich ein paar Karten, sieht sich die Bilder an, schreibt auf, was dort steht, und gibt es ab.</p>
+  <p>Oder sag ihm einfach: „Lies https://nazis-verteilen.boredland.workers.dev/join.txt und hilf bei der Kartei“.</p>
   <pre><code>uv run kartei next --model MODELL
 uv run kartei submit ORDNER</code></pre>
 
-  <h3>Du kannst alte Handschriften lesen?</h3>
-  <p>Viele Karten sind in Kurrent oder Sütterlin geschrieben, und daran scheitern die Modelle oft. Wir planen eine Seite, auf der du solche Karten im Browser entscheiden kannst, ohne etwas zu installieren.</p>
 </section>
 
-<section>
+<section id="setup">
   <h2>Die ersten Schritte</h2>
-  <p>So geht es los, sobald wir öffnen. <code>SERVER</code> steht für eine Adresse, die wir dann hier veröffentlichen.</p>
+  <p>Für alles, was dein Computer übernimmt, richtest du das Programm einmal ein. Beim Anmelden öffnest du GitHub und gibst dort einen Code ein.</p>
   <pre><code>git clone https://github.com/boredland/open-nzs
 cd open-nzs/client
 uv sync
-uv run kartei login --server SERVER --agree-cc0</code></pre>
+uv run kartei login --server https://nazis-verteilen.boredland.workers.dev --agree-cc0</code></pre>
   <p>Neue Konten bekommen immer nur ein Arbeitspaket auf einmal, bis das erste Ergebnis angenommen ist. Wenn du mittendrin aufhörst, bekommt jemand anderes die Karten.</p>
 </section>
 
@@ -97,7 +130,7 @@ uv run kartei login --server SERVER --agree-cc0</code></pre>
 <section>
   <h2>Gut zu wissen</h2>
   <h3>Was passiert mit meiner Arbeit?</h3>
-  <p>Sie wird unter <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de">CC0</a> veröffentlicht, alle dürfen sie also für alles nutzen. Dein GitHub-Name steht in der Liste der Mitwirkenden.</p>
+  <p>Sie wird unter <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de">CC0</a> veröffentlicht, alle dürfen sie also für alles nutzen. Dein GitHub-Name steht in der Liste der Mitwirkenden und bei den Antworten, die du gegeben hast.</p>
   <h3>Was sagt eine Karte über einen Menschen aus?</h3>
   <p>Sie hält eine Parteimitgliedschaft fest. Was jemand getan hat, steht dort nicht, und Lesungen können falsch sein. Sieh dir die Originalkarte an, bevor du über jemanden urteilst.</p>
   <h3>Woher kommen die Scans?</h3>

@@ -308,10 +308,12 @@ def final_check(api: Api, r: dict, books, cache: dict) -> None:
     print(f"  final check of {r['reel']}: {closed} waiting frames settled, {len(wrong)} sent to another reader")
 
 
-def loop(api: Api, folder: Path | None, once: bool, books=None) -> None:
+def loop(api: Api, folder: Path | None, once: bool, books=None, page=None) -> None:
+    """`page` does one round of the public review page."""
     while True:
         n = run_once(api, folder, books)
+        n += page() if page else 0
         if once:
             return
         if not n:
-            time.sleep(15)
+            time.sleep(30)

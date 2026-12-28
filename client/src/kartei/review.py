@@ -347,7 +347,7 @@ def submit(api, folder: Path, by: str, books=None) -> dict[str, int]:
             numbers, readings = judge.fetch(api, group, cache)
             compared = arbiter.decide(reel, judge.compare(sorted(todo), readings, books, film), film)
             closed = {n: frame for n, result in compared.items()
-                      if (frame := overlay(result, store.rows[frames[n]], answers[frames[n]], by))}
+                      if (frame := overlay(result, store.rows[frames[n]], answers[frames[n]], answers[frames[n]].get("by", by)))}
             count["do_not_fit"] += len(todo) - len(closed)
             if not closed:
                 continue

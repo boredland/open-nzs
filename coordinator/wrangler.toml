@@ -1,4 +1,4 @@
-name = "open-nzs"
+name = "nazis-verteilen"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
@@ -7,6 +7,10 @@ compatibility_date = "2026-12-01"
 #   ADMIN_TOKEN        used by the judge
 #   GITHUB_CLIENT_ID   GitHub OAuth app with device flow enabled
 #   DEV_LOGIN=1        local only: sign in without GitHub
+
+# The public pages. Everything else goes to the Worker.
+[assets]
+directory = "../website/public"
 
 [[r2_buckets]]
 binding = "RESULTS"

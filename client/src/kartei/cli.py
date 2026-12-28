@@ -209,7 +209,12 @@ def run_judge(args) -> None:
     if args.push_gold:
         judge.push_gold(api, args.folder)
     if not args.setup_only:
-        judge.loop(api, args.folder, args.once, open_books(args))
+        books, page = open_books(args), None
+        if args.review:
+            from . import online
+
+            page = lambda: online.sync(api, args.review, args.folder, set(args.trusted), books)
+        judge.loop(api, args.folder, args.once, books, page)
 
 
 def main() -> None:
@@ -305,6 +310,8 @@ def main() -> None:
     j.add_argument("--add-reels", nargs="+", metavar="REEL")
     j.add_argument("--push-gold", action="store_true", help="activate fully checked test groups")
     j.add_argument("--setup-only", action="store_true")
+    j.add_argument("--review", type=Path, metavar="FOLDER", help="also run the public review page; keep its questions and answers here")
+    j.add_argument("--trusted", nargs="+", default=[], metavar="NAME", help="people whose answer on the review page counts alone")
     j.set_defaults(run=run_judge)
     for x in (b, j, q, y):
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")

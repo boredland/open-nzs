@@ -2,8 +2,10 @@ import script from "../../client/src/kartei/script.json";
 import { Hono } from "hono";
 import type { Env, FrameRef, Kind, User } from "./hub";
 import { fail } from "./hub";
-import { join, page } from "./pages";
-import { clean, isCrop } from "./validate";
+import { getCookie, setCookie } from "hono/cookie";
+import type { Context } from "hono";
+import { join } from "./pages";
+import { CORE, clean, isCrop } from "./validate";
 
 export { Hub } from "./hub";
 
@@ -42,16 +44,31 @@ async function body(req: Request, limit = 2_000_000): Promise<any> {
 
 // --- public ---------------------------------------------------------------
 
-app.get("/", async (c) => c.html(page(await hub(c.env).stats())));
-app.get("/stats.json", async (c) => c.json(await hub(c.env).stats()));
+// The pages themselves are static files in website/public.
+let numbers: { at: number; stats: object } | undefined;
+app.get("/stats.json", async (c) => {
+	if (!numbers || c.env.DEV_LOGIN === "1" || Date.now() - numbers.at > 30_000) numbers = { at: Date.now(), stats: await hub(c.env).stats() };
+	return c.json({ ...numbers.stats, sign_in: Boolean(c.env.GITHUB_CLIENT_ID) || c.env.DEV_LOGIN === "1" });
+});
+
+const IMAGE = /^A3340-MF(KL|OK)-[A-Z0-9%]+-\d{5}$/;
+app.get("/card/:id", async (c) => {
+	const id = c.req.param("id");
+	const o = IMAGE.test(id) ? await c.env.RESULTS.get(`review/${id}.jpg`) : null;
+	if (!o) return c.notFound();
+	return new Response(o.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+});
 app.get("/join.txt", (c) => c.text(join(new URL(c.req.url).origin)));
 
 // --- sign-in ----------------------------------------------------------------
 
-async function issue(env: Env, handle: string, githubId: number | null) {
+/** With `web` the token goes into a cookie that scripts cannot read, else into the answer. */
+async function issue(c: Context<{ Bindings: Env; Variables: { user: User } }>, handle: string, githubId: number | null, web: boolean) {
 	const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
-	await hub(env).signIn(handle, githubId, await sha256(token)); // only the hash is stored
-	return { handle, token };
+	await hub(c.env).signIn(handle, githubId, await sha256(token), web); // only the hash is stored
+	if (!web) return c.json({ handle, token });
+	setCookie(c, "kartei", token, { httpOnly: true, sameSite: "Strict", secure: c.req.url.startsWith("https:"), path: "/", maxAge: 90 * 86400 });
+	return c.json({ handle });
 }
 
 const agreed = (b: any) => b.agree_cc0 === true || fail(400, "contributions are CC0; send agree_cc0: true to accept");
@@ -61,7 +78,7 @@ app.post("/auth/dev", async (c) => {
 	const b = await body(c.req.raw);
 	agreed(b);
 	if (!/^[a-z0-9-]{1,39}$/i.test(b.handle ?? "")) fail(400, "bad handle");
-	return c.json(await issue(c.env, b.handle, null));
+	return issue(c, b.handle, null, b.web === true);
 });
 
 const github = async (env: Env, path: string, params: Record<string, string>): Promise<any> => {
@@ -90,16 +107,46 @@ app.post("/auth/finish", async (c) => {
 		headers: { Authorization: `Bearer ${t.access_token}`, "User-Agent": "open-nzs" },
 	});
 	const u = r.ok ? ((await r.json()) as { login: string; id: number }) : fail(502, "GitHub did not answer");
-	return c.json(await issue(c.env, u.login, u.id)); // GitHub's token is dropped here
+	return issue(c, u.login, u.id, b.web === true); // GitHub's token is dropped here
 });
 
 // --- volunteers -------------------------------------------------------------
 
+async function whoIs(c: Context<{ Bindings: Env; Variables: { user: User } }>): Promise<User | null> {
+	const header = c.req.header("Authorization")?.replace(/^Bearer /, "");
+	const cookie = getCookie(c, "kartei");
+	// A cookie is sent along by itself, so changes must come from our own pages.
+	if (!header && cookie && c.req.method !== "GET" && c.req.header("Origin") !== new URL(c.req.url).origin) fail(403, "wrong origin");
+	const token = header ?? cookie;
+	return token ? hub(c.env).userByToken(await sha256(token)) : null;
+}
+
+// Anyone may look at a card. Saving an answer needs an account.
+app.get("/review/next", async (c) => {
+	const user = await whoIs(c);
+	return c.json({ handle: user?.handle ?? null, image: await hub(c.env).reviewNext(user) }, 200, { "Cache-Control": "no-store" });
+});
+
 app.use("/api/*", async (c, next) => {
-	const token = c.req.header("Authorization")?.replace(/^Bearer /, "") ?? "";
-	const user = token ? await hub(c.env).userByToken(await sha256(token)) : null;
-	c.set("user", user ?? fail(401, "please sign in"));
+	c.set("user", (await whoIs(c)) ?? fail(401, "please sign in"));
 	await next();
+});
+
+app.post("/api/review/:id", async (c) => {
+	const b = await body(c.req.raw, 10_000);
+	const id = c.req.param("id");
+	if (b.pass === true) {
+		await hub(c.env).reviewPass(c.get("user"), id);
+		return c.json({ passed: true });
+	}
+	const ok = Number.isInteger(b.card) && typeof b.value === "string" && b.value.length <= 200 && (b.field === "" || CORE.has(b.field));
+	if (!ok) fail(400, "bad answer");
+	return c.json({ left: await hub(c.env).reviewAnswer(c.get("user"), id, b.card, b.field, b.value.trim()) });
+});
+
+app.post("/api/signout", async (c) => {
+	await hub(c.env).signOut(c.get("user"));
+	return c.json({ signed_out: true });
 });
 
 app.get("/api/me", async (c) => c.json(await hub(c.env).mine(c.get("user"))));
@@ -154,6 +201,45 @@ app.post("/admin/gold", async (c) => {
 	if (!ok) fail(400, "bad groups");
 	await hub(c.env).setGold(b.groups);
 	return c.json({ groups: b.groups.length });
+});
+
+app.get("/admin/waiting", async (c) => c.json(await hub(c.env).waitingReels()));
+
+app.get("/admin/review", async (c) => c.json(await hub(c.env).reviewAnswers()));
+
+/** One image with its questions. */
+app.post("/admin/review/:id", async (c) => {
+	const b = await body(c.req.raw);
+	const id = c.req.param("id");
+	const ok = IMAGE.test(id) && typeof b.image === "string" && Array.isArray(b.cards) && b.cards.length > 0 && b.cards.length <= 4
+		&& b.cards.every((k: any) => k && typeof k.fields === "object" && k.fields && Object.keys(k.fields).every((f) => CORE.has(f)));
+	if (!ok) fail(400, "bad question");
+	await c.env.RESULTS.put(`review/${id}.jpg`, Uint8Array.from(atob(b.image), (x) => x.charCodeAt(0)));
+	await hub(c.env).reviewAdd(id, id.slice(0, -6), b.cards);
+	return c.json({ ok: true });
+});
+
+app.post("/admin/review/:id/need", async (c) => {
+	const b = await body(c.req.raw);
+	if (!Number.isInteger(b.need) || b.need < 1 || b.need > 20) fail(400, "bad number");
+	await hub(c.env).reviewNeed(c.req.param("id"), b.need);
+	return c.json({ ok: true });
+});
+
+app.post("/admin/review/:id/close", async (c) => {
+	const b = await body(c.req.raw);
+	if (!Array.isArray(b.credits) || !b.credits.every((u: unknown) => typeof u === "string")) fail(400, "credits must list people");
+	await hub(c.env).reviewClose(c.req.param("id"), b.credits);
+	return c.json({ ok: true });
+});
+
+app.post("/admin/restore", async (c) => c.json({ rows: await hub(c.env).restore((await body(c.req.raw, 25_000_000)).tables) }));
+
+app.post("/admin/restore-file", async (c) => {
+	const b = await body(c.req.raw, 25_000_000);
+	if (!/^(submissions|compared)\/[\w-]+\.json$/.test(b.key ?? "") || typeof b.text !== "string") fail(400, "bad file");
+	const saved = await c.env.RESULTS.put(b.key, b.text, { onlyIf: new Headers({ "If-None-Match": "*" }) }); // never overwrites
+	return c.json({ saved: Boolean(saved) });
 });
 
 app.get("/admin/pending", async (c) => c.json(await hub(c.env).pending()));

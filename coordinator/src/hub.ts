@@ -29,7 +29,7 @@ interface Work extends Item {
 export interface User {
 	id: string;
 	handle: string;
-	trust: "new" | "blocked";
+	trust: "new" | "blocked" | "house"; // house: the project's own test readers, not shown on the board
 }
 
 /** An error the client should see. RPC keeps only the message, so the status goes in front. */
@@ -44,6 +44,7 @@ const GROUPS_PER_LEASE = 12;
 const MAX_READINGS = 4;
 /** Frames read in a reel before its groups are judged: a surname is checked against its neighbours on film. */
 const NEIGHBOURS = 20;
+const REVIEWS_PER_DAY = 3000;
 const MAX_PREP_LEASES = 8; // whole-reel downloads from NARA at the same time
 
 export function familyOf(model: string): string {
@@ -104,6 +105,16 @@ export class Hub extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS finals (reel TEXT PRIMARY KEY) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS checked ( -- frames a person decided; version tells whether an answer changed
 				reel TEXT NOT NULL, frame INTEGER NOT NULL, version TEXT NOT NULL, PRIMARY KEY (reel, frame)) WITHOUT ROWID;
+			CREATE TABLE IF NOT EXISTS review ( -- images with questions for people, made by the judge
+				id TEXT PRIMARY KEY, reel TEXT NOT NULL, cards TEXT NOT NULL, asks TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+				need INTEGER NOT NULL DEFAULT 2);
+			CREATE INDEX IF NOT EXISTS review_open ON review (status);
+			CREATE TABLE IF NOT EXISTS review_answers (
+				id TEXT NOT NULL, user_id TEXT NOT NULL, card INTEGER NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL,
+				at INTEGER NOT NULL, PRIMARY KEY (id, user_id, card, field)) WITHOUT ROWID;
+			CREATE INDEX IF NOT EXISTS review_answers_user ON review_answers (user_id, at);
+			CREATE TABLE IF NOT EXISTS review_seen ( -- who is through with an image; passed: without answering all of it
+				id TEXT NOT NULL, user_id TEXT NOT NULL, passed INTEGER NOT NULL, PRIMARY KEY (id, user_id)) WITHOUT ROWID;
 			CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 		`);
 		for (const table of ["tasks", "gold"]) { // databases from before cards were told apart
@@ -118,6 +129,11 @@ export class Hub extends DurableObject<Env> {
 		if (!this.all<{ name: string }>("PRAGMA table_info(names)").some((c) => c.name === "task")) {
 			this.sql.exec("ALTER TABLE names ADD COLUMN task TEXT NOT NULL DEFAULT ''");
 		}
+		if (!this.all<{ name: string }>("PRAGMA table_info(users)").some((c) => c.name === "web_hash")) {
+			this.sql.exec("ALTER TABLE users ADD COLUMN web_hash TEXT"); // the browser signs in apart from the client
+			this.sql.exec("ALTER TABLE users ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0");
+		}
+		this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_web ON users (web_hash)");
 	}
 
 	private one<T>(query: string, ...args: SqlStorageValue[]): T | undefined {
@@ -130,12 +146,13 @@ export class Hub extends DurableObject<Env> {
 	// --- people -------------------------------------------------------------
 
 	userByToken(tokenHash: string): User | null {
-		return this.one<User>("SELECT id, handle, trust FROM users WHERE token_hash = ?", tokenHash) ?? null;
+		return this.one<User>("SELECT id, handle, trust FROM users WHERE token_hash = ?1 OR web_hash = ?1", tokenHash) ?? null;
 	}
 
-	/** Signing in again replaces the old token. */
-	signIn(handle: string, githubId: number | null, tokenHash: string): void {
+	/** Signing in again replaces the old token. The browser and the client each have their own. */
+	signIn(handle: string, githubId: number | null, tokenHash: string, web = false): void {
 		const now = Date.now();
+		const column = web ? "web_hash" : "token_hash";
 		this.ctx.storage.transactionSync(() => {
 			const known =
 				githubId === null
@@ -148,13 +165,128 @@ export class Hub extends DurableObject<Env> {
 				this.sql.exec("UPDATE users SET handle = handle || '-' || substr(id, 1, 6) WHERE id = ?", holder.id);
 			}
 			if (known) {
-				this.sql.exec("UPDATE users SET handle = ?, token_hash = ? WHERE id = ?", handle, tokenHash, known.id);
+				this.sql.exec(`UPDATE users SET handle = ?, ${column} = ? WHERE id = ?`, handle, tokenHash, known.id);
 			} else {
 				this.sql.exec(
-					"INSERT INTO users (id, handle, github_id, token_hash, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+					`INSERT INTO users (id, handle, github_id, ${column}, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
 					id(), handle, githubId, tokenHash, now, now,
 				);
 			}
+		});
+	}
+
+	signOut(user: User): void {
+		this.sql.exec("UPDATE users SET web_hash = NULL WHERE id = ?", user.id);
+	}
+
+	// --- questions for people -------------------------------------------------
+
+	/** An image this person has not been through yet. Without a person: any open one, to look at. */
+	reviewNext(user: User | null): { id: string; cards: unknown; mine: unknown[] } | null {
+		if (user?.trust === "blocked") fail(403, "this account is blocked");
+		const me = user?.id ?? "";
+		// What the person has begun comes first, then what others have answered, as it is closest to done.
+		const row = this.one<{ id: string; cards: string }>(
+			`SELECT r.id, r.cards FROM review r
+			 LEFT JOIN (SELECT id, count(*) FILTER (WHERE passed = 0) n, max(user_id = ?1) mine FROM review_seen GROUP BY id) s ON s.id = r.id
+			 WHERE r.status = 'open' AND coalesce(s.n, 0) < r.need AND coalesce(s.mine, 0) = 0
+			 ORDER BY EXISTS (SELECT 1 FROM review_answers a WHERE a.id = r.id AND a.user_id = ?1) DESC,
+			   ${user ? "coalesce(s.n, 0) DESC," : ""} json_array_length(r.asks), random() LIMIT 1`, me);
+		return row ? { id: row.id, cards: JSON.parse(row.cards), mine: this.all(
+			"SELECT card, field, value FROM review_answers WHERE id = ? AND user_id = ?", row.id, me) } : null;
+	}
+
+	/** Keep one answer. Field "" with value "no_card" stands for the whole card. Returns how many questions are left. */
+	reviewAnswer(user: User, name: string, card: number, field: string, value: string): number {
+		if (user.trust === "blocked") fail(403, "this account is blocked");
+		const asks = this.asks(name);
+		const known = field === "" ? value === "no_card" && asks.some(([c]) => c === card) : asks.some(([c, f]) => c === card && f === field);
+		if (!known) fail(400, "that was not asked");
+		const now = Date.now();
+		const today = this.one<{ n: number }>("SELECT count(*) n FROM review_answers WHERE user_id = ? AND at > ?", user.id, now - 24 * HOUR)!.n;
+		if (today >= REVIEWS_PER_DAY) fail(429, "that is enough for one day, thank you");
+		return this.ctx.storage.transactionSync(() => {
+			// "Not a card" and answers about its fields exclude each other.
+			this.sql.exec(`DELETE FROM review_answers WHERE id = ? AND user_id = ? AND card = ? AND ${field ? "field = ''" : "field != ''"}`,
+				name, user.id, card);
+			this.sql.exec("INSERT OR REPLACE INTO review_answers VALUES (?, ?, ?, ?, ?, ?)", name, user.id, card, field, value, now);
+			const given = this.all<{ card: number; field: string }>(
+				"SELECT card, field FROM review_answers WHERE id = ? AND user_id = ?", name, user.id);
+			const left = asks.filter(([c, f]) => !given.some((g) => g.card === c && (g.field === f || g.field === ""))).length;
+			if (left) this.sql.exec("DELETE FROM review_seen WHERE id = ? AND user_id = ? AND passed = 0", name, user.id);
+			else this.sql.exec("INSERT OR REPLACE INTO review_seen VALUES (?, ?, 0)", name, user.id);
+			return left;
+		});
+	}
+
+	/** Leave an image to others. Answers already given to it do not count. */
+	reviewPass(user: User, name: string): void {
+		this.asks(name);
+		this.sql.exec("INSERT OR IGNORE INTO review_seen VALUES (?, ?, 1)", name, user.id);
+	}
+
+	private asks(name: string): [number, string][] {
+		const r = this.one<{ asks: string; status: string }>("SELECT asks, status FROM review WHERE id = ?", name);
+		if (!r) return fail(404, "no such image");
+		return r.status === "open" ? JSON.parse(r.asks) : fail(409, "this image is settled already");
+	}
+
+	reviewAdd(name: string, reel: string, cards: { fields: Record<string, { open: boolean }> }[]): void {
+		const asks = cards.flatMap((c, i) => Object.entries(c.fields).filter(([, f]) => f.open).map(([f]) => [i, f]));
+		if (!asks.length) fail(400, "nothing is asked");
+		this.sql.exec("INSERT OR IGNORE INTO review (id, reel, cards, asks) VALUES (?, ?, ?, ?)",
+			name, reel, JSON.stringify(cards), JSON.stringify(asks));
+	}
+
+	/** Open images that somebody has answered in full, with those answers. */
+	reviewAnswers() {
+		const rows = this.all<{ id: string; need: number; user: string; handle: string; card: number; field: string; value: string; at: number }>(
+			`SELECT r.id, r.need, u.id user, u.handle, a.card, a.field, a.value, a.at
+			 FROM review r JOIN review_seen s ON s.id = r.id AND s.passed = 0 JOIN users u ON u.id = s.user_id
+			 JOIN review_answers a ON a.id = r.id AND a.user_id = u.id
+			 WHERE r.status = 'open' AND u.trust != 'blocked' ORDER BY r.id, a.at LIMIT 5000`);
+		const out = new Map<string, { id: string; need: number; answers: object[] }>();
+		for (const { id, need, ...a } of rows) {
+			if (!out.has(id)) out.set(id, { id, need, answers: [] });
+			out.get(id)!.answers.push(a);
+		}
+		return [...out.values()];
+	}
+
+	reviewNeed(name: string, need: number): void {
+		this.sql.exec("UPDATE review SET need = ? WHERE id = ?", need, name);
+	}
+
+	/** `credits` lists the people whose answers were accepted. */
+	reviewClose(name: string, credits: string[]): void {
+		this.ctx.storage.transactionSync(() => {
+			const done = this.sql.exec("UPDATE review SET status = 'done' WHERE id = ? AND status = 'open'", name);
+			if (done.rowsWritten) for (const u of credits) this.sql.exec("UPDATE users SET reviewed = reviewed + 1 WHERE id = ?", u);
+		});
+	}
+
+	/** Reels whose final check is done and that have groups waiting for a person. */
+	waitingReels(): string[] {
+		return this.all<{ reel: string }>(
+			`SELECT DISTINCT reel FROM tasks WHERE kind = 'read' AND status = 'human' AND reel IN (SELECT reel FROM finals)`).map((r) => r.reel);
+	}
+
+	/** Take over the state of another coordinator. Only into an empty one. */
+	restore(tables: Record<string, Record<string, SqlStorageValue>[]>): number {
+		const known = ["users", "tasks", "leases", "claims", "names", "finals", "checked", "counts"];
+		return this.ctx.storage.transactionSync(() => {
+			if (this.one("SELECT 1 x FROM tasks LIMIT 1") || this.one("SELECT 1 x FROM users LIMIT 1")) fail(409, "this coordinator is already in use");
+			let n = 0;
+			for (const [table, rows] of Object.entries(tables)) {
+				if (!known.includes(table)) fail(400, `unknown table ${table}`);
+				for (const row of rows) {
+					const columns = Object.keys(row);
+					if (!columns.every((c) => /^[a-z0-9_]+$/.test(c))) fail(400, "bad column");
+					this.sql.exec(`INSERT INTO ${table} (${columns.join()}) VALUES (${columns.map(() => "?").join()})`, ...Object.values(row));
+					n++;
+				}
+			}
+			return n;
 		});
 	}
 
@@ -537,6 +669,7 @@ export class Hub extends DurableObject<Env> {
 	block(userId: string): void {
 		this.ctx.storage.transactionSync(() => {
 			this.sql.exec("UPDATE users SET trust = 'blocked' WHERE id = ?", userId);
+			this.sql.exec("DELETE FROM review_seen WHERE user_id = ? AND id IN (SELECT id FROM review WHERE status = 'open')", userId);
 			const open = this.all<{ id: string }>(
 				`SELECT DISTINCT l.id FROM leases l WHERE l.user_id = ? AND l.kind = 'read'
 				 AND l.status IN ('active', 'submitted', 'accepted')`, userId);
@@ -566,15 +699,20 @@ export class Hub extends DurableObject<Env> {
 			frames_agreed: this.one<{ n: number }>("SELECT n FROM counts WHERE name = 'frames_agreed'")?.n ?? 0,
 			groups_agreed: tasks.read_done ?? 0,
 			groups_for_people: tasks.read_human ?? 0,
+			frames_waiting: this.one<{ n: number }>(
+				"SELECT coalesce(sum(json_array_length(frames)), 0) n FROM tasks WHERE kind = 'read' AND status != 'done'")!.n,
+			images_to_review: this.one<{ n: number }>("SELECT count(*) n FROM review WHERE status = 'open'")!.n,
+			images_reviewed: this.one<{ n: number }>("SELECT count(*) n FROM review WHERE status = 'done'")!.n,
 			working_now: this.one<{ n: number }>("SELECT count(DISTINCT user_id) n FROM leases WHERE status = 'active'")!.n,
 			waiting_for_check: this.one<{ n: number }>("SELECT count(*) n FROM leases WHERE status = 'submitted'")!.n,
 			// Only accepted work earns credit.
-			board: this.all<{ handle: string; groups: number; reels: number }>(
-				`SELECT u.handle, count(*) FILTER (WHERE l.kind = 'read') groups,
-				   count(*) FILTER (WHERE l.kind = 'prep') reels
-				 FROM claims c JOIN leases l ON l.id = c.lease_id JOIN users u ON u.id = c.user_id
-				 WHERE c.state = 'accepted' AND u.trust != 'blocked'
-				 GROUP BY u.id ORDER BY groups + 20 * reels DESC LIMIT 100`),
+			board: this.all<{ handle: string; groups: number; reels: number; reviewed: number }>(
+				`SELECT u.handle, u.reviewed, count(l.id) FILTER (WHERE l.kind = 'read') groups,
+				   count(l.id) FILTER (WHERE l.kind = 'prep') reels
+				 FROM users u LEFT JOIN claims c ON c.user_id = u.id AND c.state = 'accepted' LEFT JOIN leases l ON l.id = c.lease_id
+				 WHERE u.trust NOT IN ('blocked', 'house')
+				 GROUP BY u.id HAVING groups + reels + u.reviewed > 0
+				 ORDER BY groups + 20 * reels + u.reviewed DESC LIMIT 100`),
 		};
 	}
 }

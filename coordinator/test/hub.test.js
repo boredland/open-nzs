@@ -285,7 +285,80 @@ test("bad uploads and public pages", async () => {
 	assert.equal((await send({ ...prepBody(["front"]), pages: 2 })).status, 400);
 	assert.equal((await send(prepBody(["nonsense"]))).status, 400);
 	assert.equal((await send({ ...prepBody(["front"]), junk: "x".repeat(2_100_000) })).status, 413);
-	const page = await call("/");
-	assert.match(page.text, /anna/);
+	assert.match((await call("/")).text, /<h1>/);
+	assert.match((await call("/de/")).text, /<html lang="de"/);
+	assert.match((await call("/review/")).text, /review\.js/);
 	assert.match((await call("/join.txt")).text, new RegExp(`--server ${URL_}`));
+});
+
+const browser = async (handle) => {
+	const r = await fetch(`${URL_}/auth/dev`, { method: "POST", body: JSON.stringify({ handle, agree_cc0: true, web: true }) });
+	const set = r.headers.get("set-cookie");
+	assert.match(set, /HttpOnly/);
+	assert.match(set, /SameSite=Strict/);
+	assert.deepEqual(await r.json(), { handle }); // scripts never see the token
+	return async (path, body, origin = URL_) => {
+		const a = await fetch(URL_ + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { Cookie: set.split(";")[0], ...(origin && { Origin: origin }) } });
+		return { status: a.status, json: await a.json() };
+	};
+};
+
+test("review page: two people, passing, credit", async () => {
+	const id = "A3340-MFOK-T0020-00007", field = (open) => ({ open, value: "Zwarg", choices: ["Zwarg", "Zwang"] });
+	const image = Buffer.from("jpeg").toString("base64");
+	const cards = [{ fields: { nachname: field(true), vorname: field(true), geb_datum: field(false) } }];
+	assert.equal((await call(`/admin/review/${id}`, { body: { cards, image } })).status, 401);
+	assert.equal((await admin("review/evil", { cards, image })).status, 400);
+	assert.equal((await admin(`review/${id}`, { cards: [{ fields: { nachname: field(false) } }], image })).status, 400); // nothing asked
+	assert.equal((await admin(`review/${id}`, { cards, image })).status, 200);
+	assert.equal((await call(`/card/${id}`)).text, "jpeg");
+	assert.equal((await call("/card/submissions")).status, 404);
+
+	const look = (await call("/review/next")).json; // without an account: look only
+	assert.deepEqual([look.handle, look.image.id], [null, id]);
+	assert.equal((await call(`/api/review/${id}`, { body: { card: 0, field: "nachname", value: "Zwarg" } })).status, 401);
+
+	const client = await user("rosa");
+	const [rosa, sven, tilda, uwe] = await Promise.all(["rosa", "sven", "tilda", "uwe"].map(browser));
+	assert.equal((await call("/api/me", { token: client })).status, 200); // the browser did not sign the client out
+	const say = (who, field, value, card = 0) => who(`/api/review/${id}`, { card, field, value });
+	assert.equal((await rosa(`/api/review/${id}`, { card: 0, field: "nachname", value: "x" }, "https://evil.example")).status, 403);
+	assert.equal((await rosa(`/api/review/${id}`, { card: 0, field: "nachname", value: "x" }, null)).status, 403);
+	assert.equal((await say(rosa, "geb_datum", "1.1.02")).status, 400); // was not asked
+	assert.equal((await say(rosa, "nachname", "Zwarg", 1)).status, 400);
+	assert.deepEqual((await say(rosa, "nachname", "Zwang")).json, { left: 1 });
+	assert.deepEqual((await admin("review")).json, []); // begun only
+	assert.deepEqual((await rosa("/review/next")).json.image.mine, [{ card: 0, field: "nachname", value: "Zwang" }]);
+	assert.deepEqual((await say(rosa, "nachname", "Zwarg")).json, { left: 1 });
+	assert.deepEqual((await say(rosa, "vorname", "Erich")).json, { left: 0 });
+	assert.equal((await rosa("/review/next")).json.image, null); // not the same image twice
+
+	assert.equal((await sven(`/api/review/${id}`, { pass: true })).status, 200);
+	assert.equal((await sven("/review/next")).json.image, null);
+	assert.deepEqual((await say(tilda, "", "no_card")).json, { left: 0 });
+	assert.deepEqual((await say(tilda, "nachname", "Zwarg")).json, { left: 1 }); // changed their mind
+	assert.deepEqual((await say(tilda, "vorname", "Emil")).json, { left: 0 });
+	assert.equal((await uwe("/review/next")).json.image, null); // two answers are in
+	const [row] = (await admin("review")).json;
+	assert.deepEqual([row.id, row.need, row.answers.length], [id, 2, 4]);
+	await admin(`review/${id}/need`, { need: 3 });
+	assert.equal((await uwe("/review/next")).json.image.id, id);
+
+	const me = row.answers.find((a) => a.handle === "rosa").user;
+	await admin(`review/${id}/close`, { credits: [me] });
+	await admin(`review/${id}/close`, { credits: [me] }); // counts once
+	assert.equal((await say(uwe, "vorname", "Erich")).status, 409);
+	const s = (await call("/stats.json")).json;
+	assert.deepEqual([s.images_to_review, s.images_reviewed, s.board.find((x) => x.handle === "rosa").reviewed], [0, 1, 1]);
+	await rosa("/api/signout", {});
+	assert.equal((await rosa("/api/me")).status, 401);
+	assert.equal((await call("/api/me", { token: client })).status, 200);
+});
+
+test("state can only be restored into an empty coordinator", async () => {
+	assert.equal((await admin("restore", { tables: { tasks: [] } })).status, 409);
+	const file = (key, text) => admin("restore-file", { key, text });
+	assert.equal((await file("../x.json", "{}")).status, 400);
+	assert.deepEqual((await file("submissions/abc.json", "{}")).json, { saved: true });
+	assert.deepEqual((await file("submissions/abc.json", "[]")).json, { saved: false });
 });

@@ -4,7 +4,9 @@ A volunteer effort to improve the open transcription of the NSDAP membership
 card index (NARA microfilm A3340, about 5,440 reels and 16 million frames) and to
 publish it as open data and searchable DjVu files.
 
-**Status: early development. There is nothing to join yet.**
+**Take part: https://nazis-verteilen.boredland.workers.dev**
+
+Status: just starting. One test reel is read, more follow.
 
 ## Idea
 
@@ -26,7 +28,7 @@ publish it as open data and searchable DjVu files.
 - `catalog/address_books.csv`, `catalog/address_books_extra.csv`: online address books, for checking names and places
   (rules in `docs/address-books.md`)
 - `tools/`: maintenance scripts
-- `website/`: public page that explains how to take part
+- `website/`: the public pages: start page with progress, and the page for reading cards in the browser
 - `docs/grounding.md`: which other evidence may settle disagreements, and how
 - `docs/model.md`: plan for training and releasing a small card-reading model
 
@@ -119,6 +121,33 @@ uv run kartei score --folder ../gold     # accuracy of each model, per field
 suggestions for name, birth date and member number, so those scores stay fair. For training data, use a
 second folder: `kartei sample --purpose train --avoid ../gold --folder ../training ...`,
 then `kartei export-training`.
+
+### The public review page
+
+Images that still have open fields after all readings go to `/review/`, where signed-in people answer one
+question at a time. The judge puts them there and collects the answers:
+
+```bash
+export KARTEI_ADMIN_TOKEN=...
+uv run --extra books kartei judge --server ... --folder ../gold --books ../data/books.sqlite \
+  --review ../data/review-online --trusted NAME
+```
+
+An answer counts once two people have given the same one; if they differ, another person is asked, up to
+five. People named after `--trusted` decide alone. Reels with test cards never appear there. Questions and
+answers are kept in the `--review` folder in the same form as for `kartei review` below.
+
+### Deploy
+
+```bash
+cd coordinator
+npx wrangler r2 bucket create open-nzs-results   # once
+npx wrangler secret put ADMIN_TOKEN              # once; the judge uses the same value
+npx wrangler secret put GITHUB_CLIENT_ID         # from a GitHub OAuth app with device flow enabled
+npx wrangler deploy                              # pages and coordinator together
+```
+
+Until `GITHUB_CLIENT_ID` is set, visitors can look at cards but not sign in.
 
 ### Use address books as evidence
 
