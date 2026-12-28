@@ -185,6 +185,9 @@ test("new accounts get one piece of work at a time", async () => {
 	await prepare("A3340-MFOK-T0003", 1, t); // checked reel work does not make someone a known reader
 	assert.equal((await lease(t, { kind: "read", model: "qwen" })).status, 200);
 	assert.equal((await lease(t, { kind: "read", model: "qwen" })).status, 429);
+	// Limits are per kind: a reel can be prepared meanwhile.
+	await admin("reels", { reels: ["A3340-MFOK-T0004"], priority: -9 });
+	assert.equal((await lease(t, { kind: "prep" })).status, 200); // kept, or later tests would get it
 });
 
 test("handwriting goes to strong models first", async () => {

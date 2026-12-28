@@ -388,9 +388,10 @@ export class Hub extends DurableObject<Env> {
 			const mine = this.one<{ active: number; waiting: number }>(
 				`SELECT count(*) FILTER (WHERE status = 'active') active,
 				        count(*) FILTER (WHERE status = 'submitted') waiting
-				 FROM leases WHERE user_id = ? AND status IN ('active', 'submitted')`, user.id)!;
-			// New people wait for a first verdict before they can take much work. Trust is
-			// per kind, and reading earns it only with test cards.
+				 FROM leases WHERE user_id = ? AND kind = ? AND status IN ('active', 'submitted')`, user.id, kind)!;
+			// New people wait for a first verdict before they can take much work. Trust and
+			// limits are per kind, so preparing a reel does not stop somebody from reading.
+			// Reading earns trust only with test cards.
 			const known = this.one(`SELECT 1 x FROM leases WHERE user_id = ? AND kind = ? AND status = 'accepted'
 				AND (kind = 'prep' OR gold_total > 0) LIMIT 1`, user.id, kind);
 			const [maxActive, maxWaiting] = known ? [4, 200] : [1, 3];
