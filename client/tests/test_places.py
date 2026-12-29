@@ -83,3 +83,49 @@ def test_cards_finished_before_the_list_are_decided_when_published(known, tmp_pa
     before, after = (backup.cards(tmp_path, set(), p)[0]["fields"]["geb_ort"] for p in (None, known))
     assert (before["status"], before["value"]) == ("disputed", None)
     assert (after["status"], after["value"], len(after["readings"])) == ("supported", "Güstrow", 2)
+
+
+@pytest.fixture
+def dataset(tmp_path):
+    """Two folders as tools/rdata_columns.c writes them."""
+    rows = [("Klepzig", "Halle-Mers.", "A1")] * 25 + [("Kleptzig", "Halle-Merseburg", "A1")] * 2 + [("Neustadt", "Sachsen", "A1")] * 40 \
+        + [("Neusradt", "Sachsen", "A2")] * 30 + [("Neustadt", "Baden", "A1")] * 3 + [("Neusradt", "Baden", "A1")] * 3 + [("\\N", "Baden", "A1"), ("Einmal", "Baden", "A1")]
+    for folder, part in (("ok", rows[::2]), ("zk", rows[1::2])):
+        (tmp_path / "columns" / folder).mkdir(parents=True)
+        (tmp_path / "columns" / folder / "meta").write_text("rows: 1\nnames: file_ID | ortsgr | gau\n")
+        for i, column in enumerate((2, 0, 1), 1):
+            (tmp_path / "columns" / folder / f"{i:03d}.txt").write_text("".join(r[column] + "\n" for r in part))
+    return tmp_path / "columns"
+
+
+def test_common_ortsgruppen(dataset, tmp_path):
+    out = tmp_path / "groups.tsv"
+    assert places.build_groups(dataset, out) == {"names": 4, "names with their Gau": 6}
+    assert "klepzig\tHalle-Merseburg\t25\n" in out.read_text() and "einmal" not in out.read_text()
+    choose = places.Groups(out).choose
+    assert choose(["Klepzig", "Kleptzig", None], "Halle-Merseburg") == "Klepzig"
+    assert choose(["Klepzig", "Kleptzig"], None) == "Klepzig"  # no Gau read: all of them count
+    assert choose(["Klepzig", "Kleptzig"], "Baden") is None  # not seen there
+    assert choose(["Neustadt", "Neusradt"], "Sachsen") is None  # both are common
+    assert choose(["Neustadt", "Leipzig"], "Sachsen") is None  # another entry, not a misread letter
+    assert choose(["Neustadt", "Neustadt 2"], "Sachsen") is None  # says more
+    assert choose(["Klepzig", None], "Halle-Merseburg") is None  # nothing to choose
+    places.build_groups(dataset, out, without="A2")
+    assert places.Groups(out).choose(["Neustadt", "Neusradt"], "Sachsen") == "Neustadt"
+
+
+def test_both_lists_together(tmp_path):
+    (tmp_path / "places.txt").write_text("gustrow\nkleptzig\n")
+    (tmp_path / "groups.tsv").write_text("klepzig\tHalle-Merseburg\t90\nbirschen\tSchlesien\t50\n")
+    settle = places.Places(tmp_path / "places.txt", tmp_path / "groups.tsv").settle
+
+    def field(name, area, *readings):
+        card = {"gau": {"status": "disputed", "value": None, "readings": {"a": area, "b": f"Gau {area}"}},
+                name: {"status": "disputed", "value": None, "readings": dict(enumerate(readings))}}
+        settle(card)
+        return card[name]["value"], card[name].get("evidence", {}).get("kind")
+
+    assert field("ortsgr", "Schlesien", "Birschen", "Pirschen") == ("Birschen", "ortsgruppe")  # with the Gau settled just before
+    assert field("ortsgr", "Mecklenburg", "Güstrow", "Güstron") == ("Güstrow", "place")
+    assert field("ortsgr", "Halle-Mers.", "Klepzig", "Kleptzig") == (None, None)  # the lists contradict each other
+    assert field("wohnort", "Schlesien", "Birschen", "Pirschen") == (None, None)  # Ortsgruppen only

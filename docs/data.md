@@ -62,6 +62,8 @@ found on reels we have not finished. A model read each of its cards once. These 
 our cards, are marked as unchecked, and disappear for an image once its cards are published here.
 
 They are only leads. They are not in the download, do not count as a reading, and are never shown to readers.
+Only how often an Ortsgruppe occurs in the whole dataset helps to choose between our readings
+([grounding.md](grounding.md#common-ortsgruppen)).
 All reels are included, also those with hidden test cards: their entries are public anyway, and a gap would give away
 which reels hold the test cards.
 

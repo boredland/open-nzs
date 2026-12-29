@@ -2,11 +2,17 @@
 
 `build` takes the names out of the recognised text of two books. `Places` then chooses between
 readings that look alike, if only one of them is a place. It never supplies a value.
+
+`Groups` does the same for Ortsgruppen, by how often a name stands on the cards of a Gau. Its list comes
+from a machine reading of all cards, with its errors, so being in it proves nothing: only being far more
+common than the other reading does.
 """
 
 from __future__ import annotations
 
 import re
+from collections import Counter
+from itertools import zip_longest
 from pathlib import Path
 
 from rapidfuzz import fuzz
@@ -17,6 +23,7 @@ from .fields import normalise
 
 FIELDS = ("geb_ort", "wohnort", "ortsgr")
 ALIKE = 65  # of 100; readings further apart are often different entries, not misread letters
+COMMON = 10  # an Ortsgruppe must be seen this often, and this many times as often as the other readings
 
 SHORT = r"(?:L[a-z]?[mn]|St|Stgm|Bd|Hgr|Anf|Hf|Kr|Bz|Amtsh|Gm|Epg|Eg|Sta|Ag|Fi|Ba|Ofl|Klb|Vw|Rg)"
 WORD = rf"(?!{SHORT}\b)[A-ZÄÖÜ][a-zäöüß]+"
@@ -85,9 +92,57 @@ def build(ortsbuch: Path, register: Path, out: Path) -> dict[str, int]:
     return count | {"places": len(names)}
 
 
-class Places:
+def column(folder: Path, name: str):
+    """One column of a table that tools/rdata_columns.c wrote."""
+    names = [n.strip() for n in re.search(r"names:(.*)", (folder / "meta").read_text())[1].split("|") if n.strip()]
+    with (folder / f"{names.index(name) + 1:03d}.txt").open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            yield "" if line == "\\N\n" else line[:-1]
+
+
+def build_groups(columns: Path, out: Path, without: str | None = None) -> dict[str, int]:
+    """Count the Ortsgruppen of each Gau in the Kern & Vanberg dataset. `without` leaves out a reel, to measure on it."""
+    raw = Counter()
+    for folder in (columns / "ok", columns / "zk"):
+        raw.update((o, g) for o, g, reel in zip_longest(*(column(folder, n) for n in ("ortsgr", "gau", "file_ID"))) if o and reel != without)
+    count = Counter()
+    for (group, area), n in raw.items():
+        if name := clean(group):
+            count[name, gaue.gau(area) or ""] += n
+    count = {k: n for k, n in count.items() if n > 1}  # a single entry never matters
+    if not count:
+        raise SystemExit(f"no Ortsgruppen in {columns}")
+    out.write_text("".join(f"{name}\t{area}\t{n}\n" for (name, area), n in sorted(count.items())))
+    return {"names": len({name for name, _ in count}), "names with their Gau": len(count)}
+
+
+class Groups:
     def __init__(self, path: Path):
+        self.count = Counter()
+        for line in path.read_text().splitlines():
+            name, area, n = line.split("\t")
+            self.count[name, area] = int(n)
+            self.count[name] += int(n)
+
+    def choose(self, readings: list[str | None], area: str | None) -> str | None:
+        """The reading that is far more common in this Gau than all others, if they look like it. Without a Gau, in all of them."""
+        def seen(v: str) -> int:
+            return self.count[(clean(v), area) if area else clean(v)]
+
+        values = sorted(different("ortsgr", readings), key=seen, reverse=True)
+        if len(values) < 2 or seen(values[0]) < COMMON * max(1, seen(values[1])):
+            return None
+        return values[0] if all(alike(v, values[0]) for v in values[1:]) else None
+
+
+def different(field: str, readings: list[str | None]) -> list[str]:
+    return list({k: v.strip() for v in readings if v and (k := normalise(field, v))}.values())
+
+
+class Places:
+    def __init__(self, path: Path, groups: Path | None = None):
         self.names = set(path.read_text().split("\n")) - {""}
+        self.groups = groups and Groups(groups)
 
     def known(self, value: str) -> bool:
         name = clean(value)
@@ -96,7 +151,7 @@ class Places:
 
     def choose(self, field: str, readings: list[str | None]) -> str | None:
         """The only reading that is a place, if all others look like it."""
-        values = list({k: v.strip() for v in readings if v and (k := normalise(field, v))}.values())
+        values = different(field, readings)
         good = [v for v in values if self.known(v)]
         if len(values) < 2 or len(good) != 1:
             return None
@@ -107,8 +162,18 @@ class Places:
         gaue.settle(card)
         for f in FIELDS:
             c = card.get(f)
-            if c and c["status"] == "disputed" and (value := self.choose(f, list(c["readings"].values()))):
-                c |= {"status": "supported", "value": value, "evidence": {"kind": "place"}}
+            if not c or c["status"] != "disputed":
+                continue
+            readings, kind = list(c["readings"].values()), "place"
+            value = self.choose(f, readings)
+            if f == "ortsgr" and self.groups:
+                common = self.groups.choose(readings, gaue.gau((card.get("gau") or {}).get("value") or ""))
+                if value and common and clean(value) != clean(common):
+                    continue  # the two lists contradict each other
+                if not value:
+                    value, kind = common, "ortsgruppe"
+            if value:
+                c |= {"status": "supported", "value": value, "evidence": {"kind": kind}}
 
 
 def alike(a: str, b: str) -> bool:

@@ -103,16 +103,25 @@ def read_gold(args) -> None:
     print(f"done: {len(rows) - failed} read, {failed} failed")
 
 
+def open_places(args):
+    if args.groups and not args.places:
+        raise SystemExit("--groups needs --places")
+    if not args.places:
+        return None
+    from .places import Places  # needs the `books` extra
+
+    return Places(args.places, args.groups)
+
+
 def open_books(args):
     if not args.books:
-        if args.places or args.files:
-            raise SystemExit("--places and --files need --books")
+        if args.places or args.groups or args.files:
+            raise SystemExit("--places, --groups and --files need --books")
         return None
     from .books import Books
     from .files import Files
-    from .places import Places
 
-    return Books(args.books, args.places and Places(args.places), args.files and Files(args.files))
+    return Books(args.books, open_places(args), args.files and Files(args.files))
 
 
 def build_files(args) -> None:
@@ -125,6 +134,12 @@ def build_places(args) -> None:
     from .places import build
 
     print(", ".join(f"{n} {name}" for name, n in build(args.ortsbuch, args.register, args.out).items()))
+
+
+def build_groups(args) -> None:
+    from .places import build_groups
+
+    print(", ".join(f"{n} {name}" for name, n in build_groups(args.columns, args.out, args.without).items()))
 
 
 def build_books(args) -> None:
@@ -223,10 +238,7 @@ def run_backup(args) -> None:
     api = admin_api(args)
     print("{rows} rows, {files} files ({new} new)".format(**backup.save(api, args.folder)), flush=True)
     if args.publish:  # the lists are loaded only now: a problem with them must not cost the backup
-        if args.places:
-            from .places import Places  # needs the `books` extra
-
-            args.places = Places(args.places)
+        args.places = open_places(args)
         if args.files:
             from .files import Files
 
@@ -316,6 +328,11 @@ def main() -> None:
     k.add_argument("--register", type=Path, required=True, help="the same for the Amtliches Gemeindeverzeichnis")
     k.add_argument("--out", type=Path, required=True)
     k.set_defaults(run=build_places)
+    k = sub.add_parser("groups", help="count the Ortsgruppen of each Gau in the Kern & Vanberg dataset, into a file for --groups")
+    k.add_argument("--columns", type=Path, required=True, help="folder with the folders ok and zk made by tools/rdata_columns.c")
+    k.add_argument("--without", metavar="REEL", help="leave this reel out, to measure on it")
+    k.add_argument("--out", type=Path, required=True)
+    k.set_defaults(run=build_groups)
     k = sub.add_parser("files", help="turn fetched finding aid entries into a file for --files")
     k.add_argument("--entries", type=Path, required=True, help="folder made by tools/fetch_denazification.py")
     k.add_argument("--out", type=Path, required=True)
@@ -358,6 +375,7 @@ def main() -> None:
     k.add_argument("--folder", type=Path, required=True)
     k.add_argument("--publish", type=Path, metavar="GOLD", help="also renew the public download; reels in this folder of test cards stay out")
     k.add_argument("--places", type=Path, help="list of places made by `kartei places`, to decide between readings")
+    k.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
     k.add_argument("--files", type=Path, help="denazification files made by `kartei files`, to link to")
     k.set_defaults(run=run_backup)
     k = sub.add_parser("restore", help="fill an empty coordinator from a backup (project owner only)")
@@ -377,6 +395,7 @@ def main() -> None:
     for x in (b, j, q, y):
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
         x.add_argument("--places", type=Path, help="list of places made by `kartei places`; needs --books")
+        x.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
         x.add_argument("--files", type=Path, help="denazification files made by `kartei files`; needs --books")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
