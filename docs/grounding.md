@@ -22,6 +22,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | In the judge, see [below](#member-number-against-admission-date). Does not catch errors in the last digits. |
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
+| **Common Ortsgruppen**, see [below](#common-ortsgruppen). | Ortsgruppe | In the judge. With the list of places it decides 160 instead of 98 disputed ones on the first complete reel. |
 | **Closed list of Gaue**, see [below](#list-of-gaue). | Gau | In the judge. Decides 206 of 537 disputed Gaue on the first complete reel. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
@@ -179,6 +180,27 @@ settled, the rival is what another reader saw:
 The rules were adjusted on the same cards, so expect slightly less elsewhere. Some of the "wrong" ones look like
 errors both readers shared (Chemitz for Chemnitz). Typical real ones are places outside the list
 (Saaz, Zwittau). These fields are therefore less sure than `agreed` ones.
+
+## Common Ortsgruppen
+
+There is no complete list of Ortsgruppen we could use yet. `kartei groups` counts instead how often each name stands
+on the cards of a Gau, in the Kern & Vanberg dataset (CC0): 131,000 names seen at least twice. A model read these
+cards once, so the list contains misread names too. Being in it proves nothing; only the counts are compared.
+
+A disputed Ortsgruppe becomes `supported` if one reading was seen at least 10 times in the card's Gau and at least
+10 times as often as every other reading, and the others look like it (as in the list of places). Without a known
+Gau, all Gaue count together. If this and the list of places pick different readings, the field stays open.
+
+Measured on 29 December 2026 on reel A3340-MFOK-G0025, with a list made without that reel:
+
+| | Same as settled | Another | Disputed fields decided |
+|---|---|---|---|
+| List of places alone | 126 (92%) | 11 | 98 of 1,136 |
+| Both lists | 205 (93%) | 16 | 160 of 1,136 |
+
+The images of the 16: in 11 the list was right and the settled value misread ("Kleptzig" for Klepzig, "Feisbach" for
+Teisbach), in 3 the settled value stands, 2 are not legible. For 416 of the 1,136 there is only one reading, so
+nothing to choose from. The rule was chosen on the same reel, so expect slightly less elsewhere.
 
 ## List of Gaue
 

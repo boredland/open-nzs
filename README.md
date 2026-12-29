@@ -206,6 +206,13 @@ uv run --extra books kartei judge --server ... --books ../data/books.sqlite --pl
 uv run --extra books kartei backup --server ... --folder ../data/backup --publish ../gold --places ../data/places.txt
 ```
 
+For Ortsgruppen, add `--groups` to the last two: how often each name occurs in the
+[Kern & Vanberg dataset](https://doi.org/10.7910/DVN/POLB8B), from the columns `tools/rdata_columns.c` takes out of it.
+
+```bash
+uv run --extra books kartei groups --columns ../data/kern-vanberg --out ../data/groups.tsv
+```
+
 ### Link to denazification files
 
 See [denazification.md](docs/denazification.md).
