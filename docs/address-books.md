@@ -164,7 +164,8 @@ on mostly the same cards, so check them again on new ones.
 
 ## Order of work
 
-1. Structured entries already typed by volunteers (CompGen, about 14 million). Ask CompGen
-   for a data export and its terms; do not scrape the site.
+1. Structured entries already typed by volunteers (CompGen, about 14 million). Use them only
+   as evidence for cards, from an export or files that a person downloaded; do not scrape the site
+   and do not redistribute the original files.
 2. Books with downloadable full text, such as Berlin (ZLB, public domain).
 3. Books with scans only: a later volunteer task, using the same coordinator.
