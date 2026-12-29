@@ -5,6 +5,7 @@ set -e
 tools=$(cd "$(dirname "$0")" && pwd)
 cd "$1"
 [ "$(git branch --show-current)" = address-books ] || { echo "not the address-books branch"; exit 1; }
+exec 8> "../$(basename "$PWD").index.lock"; flock 8  # nobody writes to the index meanwhile
 rm -f index.tmp
 # Left out on purpose, see LEFT_OUT in address_book_text.py. A run that started earlier may still list them.
 rm -f digital.zlb.de/34039536_*
@@ -21,6 +22,7 @@ n=$(($(wc -l < index.csv) - 1))
 git diff --cached --quiet || git commit -qm "Address book texts: $n books
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+exec 8>&-
 # Full names, because the release tag is called address-books too. This also sends what an earlier run could not.
 [ "$(git rev-parse HEAD)" != "$(git rev-parse refs/remotes/origin/address-books)" ] || { echo "nothing new"; exit 0; }
 git push -q origin refs/heads/address-books:refs/heads/address-books

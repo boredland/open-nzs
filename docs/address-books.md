@@ -38,6 +38,10 @@ more real words: 7 % on pages that Tesseract read well, two to three times as ma
 5 %. Dashes at least doubled. Pages with a low score keep Tesseract's text, mostly advertisements. All
 scans are read again this way; books done so far have `kraken by page` in `index.csv`.
 
+Since 29 December the cards calculate with half precision and in larger batches. On 60 pages of a Dresden book an
+MI50 went from 3,000 to 5,000 pages an hour (`--batch 256`), with 99.97 % the same text. Several cards may read at the
+same time, also slow ones: each book is locked by the program that reads it. The locks lie beside the output folder.
+
 The Brandenburg library marks its books "in copyright". Their text stays on this computer:
 `tools/address_book_text.py data/address_books data/address_book_text_private --private`.
 
