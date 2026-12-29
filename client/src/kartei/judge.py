@@ -154,7 +154,7 @@ def consult(name: dict, readings: list[dict], frame: int, books, film: Film | No
     elif name["status"] != "disputed":
         return
     if books:
-        from .books import backed
+        from .books import backed, shareable
 
         hits = books.find([r for r in readings if r])
         from_books = backed(values, hits)
@@ -164,11 +164,11 @@ def consult(name: dict, readings: list[dict], frame: int, books, film: Film | No
     if len(picked) == 1:
         name |= {"status": "supported", "value": choice or from_books[0]}
         if from_books:
-            name["evidence"] = from_books[1]
+            name["evidence"] = shareable(from_books[1])
         if choice:
             name["film"] = film.evidence(frame)
     elif hits:
-        name["hints"] = hits[:5]
+        name["hints"] = [shareable(h) for h in hits[:5]]
 
 
 def without_old_number(readings: list[Reading]) -> list[Reading]:
