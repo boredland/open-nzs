@@ -11,6 +11,7 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
+from . import gaue
 from .books import plain
 from .fields import normalise
 
@@ -102,7 +103,8 @@ class Places:
         return good[0] if all(v == good[0] or alike(v, good[0]) for v in values) else None
 
     def settle(self, card: dict) -> None:
-        """Decide disputed places of a compared card: they become "supported"."""
+        """Decide disputed places and the Gau of a compared card: they become "supported"."""
+        gaue.settle(card)
         for f in FIELDS:
             c = card.get(f)
             if c and c["status"] == "disputed" and (value := self.choose(f, list(c["readings"].values()))):
