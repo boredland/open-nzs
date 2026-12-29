@@ -31,6 +31,13 @@ unsure; the surest result counts. On 26 random pages this found 2 % more real wo
 alone. `german_print` by itself would be worse: it reads roman type badly.
 `text` in `index.csv` says which models a book was read with.
 
+Later the same day reading moved to a graphics card (`tools/address_book_gpu.py`, Kraken with the same
+model). `tools/address_book_layout.py` first finds columns and lines; Tesseract often mixed up the columns
+and lost the dash that stands for "same surname". On 104 random pages the new way found this many
+more real words: 7 % on pages that Tesseract read well, two to three times as many on its worst
+5 %. Dashes at least doubled. Pages with a low score keep Tesseract's text, mostly advertisements. All
+scans are read again this way; books done so far have `kraken by page` in `index.csv`.
+
 The Brandenburg library marks its books "in copyright". Their text stays on this computer:
 `tools/address_book_text.py data/address_books data/address_book_text_private --private`.
 
