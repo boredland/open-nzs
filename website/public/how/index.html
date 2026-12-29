@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a card becomes a result – Nazis verteilen</title>
+<meta name="description" content="Which sources we use to check readings of the NSDAP membership card index, what is checked and in what order.">
+<link rel="alternate" hreflang="en" href="https://nazis-verteilen.boredland.workers.dev/how/">
+<link rel="alternate" hreflang="de" href="https://nazis-verteilen.boredland.workers.dev/de/how/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='2' fill='%231f5f8b'/%3E%3Cpath d='M7 13h18M7 19h11' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<nav>
+  <strong>Nazis verteilen</strong>
+  <a href="/">Home</a>
+  <a href="/view/?lang=en">Search</a>
+  <a href="/review/?lang=en">Read cards</a>
+  <a href="/de/how/" lang="de" hreflang="de">Deutsch</a>
+</nav>
+<header>
+  <h1>How a card becomes a result</h1>
+  <p class="lead">Every value on this site was read from the card by a model or a person. Other sources only help us choose between readings that differ.</p>
+</header>
+
+<main>
+<section id="steps">
+  <h2>Step by step</h2>
+  <ol>
+    <li><strong>Prepare the reel.</strong> A volunteer's computer finds the card fronts on a microfilm reel, crops them and notes whether they are typed or handwritten. We redo a few random images of every reel to check this.</li>
+    <li><strong>Read twice.</strong> Two different volunteers read the same card, with different kinds of model. Neither sees the other's answer, nor any of the sources below. Handwriting goes first to models that are good at it. Some cards are tests with known answers.</li>
+    <li><strong>Compare.</strong> We compare field by field. What both read the same counts as agreed.</li>
+    <li><strong>Check against other sources.</strong> Where readings differ, the sources below may decide. We also check some values that readers agree on: a surname in the wrong place on the film, or a member number that doesn't fit its date, is read again.</li>
+    <li><strong>Read again.</strong> If the surname, first name, birth date or member number is still open, more readers get the card, up to four in all. Then a stronger model may choose between their readings, but not for member numbers. The other fields are not read again, so more of them stay open.</li>
+    <li><strong>Ask a person.</strong> What is still open goes to the <a href="/review/?lang=en">review page</a>. An answer counts once two people have given the same one. The project's owner can also decide alone.</li>
+    <li><strong>Check the whole reel.</strong> When nothing else is left to read, we go through all surnames on the reel once more. Then the finished cards are published, every night.</li>
+  </ol>
+  <p>After that, anyone can suggest a correction in the <a href="/view/?lang=en">search</a>.</p>
+</section>
+
+<section id="sources">
+  <h2>What we compare with</h2>
+  <p>We go through the fields in this order. The film and the address books both have a say on the surname. If they contradict each other, it stays open.</p>
+
+  <h3>Surname: the neighbours on the film</h3>
+  <p>The cards were filed by name. If one reader sees Zwarg and the other Zwang, the names before and after often show which one fits.</p>
+
+  <h3>Surname: address books and phone books</h3>
+  <p>About 670 books from 1930 to 1955 with 56 million entries, among them four editions of the Reich phone book. A book only decides if first name, street and house number match too and the name is not common there. <a href="/books/?lang=en">Find the books for a place</a></p>
+
+  <h3>Member number: the admission date</h3>
+  <p>Numbers were given out in blocks. For 58 months we know from cards already read which numbers were usual. If a number was struck out and replaced, the new one counts.</p>
+
+  <h3>Gau: the list of all Gaue</h3>
+  <p>It holds all names from 1925 to 1945. “Sud. Land” and “Süd.Land” mean the same Gau, so these readings agree.</p>
+
+  <h3>Birthplace, home and local group: two place directories</h3>
+  <p>Müllers Großes Deutsches Ortsbuch of 1938 and the official list of municipalities of 1939, together about 149,000 spellings. If only one of two similar readings is a place, it wins.</p>
+
+  <h3>Local group: how common a name is</h3>
+  <p>From the <a href="https://doi.org/10.7910/DVN/POLB8B">Kern &amp; Vanberg dataset</a> we count how often each local group occurs in a Gau. A reading wins if it is at least ten times as common as the similar others. If this and the place directories disagree, the field stays open.</p>
+
+  <h2>What the sources may not do</h2>
+  <ul>
+    <li>They never add or change a value. They only choose between values somebody read on the card.</li>
+    <li>They never count as a reading.</li>
+    <li>If a person or place is missing from them, that is not held against a reading.</li>
+    <li>Readers don't see them, so that they read what is there and not what they expect.</li>
+  </ul>
+</section>
+
+<section id="beside">
+  <h2>What we only show next to the cards</h2>
+  <p><strong>Unchecked entries:</strong> the search also finds the 12.4 million cards of Kern &amp; Vanberg. One model read each of them once. They are marked as unchecked, are not in our download and disappear once we have published the card ourselves.</p>
+  <p><strong>Files after 1945:</strong> where a denazification file or a file of the Reich Chamber of Culture probably belongs to the same person, we link to the archive. This decides nothing on the card. <a href="https://github.com/boredland/open-nzs/blob/main/docs/denazification.md">Which archives</a></p>
+</section>
+
+<section id="status">
+  <h2>How sure is a value?</h2>
+  <p>The download says for every field how it was settled:</p>
+  <div class="scroll"><table>
+    <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>agreed</code></th><td>Independent readers read the same</td></tr>
+      <tr><th scope="row"><code>supported</code></th><td>Readings differed, one of the sources above decided</td></tr>
+      <tr><th scope="row"><code>arbitrated</code></th><td>Readings differed, a stronger model agreed with one of them</td></tr>
+      <tr><th scope="row"><code>checked</code></th><td>People decided</td></tr>
+      <tr><th scope="row"><code>unreadable</code></th><td>People could not read it</td></tr>
+      <tr><th scope="row"><code>disputed</code> and others</th><td>Still open, so the table leaves the value empty</td></tr>
+    </tbody>
+  </table></div>
+  <p>Mistakes remain. In a first check of 172 main fields on 43 finished cards, 169 were right. Where a place directory or the local group count decided, about 9 in 10 were right. So always look at the scan before you rely on a value.</p>
+  <p>If the birth date would make someone younger than 18 in 1945, it was probably misread. We mark it and don't hide it.</p>
+  <p>All measurements, also of what did not work: <a href="https://github.com/boredland/open-nzs/blob/main/docs/grounding.md">sources and checks</a>, <a href="https://github.com/boredland/open-nzs/blob/main/docs/address-books.md">address books</a>, <a href="https://github.com/boredland/open-nzs/blob/main/docs/data.md">columns of the download</a>.</p>
+</section>
+
+<p class="actions"><a class="button" href="/review/?lang=en">Read a card</a> <a href="/#computer">Let your computer help</a></p>
+</main>
+</body>
+</html>

@@ -15,7 +15,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:56px;font-size:16px}n
 h1{hyphens:manual;overflow-wrap:break-word;margin:0 0 18px;font-size:clamp(32px,7vw,50px);line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
 h2{margin:60px 0 12px;font-size:27px;line-height:1.2;letter-spacing:-.01em}
 h3{margin:32px 0 4px;font-size:19px;line-height:1.35}
-p,ul{margin:0 0 16px}ul{padding-left:22px}li{margin-bottom:6px}
+p,ul,ol{margin:0 0 16px}ul,ol{padding-left:22px}li{margin-bottom:6px}ol li{margin-bottom:14px}
 .lead{font-size:21px;line-height:1.5}
 .status{margin-top:26px;padding:16px 18px;background:var(--soft);border-radius:8px}
 code{font:.88em/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace}

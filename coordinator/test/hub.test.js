@@ -311,8 +311,10 @@ test("bad uploads and public pages", async () => {
 	assert.equal((await send({ ...prepBody(["front"]), junk: "x".repeat(2_100_000) })).status, 413);
 	assert.match((await call("/")).text, /<h1>/);
 	assert.match((await call("/de/")).text, /<html lang="de"/);
+	assert.match((await call("/how/")).text, /<html lang="en"[^]*id="sources"/);
+	assert.match((await call("/de/how/")).text, /<html lang="de"[^]*id="sources"/);
 	assert.match((await call("/review/")).text, /review\.js/);
-	assert.match((await call("/join.txt")).text, new RegExp(`--server ${URL_}`));
+	assert.match((await call("/join.txt")).text, new RegExp(`--server ${URL_}[^]*${URL_}/how/|${URL_}/how/[^]*--server ${URL_}`));
 });
 
 const browser = async (handle) => {
