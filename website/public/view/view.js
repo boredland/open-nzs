@@ -318,16 +318,16 @@ async function search(skip = 0) {
 	} catch (e) { if (mine === searches) $("found").textContent = e.message; }
 }
 /** Below our own hits: entries of the Kern & Vanberg dataset, which nobody checked. */
-let passed = 0;
+let passed = 0, questions = 0;
 async function searchLeads(skip = 0) {
-	const mine = searches;
+	const mine = ++questions;
 	$("leads-more").hidden = true;
 	if (!skip) { passed = 0; $("leads").hidden = true; $("leadlist").replaceChildren(); }
 	try {
 		const r = await fetch(`/leads?${query}${skip ? `&skip=${skip}` : ""}`);
 		if (!r.ok) return; // our own search says what is wrong with the question
 		const j = await r.json();
-		if (mine !== searches) return;
+		if (mine !== questions) return;
 		passed = skip + j.seen;
 		$("leadlist").append(...j.hits.map(({ fields: f, ...c }) => item({ reel: c.reel, image: c.frame, card: c.card }, leadTitle({ fields: f }),
 			[f.geb_datum && `* ${f.geb_datum}`, f.geb_ort, f.ortsgr || f.wohnort, f.nsdap_mitgl_nr && `Nr. ${f.nsdap_mitgl_nr}`].filter(Boolean).join(" · "))));

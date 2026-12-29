@@ -29,24 +29,31 @@ async function rows(statement: () => D1PreparedStatement) {
 export const leadsOn = (env: Env, reel: string, frame: number) =>
 	rows(() => env.LEADS.prepare("SELECT reel, frame, card, data FROM leads WHERE reel = ? AND frame = ? ORDER BY card").bind(short(reel), frame));
 
-const PAGE = 50;
+const PAGE = 50, LAST = 10_000;
 export async function searchLeads(env: Env, q: Record<string, string | undefined>) {
-	const where: string[] = [], args: (string | number)[] = [];
-	const add = (sql: string, ...values: string[]) => { where.push(sql); args.push(...values); };
-	const surname = plain(q.surname ?? ""), first = plain(q.first ?? ""), number = digits(q.number ?? ""), place = (q.place ?? "").trim().replace(/[%_\t]/g, " ");
-	if (surname) add("(surname >= ? AND surname < ? OR surname IN (SELECT surname FROM sounds WHERE sound = ?))", surname, surname + "~", surname.length > 2 ? sound(surname) : "");
-	if (q.born?.trim()) { const b = born(q.born) ?? fail(400, "born"); add("born != '' AND born >= ? AND born < ?", b, b + "~"); }
-	if (number) add("number != '' AND number = ?", number);
-	// A first name or a place alone would have to go through millions of rows
-	if (!where.length) return { hits: [], seen: 0, more: false };
-	if (first) add("first LIKE ?", `%${first}%`);
-	if (place) add("data LIKE ?", `%${place}%`);
-	const skip = Math.min(10_000, Math.max(0, Math.trunc(Number(q.skip)) || 0));
-	const found = await rows(() => env.LEADS.prepare(`SELECT reel, frame, card, data FROM leads WHERE ${where.join(" AND ")}
-		ORDER BY surname = ? DESC, substr(surname, 1, ?) = ? DESC, surname, first, born, reel, frame, card LIMIT ${PAGE + 1} OFFSET ?`)
-		.bind(...args, surname, surname.length, surname, skip));
-	const hits = found.slice(0, PAGE);
-	return { hits: await unfinished(env, hits), seen: hits.length, more: found.length > PAGE };
+	const args: (string | number)[] = [], use = (v: string | number) => `?${args.push(v)}`; // numbered, because the parts of a union share them
+	const surname = plain(q.surname ?? ""), first = plain(q.first ?? ""), number = digits(q.number ?? ""), place = plain(q.place ?? "");
+	const day = q.born?.trim() ? born(q.born) ?? fail(400, "born") : "";
+	// Anything less would go through a large part of 12 million rows: a first name, a place or a birth year alone
+	if (!surname && !number && day.length < 7) return { hits: [], seen: 0, more: false };
+	const more: string[] = [];
+	if (day) more.push(`born != '' AND born >= ${use(day)} AND born < ${use(day + "~")}`);
+	if (number) more.push(`number != '' AND number = ${use(number)}`);
+	if (first) more.push(`first LIKE ${use(`%${first}%`)}`);
+	if (place) more.push(`(' ' || place) LIKE ${use(`% ${place}%`)}`);
+	const name = use(surname), from = (where: string) => `SELECT reel, frame, card, surname, first, born FROM leads WHERE ${[where, ...more].filter(Boolean).join(" AND ")}`;
+	let found = from("");
+	if (surname.length > 2) {
+		const starts = `surname >= ${name} AND surname < ${use(surname + "~")}`;
+		// Two parts, each of which an index answers without touching the cards: about seven times faster than one with OR
+		found = `${from(starts)} UNION ALL ${from(`surname IN (SELECT surname FROM sounds WHERE sound = ${use(sound(surname))}) AND NOT (${starts})`)}`;
+	} else if (surname) found = from(`surname = ${name}`);
+	const order = (t: string) => `${t}surname = ${name} DESC, substr(${t}surname, 1, ${surname.length}) = ${name} DESC, ${t}surname, ${t}first, ${t}born, reel, frame, card`;
+	const skip = Math.min(LAST, Math.max(0, Math.trunc(Number(q.skip)) || 0));
+	const list = await rows(() => env.LEADS.prepare(`SELECT reel, frame, card, data FROM (SELECT * FROM (${found}) ORDER BY ${order("")} LIMIT ${PAGE + 1} OFFSET ${use(skip)}) h
+		JOIN leads USING (reel, frame, card) ORDER BY ${order("h.")}`).bind(...args));
+	const hits = list.slice(0, PAGE);
+	return { hits: await unfinished(env, hits), seen: hits.length, more: list.length > PAGE && skip + PAGE <= LAST };
 }
 
 /** Without the images whose cards we have published ourselves. */

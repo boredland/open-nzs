@@ -86,5 +86,5 @@ export async function search(db: D1Database, q: Record<string, string | undefine
 	const hits = await rows(() => db.prepare(`SELECT reel, frame, card, data FROM cards WHERE ${where.join(" AND ")}
 		ORDER BY surname = ? DESC, substr(surname, 1, ?) = ? DESC, surname, first, born, reel, frame, card LIMIT ${PAGE + 1} OFFSET ?`)
 		.bind(...args, surname, surname.length, surname, skip));
-	return { hits: hits.slice(0, PAGE), more: hits.length > PAGE };
+	return { hits: hits.slice(0, PAGE), more: hits.length > PAGE && skip + PAGE <= 10_000 };
 }

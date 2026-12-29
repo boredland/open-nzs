@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { born, digits, plain, sound } from "../coordinator/src/names.ts";
 
 const SHOWN = ["nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand", "nsdap_mitgl_nr", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau"]; // as in leads.ts
-export const TABLES = `CREATE TABLE IF NOT EXISTS leads (reel TEXT, frame INTEGER, card INTEGER, surname TEXT, first TEXT, born TEXT, number TEXT, data TEXT, PRIMARY KEY (reel, frame, card)) WITHOUT ROWID;
+export const TABLES = `CREATE TABLE IF NOT EXISTS leads (reel TEXT, frame INTEGER, card INTEGER, surname TEXT, first TEXT, born TEXT, number TEXT, place TEXT, data TEXT, PRIMARY KEY (reel, frame, card)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS leads_name ON leads (surname, first, born);
 CREATE INDEX IF NOT EXISTS leads_born ON leads (born) WHERE born != '';
 CREATE INDEX IF NOT EXISTS leads_number ON leads (number) WHERE number != '';
@@ -19,7 +19,8 @@ const text = (s) => `'${s.replaceAll("'", "''")}'`;
 export function row(folder, reel, frame, card, values) {
 	const v = values.map((x) => (x === "\\N" ? "" : x.replace(/[\0-\x1f]+/g, " ").trim()));
 	if (!v[0] && !v[1]) return null;
-	return [(folder === "ok" ? "O" : "K") + reel.replace("`", "%60"), Number(frame), card, plain(v[0]), plain(v[1]), born(v[2]) ?? "", digits(v[5]), v.join("\t").trimEnd()];
+	return [(folder === "ok" ? "O" : "K") + reel.replace("`", "%60"), Number(frame), card, plain(v[0]), plain(v[1]), born(v[2]) ?? "", digits(v[5]),
+		[v[3], v[7], v[10]].map(plain).join(" ").trim(), v.join("\t").trimEnd()];
 }
 /** Statements of less than 100 kB, D1's limit. */
 export function* inserts(table, rows) {

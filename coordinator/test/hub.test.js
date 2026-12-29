@@ -62,9 +62,9 @@ before(async () => {
 	}).listen(0, "127.0.0.1");
 	await new Promise((r) => github.once("listening", r));
 	const lead = (folder, reel, frame, card, name, first, born, nr, home = "") => row(folder, reel, frame, card, [name, first, born, "\\N", "Arb.\tx", nr, "", home, "", "", "", ""]);
-	const leads = [lead("ok", "H0030`", "1", 1, "Meier", "Karl", "30.07.1884", "8970208"), lead("ok", "H0030`", "7", 2, "Meyer", "Karl-Heinz", "04.1901", "55", "Köln"),
+	const leads = [lead("ok", "H0030`", "1", 1, "Meier", "Karl", "30.07.1884", "8970208"), lead("ok", "H0030`", "7", 2, "Meyer", "Karl-Heinz", "04.1901", "55", "Bad Köln"), lead("ok", "H0030`", "8", 1, "Au", "Ida", "1901", "9", "Ulm"), lead("ok", "H0030`", "8", 2, "Auer", "Ida", "1902", "10"),
 		lead("zk", "A0001", "12", 1, "O'Meier; DROP TABLE leads", "Ida", "\\N", "\\N"), lead("zk", "A0001", "13", 1, "\\N", "\\N", "", "")].filter(Boolean);
-	assert.equal(leads.length, 3); // without a name there is nothing to find
+	assert.equal(leads.length, 5); // without a name there is nothing to find
 	writeFileSync(join(state, "leads.sql"), TABLES + [...inserts("leads", leads), ...inserts("sounds", leads.map((l) => [sound(l[3]), l[3]]))].join(""));
 	execFileSync("npx", ["wrangler", "d1", "execute", "LEADS", "--local", "--persist-to", state, "--file", join(state, "leads.sql")], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 	const gh = `http://127.0.0.1:${github.address().port}`;
@@ -499,8 +499,13 @@ test("the viewer finds cards and passes scans through", async () => {
 	const names = async (q) => (await leads(q)).hits.map((h) => h.fields.nachname);
 	assert.deepEqual(await names({ surname: "Meier" }), ["Meyer"]);
 	assert.deepEqual(await leads({ number: "8970208" }), { hits: [], seen: 1, more: false });
-	assert.deepEqual((await leads({ number: "55" })).hits, [{ reel, frame: 7, card: 2, fields: { nachname: "Meyer", vorname: "Karl-Heinz", geb_datum: "04.1901", beruf_stand: "Arb. x", nsdap_mitgl_nr: "55", wohnort: "Köln" } }]);
-	assert.deepEqual(await names({ born: "1901", first: "heinz", place: "köln" }), ["Meyer"]);
+	assert.deepEqual((await leads({ number: "55" })).hits, [{ reel, frame: 7, card: 2, fields: { nachname: "Meyer", vorname: "Karl-Heinz", geb_datum: "04.1901", beruf_stand: "Arb. x", nsdap_mitgl_nr: "55", wohnort: "Bad Köln" } }]);
+	assert.deepEqual(await names({ born: "4.1901", first: "heinz", place: "Bad Koeln" }), ["Meyer"]);
+	assert.deepEqual(await names({ surname: "Meyer", place: "Arb" }), []); // an occupation is no place
+	assert.deepEqual(await names({ surname: "Meyer", place: "öln" }), []); // from the start of a place
+	assert.deepEqual(await names({ surname: "Au" }), ["Au"]); // a short name as a whole
+	assert.deepEqual(await names({ born: "1901" }), []); // too many
+	assert.deepEqual(await names({ surname: "Au", born: "1901" }), ["Au"]);
 	assert.deepEqual(await names({ surname: "omeier" }), ["O'Meier; DROP TABLE leads"]);
 	assert.deepEqual(await names({ first: "Karl" }), []); // would have to go through all cards
 	assert.equal((await call("/leads?born=Mai")).status, 400);
