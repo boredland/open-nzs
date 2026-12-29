@@ -16,6 +16,7 @@ Needs `pypdfium2`, `opencv-python-headless` and Tesseract with German data.
 
 import argparse
 import csv
+import fcntl
 import gzip
 import json
 import os
@@ -151,13 +152,34 @@ def pdf_text(path: Path, pool, ready: bool = False) -> tuple[str, str] | None:
     return "\n\n".join(f"=== page {n} ===\n{tidy(t)}" for n, (_, t) in enumerate(pages, 1)), method
 
 
-def save_index(index: Path, known: dict) -> None:
-    tmp = index.with_suffix(".tmp")
-    with tmp.open("w", newline="") as f:
-        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(known[k] for k in sorted(known))
-    tmp.replace(index)
+def load_index(index: Path) -> dict[str, dict]:
+    return {r["file"]: r for r in csv.DictReader(index.open())} if index.exists() else {}
+
+
+def locked(out: Path, name: str = "index", wait: bool = True):
+    """An open file that keeps others away until it is closed, or None if somebody has it.
+
+    It lies beside the output folder, which holds nothing but what is published."""
+    f = (out.parent / f"{out.name}.{name.replace('/', '_')}.lock").open("w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+    except BlockingIOError:
+        f.close()
+        return None
+    return f
+
+
+def save_index(index: Path, entry: dict) -> dict[str, dict]:
+    """Add one book to what is in the file now: several programs may read books at the same time."""
+    with locked(index.parent):
+        known = load_index(index) | {entry["file"]: entry}
+        tmp = index.with_suffix(".tmp")
+        with tmp.open("w", newline="") as f:
+            w = csv.DictWriter(f, FIELDS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(known[k] for k in sorted(known))
+        tmp.replace(index)
+    return known
 
 
 def first_of_town(books: dict, known: dict) -> dict[str, int]:
@@ -192,7 +214,7 @@ def main():
     os.nice(19)
     a.out.mkdir(parents=True, exist_ok=True)
     index = a.out / "index.csv"
-    known = {r["file"]: r for r in csv.DictReader(index.open())} if index.exists() else {}
+    known = load_index(index)
     books = {r["file"]: r for r in map(json.loads, (a.source / "index.jsonl").read_text().splitlines()) if r["file"]}
     with ProcessPoolExecutor(a.workers) as pool:
         # Books that a person picked first, then a first book for towns without one (the largest
@@ -221,10 +243,9 @@ def main():
                 continue
             (a.out / target).parent.mkdir(exist_ok=True)
             write(a.out / target, text + "\n")
-            known[target] = {"file": target, "title": title, "year": year[0], "characters": len(text),
+            known = save_index(index, {"file": target, "title": title, "year": year[0], "characters": len(text),
                              "text": method, "note": MISREAD if method == "from the library" and misread(text) else "",
-                             "source": b["url"]}
-            save_index(index, known)
+                             "source": b["url"]})
             print(f"{target}: {len(text):,} characters, {method}", flush=True)
             a.limit -= 1
 

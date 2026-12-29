@@ -10,7 +10,6 @@ Model: https://zenodo.org/records/10519596 (CC0).
 """
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -32,7 +31,6 @@ import address_book_text as books  # noqa: E402
 
 UNSURE = 3.5  # mean score of the letters (no percentage); below it Tesseract was better on 104 random pages (December 2026)
 WIDTHS = (800, 1200, 1600, 2000, 2400)  # the card prepares itself for every new size, so there are few
-BATCH = 32
 HEIGHT = 120  # of a line, fixed by the model
 HOT, COOL = 92, 78  # Celsius, hottest spot of the card
 
@@ -69,12 +67,12 @@ def parts(path: Path) -> list[Path]:
 
 
 class Card:
-    def __init__(self, model: Path, sensor: Path | None):
+    def __init__(self, model: Path, sensor: Path | None, batch: int):
         import torch
         from kraken.tasks import RecognitionTaskModel
         torch.set_num_threads(2)
-        self.torch, self.sensor, self.looked = torch, sensor, 0.
-        self.net = RecognitionTaskModel.load_model(str(model)).net.cuda().eval()
+        self.torch, self.sensor, self.looked, self.batch = torch, sensor, 0., batch
+        self.net = RecognitionTaskModel.load_model(str(model)).net.cuda().half().eval()  # half precision: same text, much faster
 
     def cool(self) -> None:
         if not self.sensor or time.time() - self.looked < 5:
@@ -91,12 +89,12 @@ class Card:
         self.cool()
         torch = self.torch
         width = next(w for w in WIDTHS if w >= max(x.shape[1] for x in batch) + 32)
-        a = np.zeros((BATCH, 1, HEIGHT, width), np.uint8)
+        a = np.zeros((self.batch, 1, HEIGHT, width), np.uint8)
         for i, x in enumerate(batch):
             a[i, 0, :, 16:16 + x.shape[1]] = x
-        size = [x.shape[1] + 32 for x in batch] + [width] * (BATCH - len(batch))
+        size = [x.shape[1] + 32 for x in batch] + [width] * (self.batch - len(batch))
         with torch.inference_mode():
-            o, long = self.net(torch.from_numpy(a).cuda().float() / 255, torch.tensor(size))
+            o, long = self.net(torch.from_numpy(a).cuda().half() / 255, torch.tensor(size))
             score, label = (o.squeeze(2) if o.dim() == 4 else o).float().max(1)
         score, label, out = score.cpu().numpy(), label.cpu().numpy(), []
         for i in range(len(batch)):
@@ -112,7 +110,7 @@ def read_book(path: Path, card, pool, workers: int) -> list[tuple[str, float]]:
     texts, waiting = {}, {w: [] for w in WIDTHS}
 
     def flush(w):
-        batch, waiting[w] = waiting[w][:BATCH], waiting[w][BATCH:]
+        batch, waiting[w] = waiting[w][:card.batch], waiting[w][card.batch:]
         for (n, i, _), r in zip(batch, card.read([x[2] for x in batch])):
             texts[n][i] = r
 
@@ -129,7 +127,7 @@ def read_book(path: Path, card, pool, workers: int) -> list[tuple[str, float]]:
                 if x is not None:
                     w = next(w for w in WIDTHS if w >= x.shape[1] + 32)
                     waiting[w].append((m, i, x))
-                    if len(waiting[w]) >= BATCH:
+                    if len(waiting[w]) >= card.batch:
                         flush(w)
     for w in WIDTHS:
         while waiting[w]:
@@ -162,6 +160,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--model", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--batch", type=int, default=64, help="lines at once; a fast card with much memory is faster with 256")
     ap.add_argument("--last", type=int, default=1955, help="skip later books: they may still be under copyright")
     ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books")
     ap.add_argument("--sensor", type=Path, help="file with the card's temperature in thousandths of a degree")
@@ -171,7 +170,7 @@ def main():
         ap.error("the output folder is a git branch, but these books must not be published")
     os.nice(10)
     index = a.out / "index.csv"
-    known = {r["file"]: r for r in csv.DictReader(index.open())} if index.exists() else {}
+    known = books.load_index(index)
     listed = {r["file"]: r for r in map(json.loads, (a.source / "index.jsonl").read_text().splitlines()) if r["file"]}
     card = None
     # Fresh processes: copies of one that already uses the card can hang
@@ -180,10 +179,16 @@ def main():
             if not a.limit:
                 break
             path, start = a.source / name, time.time()
+            mine = books.locked(a.out, target, wait=False)
+            if not mine:
+                continue  # another card is reading it
             try:
+                known = books.load_index(index)
+                if target in known and not known[target]["text"].startswith("tesseract"):
+                    continue
                 if target not in known and books.has_text(pypdfium2.PdfDocument(path)):
                     continue  # address_book_text.py takes the text that is there
-                card = card or Card(a.model, a.sensor)
+                card = card or Card(a.model, a.sensor, a.batch)
                 read = read_book(path, card, pool, a.workers)
                 unsure = [n for n, (_, score) in enumerate(read) if score < UNSURE]
                 before = old_pages(a.out / target) if target in known else {}
@@ -204,10 +209,9 @@ def main():
                 p.unlink()
             (a.out / target).parent.mkdir(parents=True, exist_ok=True)
             books.write(a.out / target, text + "\n")
-            known[target] = {"file": target, "title": title, "year": year, "characters": len(text),
-                             "text": f"kraken by page: {len(pages) - len(kept)} german_print, {len(kept)} tesseract",
-                             "note": "", "source": listed[name]["url"]}
-            books.save_index(index, known)
+            books.save_index(index, {"file": target, "title": title, "year": year, "characters": len(text),
+                                     "text": f"kraken by page: {len(pages) - len(kept)} german_print, {len(kept)} tesseract",
+                                     "note": "", "source": listed[name]["url"]})
             took = time.time() - start
             print(f"{time.strftime('%F %H:%M')} {target}: {len(pages)} pages, {len(kept)} kept, {len(text):,} characters, "
                   f"{len(pages) / took * 3600:.0f} pages/h", flush=True)
