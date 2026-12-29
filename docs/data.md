@@ -54,3 +54,15 @@ spreadsheet would run as a formula has an apostrophe in front.
 
 The four main fields are always settled or `unreadable`, or `empty` if nothing is written there. The other
 fields are not read again when readers differ, so many of them are open.
+
+## Unchecked entries in the search
+
+The viewer also searches the [Kern & Vanberg dataset](https://doi.org/10.7910/DVN/POLB8B) (CC0), so that people can be
+found on reels we have not finished. A model read each of its cards once. These 12.4 million entries are shown apart from
+our cards, are marked as unchecked, and disappear for an image once its cards are published here.
+
+They are only leads. They are not in the download, do not count as a reading, and are never shown to readers.
+All reels are included, also those with hidden test cards: their entries are public anyway, and a gap would give away
+which reels hold the test cards.
+
+`tools/kern_vanberg.mjs` makes the database from their R files.

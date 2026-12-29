@@ -5,6 +5,7 @@ import { BACKUP, fail } from "./hub";
 import { getCookie, setCookie } from "hono/cookie";
 import type { Context } from "hono";
 import { join } from "./pages";
+import { leadsOn, searchLeads } from "./leads";
 import { REEL, isFiles, load, onImage, search } from "./search";
 import { CORE, FIELDS, clean, isCrop } from "./validate";
 
@@ -92,11 +93,12 @@ app.get("/card/:id", async (c) => {
 // --- viewer ---------------------------------------------------------------
 
 app.get("/search", async (c) => c.json(await search(c.env.SEARCH, c.req.query()), 200, { "Cache-Control": "public, max-age=300" }));
+app.get("/leads", async (c) => c.json(await searchLeads(c.env, c.req.query()), 200, { "Cache-Control": "public, max-age=300" }));
 app.get("/cards/:reel/:frame", async (c) => {
 	const reel = c.req.param("reel").replace("`", "%60"), frame = Number(c.req.param("frame"));
 	if (!REEL.test(reel) || !Number.isInteger(frame)) return c.notFound();
 	const [cards, undecided] = await Promise.all([onImage(c.env.SEARCH, reel, frame), hub(c.env).undecided(reel, frame)]);
-	return c.json({ cards, undecided }, 200, { "Cache-Control": "no-cache" });
+	return c.json({ cards, undecided, leads: cards.length ? [] : await leadsOn(c.env, reel, frame) }, 200, { "Cache-Control": "no-cache" });
 });
 
 /** Pieces of a reel's PDF, one after the other. The archive's bucket does not let other sites' pages read it, so they pass through here. */

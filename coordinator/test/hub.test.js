@@ -1,11 +1,13 @@
 // Runs the real Worker in workerd through `wrangler dev`, with a throwaway state folder.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { TABLES, inserts, row } from "../../tools/kern_vanberg.mjs";
+import { sound } from "../src/names.ts";
 
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const URL_ = `http://127.0.0.1:${PORT}`;
@@ -59,6 +61,12 @@ before(async () => {
 		res.end(JSON.stringify(refuse ? { error: "device_flow_disabled" } : reply));
 	}).listen(0, "127.0.0.1");
 	await new Promise((r) => github.once("listening", r));
+	const lead = (folder, reel, frame, card, name, first, born, nr, home = "") => row(folder, reel, frame, card, [name, first, born, "\\N", "Arb.\tx", nr, "", home, "", "", "", ""]);
+	const leads = [lead("ok", "H0030`", "1", 1, "Meier", "Karl", "30.07.1884", "8970208"), lead("ok", "H0030`", "7", 2, "Meyer", "Karl-Heinz", "04.1901", "55", "Köln"),
+		lead("zk", "A0001", "12", 1, "O'Meier; DROP TABLE leads", "Ida", "\\N", "\\N"), lead("zk", "A0001", "13", 1, "\\N", "\\N", "", "")].filter(Boolean);
+	assert.equal(leads.length, 3); // without a name there is nothing to find
+	writeFileSync(join(state, "leads.sql"), TABLES + [...inserts("leads", leads), ...inserts("sounds", leads.map((l) => [sound(l[3]), l[3]]))].join(""));
+	execFileSync("npx", ["wrangler", "d1", "execute", "LEADS", "--local", "--persist-to", state, "--file", join(state, "leads.sql")], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 	const gh = `http://127.0.0.1:${github.address().port}`;
 	const vars = { ADMIN_TOKEN: "test-admin", DEV_LOGIN: "1", LEASE_SECONDS: "3", GITHUB_CLIENT_ID: "x", GITHUB_URL: gh, GITHUB_API_URL: gh, SCANS_URL: gh };
 	dev = spawn("npx", ["wrangler", "dev", "--port", PORT, "--inspector-port", PORT + 1, "--persist-to", state, "--show-interactive-dev-session=false",
@@ -484,7 +492,21 @@ test("the viewer finds cards and passes scans through", async () => {
 	assert.deepEqual((await call(`/cards/${reel}/1`)).json.cards[0].files, cards[0].files);
 	const [mayer] = (await get({ number: "12" })).hits;
 	assert.ok(mayer.files.length === 0 && !Object.keys(mayer.fields).some((f) => f.startsWith("+")));
-	assert.deepEqual((await call(`/cards/${reel}/3`)).json, { cards: [], undecided: [] });
+	assert.deepEqual((await call(`/cards/${reel}/3`)).json, { cards: [], undecided: [], leads: [] });
+
+	// Unchecked entries of the Kern & Vanberg dataset, except on images we have published ourselves
+	const leads = async (q) => (await call(`/leads?${new URLSearchParams(q)}`)).json;
+	const names = async (q) => (await leads(q)).hits.map((h) => h.fields.nachname);
+	assert.deepEqual(await names({ surname: "Meier" }), ["Meyer"]);
+	assert.deepEqual(await leads({ number: "8970208" }), { hits: [], seen: 1, more: false });
+	assert.deepEqual((await leads({ number: "55" })).hits, [{ reel, frame: 7, card: 2, fields: { nachname: "Meyer", vorname: "Karl-Heinz", geb_datum: "04.1901", beruf_stand: "Arb. x", nsdap_mitgl_nr: "55", wohnort: "Köln" } }]);
+	assert.deepEqual(await names({ born: "1901", first: "heinz", place: "köln" }), ["Meyer"]);
+	assert.deepEqual(await names({ surname: "omeier" }), ["O'Meier; DROP TABLE leads"]);
+	assert.deepEqual(await names({ first: "Karl" }), []); // would have to go through all cards
+	assert.equal((await call("/leads?born=Mai")).status, 400);
+	const seven = (await call(`/cards/${reel}/7`)).json;
+	assert.deepEqual([seven.cards, seven.leads.length, seven.leads[0].fields.vorname], [[], 1, "Karl-Heinz"]);
+	assert.deepEqual((await call(`/cards/${reel}/1`)).json.leads, []);
 
 	const scan = await fetch(`${URL_}/scan/${reel}/2,0`);
 	assert.equal(scan.headers.get("X-Size"), "150000");

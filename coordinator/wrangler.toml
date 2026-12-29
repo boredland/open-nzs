@@ -31,3 +31,9 @@ new_sqlite_classes = ["Hub"]
 binding = "SEARCH"
 database_name = "open-nzs-search"
 database_id = "a4836fb3-69d9-42b5-9ce5-bccaf860322b"
+
+# Unchecked entries of the Kern & Vanberg dataset for the same search, made by tools/kern_vanberg.mjs. Empty is fine.
+[[d1_databases]]
+binding = "LEADS"
+database_name = "open-nzs-kern-vanberg"
+database_id = "93a1421f-05d8-499f-a6ce-114e1a59618e"
