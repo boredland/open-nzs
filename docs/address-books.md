@@ -26,6 +26,11 @@ Books that a person downloads in the browser, for example Wien, Frankfurt and Ka
 Many PDFs carry a text layer in which Fraktur was read as roman type ("ftrafee"). Such pages are
 read again with Tesseract.
 
+Since 2026-12-29 Tesseract first uses `german_print` of UB Mannheim, and `deu` and `frk` only where it is
+unsure; the surest result counts. On 26 random pages this found 2 % more real words than `frk` and `deu`
+alone. `german_print` by itself would be worse: it reads roman type badly.
+`text` in `index.csv` says which models a book was read with.
+
 The Brandenburg library marks its books "in copyright". Their text stays on this computer:
 `tools/address_book_text.py data/address_books data/address_book_text_private --private`.
 

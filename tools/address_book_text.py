@@ -3,8 +3,11 @@
 Usage: python tools/address_book_text.py data/address_books <output folder> [--workers 12]
 
 Text that a site or PDF already contains is taken as it is. Other PDFs are read with
-Tesseract: every page as Fraktur (`frk`) first, and if that is unsure also as roman type
-(`deu`), keeping the surer result. Library texts that read Fraktur wrongly get a note.
+Tesseract: every page with `german_print` (UB Mannheim, trained on real prints) first, and if that is
+unsure also as roman type (`deu`) and as Fraktur (`frk`), keeping the surest result.
+Put all three models into data/tessdata, `german_print` from
+https://ub-backup.bib.uni-mannheim.de/~stweil/tesstrain/german_print/tessdata_fast/ (lowest error in the
+name). Without that folder only `frk` and `deu` are used. Library texts that read Fraktur wrongly get a note.
 Books that are done are skipped, so it can run again after more downloads.
 Books whose library marks them "in copyright" are left out; read them with `--private`
 into a folder of their own (data/address_book_text_private).
@@ -27,6 +30,11 @@ import cv2
 import pypdfium2
 
 os.environ["OMP_THREAD_LIMIT"] = "1"  # one core per page is faster overall
+TESSDATA = Path(__file__).resolve().parent.parent / "data" / "tessdata"
+MODELS = ("frk", "deu")
+if (TESSDATA / "german_print.traineddata").exists():
+    os.environ["TESSDATA_PREFIX"] = str(TESSDATA)
+    MODELS = ("german_print", "deu", "frk")
 IMAGE = 3  # pdfium's number for image objects
 SURE = 80  # mean word confidence; Fraktur read as roman type stays below 70, the right model is usually above
 PART = 80_000_000  # characters per file; GitHub refuses files over 100 MB
@@ -79,12 +87,13 @@ def read_page(job) -> tuple[str, str]:
         if embedded:
             return "embedded", page.get_textpage().get_text_range()
         img = image(page)
-        sure, text = tesseract(img, "frk")
-        if sure < SURE:
-            roman, other = tesseract(img, "deu")
-            if roman > sure:
-                return "deu", other
-        return "frk", text
+        best = (-1, "", "")
+        for model in MODELS:
+            sure, text = tesseract(img, model)
+            best = max(best, (sure, model, text), key=lambda x: x[0])
+            if best[0] >= SURE:
+                break
+        return best[1:]
     except Exception as e:  # one broken page must not lose the book
         return "failed", f"[page not read: {type(e).__name__}]"
 
@@ -101,7 +110,7 @@ def garbled(text: str) -> bool:
 
 
 def tidy(text: str) -> str:
-    text = text.replace("ſ", "s").replace("\u00ad", "").replace("\ufffe", "").replace("\r", "")
+    text = text.replace("ſ", "s").replace("⸗", "-").replace("\u00ad", "").replace("\ufffe", "").replace("\r", "")
     return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()
 
 
@@ -125,7 +134,12 @@ def pdf_text(path: Path, pool) -> tuple[str, str]:
     used = Counter(model for model, _ in pages)
     if used["failed"] > total / 10:
         raise RuntimeError(f"{used['failed']} of {total} pages failed")
-    method = "from the library" if embedded else f"tesseract by page: {used['frk']} Fraktur, {used['deu']} roman"
+    if embedded:
+        method = "from the library"
+    elif len(MODELS) == 2:
+        method = f"tesseract by page: {used['frk']} Fraktur, {used['deu']} roman"
+    else:  # german_print reads both kinds of type
+        method = "tesseract by page: " + ", ".join(f"{used[m]} {m}" for m in MODELS)
     return "\n\n".join(f"=== page {n} ===\n{tidy(t)}" for n, (_, t) in enumerate(pages, 1)), method
 
 
