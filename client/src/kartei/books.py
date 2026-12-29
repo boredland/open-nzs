@@ -15,10 +15,14 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
+from . import phone
+
 ALPHABET = "abcdefghijklmnopqrstuvwxyz"
 ENTRY = 110  # characters; what follows usually belongs to the next person
 STREET_LIKE = 82  # of 100; tolerates typical misread letters
 ORDER = ("address", "street", "trade")  # strongest first
+SHORT = {"hch": "heinrich", "hr": "heinrich", "frdr": "friedrich", "fr": "friedrich", "gg": "georg", "ed": "eduard",
+         "ad": "adolf", "wm": "wilhelm", "rieh": "richard", "herrn": "hermann", "jac": "jakob"}  # also as misread
 
 
 def plain(s: str) -> str:
@@ -153,30 +157,58 @@ def _read(job: tuple[list[str], frozenset[str]]) -> list[tuple]:
     return [(key(name), page, name, rest) for page, name, rest in entries(text, first)]
 
 
-def build(texts: Path, out: Path, first: int = 1930, last: int = 1955, workers: int = 6) -> dict[str, int]:
-    """Returns the number of books and entries."""
-    with (texts / "index.csv").open() as f:
-        books = [b for b in csv.DictReader(f) if first <= int(b["year"]) <= last]
+def _volume(paths: list[str]) -> list:
+    return phone.volume("\n".join(Path(p).read_text(errors="replace") for p in paths))
+
+
+def _towns(job: tuple[list[str], dict, dict]) -> dict[str, list[tuple]]:
+    paths, names, villages = job
+    out: dict[str, list[tuple]] = {}
+    for town, page, name, rest in phone.entries(_volume(paths), phone.Towns(names), villages):
+        out.setdefault(town, []).append((key(name), page, name, rest))
+    return out
+
+
+def build(texts: Path, out: Path, first: int = 1930, last: int = 1955, workers: int = 6,
+          private: Path | None = None) -> dict[str, int]:
+    """Returns the number of books and entries. Books in `private` may not be published, not even single lines."""
+    books = []
+    for folder in filter(None, (texts, private)):
+        with (folder / "index.csv").open() as f:
+            books += [b | {"folder": folder} for b in csv.DictReader(f) if first <= int(b["year"]) <= last]
     tmp = out.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
     db = sqlite3.connect(tmp)
     db.executescript("""
-        CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, place TEXT, year INTEGER, source TEXT, size INTEGER);
+        CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, place TEXT, year INTEGER, source TEXT, size INTEGER,
+                            private INTEGER);
         CREATE TABLE entries (book INTEGER, key TEXT, page INTEGER, surname TEXT, rest TEXT);""")
     parts = []
     for b in books:
-        base = texts / b["file"]
+        base = b["folder"] / b["file"]
         more = sorted(base.parent.glob(f"{base.stem}.part*.txt"), key=lambda p: int(p.stem.rsplit("part", 1)[1]))
         parts.append([str(p) for p in (base, *more)])
-    total = 0
+    count = total = 0
+
+    def add(title: str, town: str, b: dict, rows: list[tuple]) -> None:
+        nonlocal count, total
+        count, total = count + 1, total + len(rows)
+        db.execute("INSERT INTO books VALUES (?,?,?,?,?,?,?)",
+                   (count, title, town, int(b["year"]), b["source"], len(rows), b["folder"] == private))
+        db.executemany("INSERT INTO entries VALUES (?,?,?,?,?)", ((count, *r) for r in rows))
+
+    pairs = [(b | {"title": b["title"].split(" | ")[0]}, p) for b, p in zip(books, parts)]
+    towns = [x for x in pairs if not phone.TITLE.search(x[0]["title"])]
+    phones = [x for x in pairs if phone.TITLE.search(x[0]["title"])]
     with ProcessPoolExecutor(workers) as pool:
-        first = first_names(pool.map(_after_dash, parts))
-        for n, (b, rows) in enumerate(zip(books, pool.map(_read, ((p, first) for p in parts))), 1):
-            title = b["title"].split(" | ")[0]
-            db.execute("INSERT INTO books VALUES (?,?,?,?,?,?)",
-                       (n, title, place(title), int(b["year"]), b["source"], len(rows)))
-            db.executemany("INSERT INTO entries VALUES (?,?,?,?,?)", ((n, *r) for r in rows))
-            total += len(rows)
+        first = first_names(pool.map(_after_dash, (p for _, p in towns)))
+        for (b, _), rows in zip(towns, pool.map(_read, ((p, first) for _, p in towns))):
+            add(b["title"], place(b["title"]), b, rows)
+        names, villages, called = phone.register(pool.map(_volume, (p for _, p in phones)))
+        for (b, _), found in zip(phones, pool.map(_towns, ((p, names, villages) for _, p in phones))):
+            for town, rows in found.items():
+                name = names.get(town) or called[town]
+                add(f"{b['title']}: {name}", place(name), b, rows)
     db.execute("CREATE INDEX lookup ON entries (key, book)")
     db.commit()
     db.close()
@@ -198,7 +230,7 @@ class Books:
     def __init__(self, path: Path, places=None, akten=None):
         self.places, self.akten = places, akten  # places.py and files.py, which travel with the books
         self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
-        self.books = {r[0]: r[1:] for r in self.db.execute("SELECT id, title, year, source, size FROM books")}
+        self.books = {r[0]: r[1:] for r in self.db.execute("SELECT id, title, year, source, size, private FROM books")}
         self.by_place: dict[str, list[int]] = {}
         for n, p in self.db.execute("SELECT id, place FROM books"):
             self.by_place.setdefault(p, []).append(n)
@@ -216,7 +248,7 @@ class Books:
         keys = {k for v in all_of("nachname") if len(k := key(v)) > 2}
         if not ids or not keys:
             return []
-        first = {w[0][:5] for v in all_of("vorname") if (w := plain(v).split()) and len(w[0]) > 2}
+        first = {w[0] for v in all_of("vorname") if (w := plain(v).split()) and len(w[0]) > 2}
         streets = {s for v in all_of("strasse") if len(s := street(v)) > 3}
         numbers = set().union(*map(houses, readings))
         trades = {t[:5] for v in all_of("beruf_stand") if len(t := plain(v).replace(" ", "")) > 3 and "[" not in v}
@@ -231,14 +263,16 @@ class Books:
         counts.update((r[0], r[1]) for r in rows)
         best: dict[tuple, dict] = {}
         for book, k, page, surname, rest in rows:
-            kind = self._kind(plain(rest).replace(" ", ""), first, streets, numbers, trades)
-            title, year, source, size = self.books[book]
+            kind = self._kind(rest, first, streets, numbers, trades)
+            title, year, source, size, private = self.books[book]
             n = counts[book, k]
             common = n > 20 and n / size > 0.0003
             if not kind or kind == "trade" and common:
                 continue
             hit = {"kind": kind, "surname": surname, "entry": rest, "common": common,
                    "book": title, "year": year, "page": page, "source": source}
+            if private:
+                hit["private"] = True
             old = best.get((kind, k))
             if not old or abs(year - 1938) < abs(old["year"] - 1938):
                 best[kind, k] = hit
@@ -248,12 +282,25 @@ class Books:
     def _kind(rest: str, first, streets, numbers, trades) -> str | None:
         # The first name stands at the front, after a title at most. Elsewhere it is often
         # part of a street name (Friedrichstraße) or belongs to the next person.
-        at = min((p for f in first if 0 <= (p := rest.find(f)) <= 6), default=None)
+        short = re.match(r"\W*(?:(?:Dr|Prof|Frl|Frau)\W+)*([A-ZÄÖÜ][a-zäöüß]{1,6})\.", rest)
+        roads = [(plain(m[1]), int(m[2] or 0)) for m in
+                 re.finditer(r"([A-ZÄÖÜ][a-zäöüß]{2,})\.[ -]{0,2}(?:Str|str|Pl|pl|Allee|allee|Weg|weg)[a-zäöüß]*\.?\W{0,2}(\d*)", rest)]
+        rest = plain(rest).replace(" ", "")
+        at = min((p for f in first if 0 <= (p := rest.find(f[:5])) <= 6), default=None)
         if at is None:
-            return None
+            s = short and plain(short[1])
+            s = SHORT.get(s, s)
+            if not s or len(s) < 3 or not any(f.startswith(s) for f in first):
+                return None
+            at = rest.find(plain(short[1]))
         after = rest[at + 3 :]
         found = False
         for s in streets:
+            for road, number in roads:
+                if s.startswith(road):
+                    found = True
+                    if number in numbers:
+                        return "address"
             if hit := fuzz.partial_ratio_alignment(s, after, score_cutoff=STREET_LIKE):
                 found = True
                 n = re.search(r"\d+", after[hit.dest_end : hit.dest_end + 12])
@@ -262,6 +309,11 @@ class Books:
         if found:
             return "street"
         return "trade" if any(t in after for t in trades) else None
+
+
+def shareable(hit: dict) -> dict:
+    """A match without the printed line if the book may not be published."""
+    return {k: v for k, v in hit.items() if not hit.get("private") or k not in ("entry", "surname")}
 
 
 def backed(values: list[str], hits: list[dict]) -> tuple[str, dict] | None:

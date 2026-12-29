@@ -127,7 +127,7 @@ in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in 
 
 ## In the judge
 
-`kartei books` turns the texts into one local file (107 books: 31 million entries, 3 GB).
+`kartei books` turns the texts into one local file (669 books: 56 million entries, 5.5 GB).
 
 - `kartei judge --books FILE` looks up disputed surnames. If exactly one of the surnames that
   were read has a full match (first name, street, house number) and is not common in that book,
@@ -161,6 +161,37 @@ Measured on 2,295 frames read by two models: 7 of about 1,190 disputed surnames 
 7 matching the card. With surnames swapped at random there were 0 matches in 1,660 tries. Only 2
 more frames were finished, since other main fields were often disputed too. The rules were tuned
 on mostly the same cards, so check them again on new ones.
+
+### The Reichs-Telefonbuch
+
+The volumes of 1932, 1934, 1935 and 1938 list everybody in Germany who had a telephone, by town. `phone.py` splits
+them into towns, so that they also help where no address book survives:
+
+- The running head of a page names its first and last town. A heading only has to be told apart from the towns between.
+- The register in volume 1 lists the towns with an exchange and the villages that belong to them. A line that ends
+  with such a village ("Ackermann, Karl, Gärtnerei, Löbejün") counts for the village.
+- An unreadable heading shows by its hours of service or because the alphabet starts over. The villages at the line
+  ends then decide the town. If they do not, those people are left out.
+- First names and streets are often shortened ("Zumbach, Rich., Holzm.Str. 22"). The search allows for that in all books.
+
+Measured on 29 December 2026 with 1,782 cards read by two models. The new file also has some newer and re-read
+address books, so the gain is not from the phone book alone:
+
+| | Before | After |
+|---|---|---|
+| Cards with a book for their town | 656 | 1,366 |
+| Cards with an address match | 36 | 49 |
+| Disputed surnames settled (of 1,030) | 7 | 10 |
+| Address matches with another person's surname (8,910 tries) | 7 | 7 |
+
+Where a line ends with a village from the register, the town fits in about 80%. Most of the rest looked right too in a
+small sample: streets that share a village's name, or villages the register text lost. Few members had a telephone, so a
+missing entry says nothing.
+
+### Books that may not be published
+
+`kartei books --private FOLDER` adds texts that must stay on this computer. The judge sends its results to the server,
+so for these books they name only title, year and page, never the printed line.
 
 ## Order of work
 

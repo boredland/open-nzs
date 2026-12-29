@@ -130,7 +130,7 @@ def build_places(args) -> None:
 def build_books(args) -> None:
     from .books import build
 
-    print("{books} books, {entries} entries".format(**build(args.texts, args.out, args.first, args.last)))
+    print("{books} books, {entries} entries".format(**build(args.texts, args.out, args.first, args.last, private=args.private)))
 
 
 def label(args) -> None:
@@ -306,6 +306,7 @@ def main() -> None:
     y.set_defaults(run=submit_review)
     k = sub.add_parser("books", help="turn address book texts into a file for --books")
     k.add_argument("--texts", type=Path, required=True, help="checkout of the address-books branch")
+    k.add_argument("--private", type=Path, help="folder of texts that may not be published; their lines stay on this computer")
     k.add_argument("--out", type=Path, required=True)
     k.add_argument("--first", type=int, default=1930, help="earliest year")
     k.add_argument("--last", type=int, default=1955, help="latest year")
