@@ -274,7 +274,21 @@ uv run kartei export-training ../training ../data/review --test ../gold --out ..
 
 What a match may and may not decide: `docs/address-books.md`.
 
-Scans come from the [US National Archives](https://catalog.archives.gov/id/12044361).
+## Sources
+
+- **Membership cards:** [US National Archives](https://catalog.archives.gov/id/12044361), microfilm A3340.
+- **Kern & Vanberg:** Holger Kern and Georg Vanberg, [The Nazi Party Membership Dataset](https://doi.org/10.7910/DVN/POLB8B), Harvard Dataverse, 2026, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **Address books:** scans from more than 50 libraries, archives and collections. Most come from SLUB Dresden, DigiBib of the genealogy society CompGen, Martin-Opitz-Bibliothek Herne, findbuch.at, the Silesian Digital Library and Zentral- und Landesbibliothek Berlin. We found many of them through [GenWiki](https://wiki.genealogy.net/Kategorie:Online-Adressbuch). [Every published text with its source](https://github.com/boredland/open-nzs/blob/address-books/index.csv)
+- **Books we only use here:** 12 address books from Potsdam, Frankfurt (Oder) and the districts of Calau, Luckau, Spremberg and Zauch-Belzig, from the [Stadt- und Landesbibliothek Potsdam](https://opus4.kobv.de/opus4-slbp/). They help to decide as well, but we do not publish their text.
+- **Reich telephone directory:** 1932, 1934, 1935 and 1938, [university library of Humboldt-Universität zu Berlin](https://www.digi-hub.de/viewer/resolver?urn=urn:nbn:de:kobv:11-712066). The library states that the copyright status is unclear or has not been checked.
+- **Müllers Großes Deutsches Ortsbuch:** 7th edition, 1938, [DigiBib](https://www.digibib.genealogy.net/viewer/image/130918628D_1938/1/) of CompGen.
+- **Official list of municipalities:** Amtliches Gemeindeverzeichnis für das Deutsche Reich, part I, 1939, Elbląg digital library, through the [Internet Archive](https://archive.org/details/dlibra.bibliotekaelblaska.pl.012434-1939.43657794).
+- **Ostmark yearbook 1942:** Carl Ueberreuter, Vienna 1941, [findbuch.at](https://www.findbuch.at/ostmark-jahrbuch-1942) of the National Fund of the Republic of Austria for Victims of National Socialism.
+- **List of all Gaue:** we put it together ourselves, without a single printed source, and tried it on the Gau entries of Kern & Vanberg: it recognises 95% of them.
+- **Usual member numbers:** worked out from the cards we have read.
+- **Files after 1945:** catalogue entries (CC0) from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/): state archives of Nordrhein-Westfalen, Baden-Württemberg, Schleswig-Holstein and Berlin, Brandenburgisches Landeshauptarchiv and Bundesarchiv.
+
+The terms of each source apply; please cite the library or archive that holds a book.
 
 ## Licence
 
