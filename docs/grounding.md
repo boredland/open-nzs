@@ -22,7 +22,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | In the judge, see [below](#member-number-against-admission-date). Does not catch errors in the last digits. |
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
-| **Closed list of Gaue**, with places per Gau. | Gau, Ortsgruppe | Not measured. |
+| **Closed list of Gaue**, see [below](#list-of-gaue). | Gau | In the judge. Decides 206 of 537 disputed Gaue on the first complete reel. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
 ## Order on the film, measured (27 December 2026)
@@ -179,6 +179,28 @@ settled, the rival is what another reader saw:
 The rules were adjusted on the same cards, so expect slightly less elsewhere. Some of the "wrong" ones look like
 errors both readers shared (Chemitz for Chemnitz). Typical real ones are places outside the list
 (Saaz, Zwittau). These fields are therefore less sure than `agreed` ones.
+
+## List of Gaue
+
+Cards shorten the Gau freely, so readers often disagree only about the spelling: "Sud. Land" and "Süd.Land",
+"Württembg.-Hohz." and "Württemberg-Hohenzollern". `gaue.py` holds the names the Gaue had between 1925 and
+1945 and finds the one an entry means. Each word of a name may be shortened, but it keeps its first letter and
+the order of the others. An entry that fits two names equally well means none, and neither does a struck-out one.
+Of the 10.8 million Gau entries in Kern & Vanberg's dataset, 95% get a name.
+
+A disputed Gau becomes `supported` if all readings mean the same Gau, or at least one does and the others look
+like it (75 of 100: "Steiermart", "Steiermark"). Empty and unreadable readings do not count. The value is a
+reading as it stands on the card, not the full name.
+
+Measured on 29 December 2026 on reel A3340-MFOK-G0025:
+
+- 206 of 537 disputed Gaue are decided. In most of the others only one reader saw a Gau at all.
+- Settled value against what another reader saw: the rule picks the same Gau 361 times and another one 6 times.
+  In 5 of these 6 the settled value was the misread one ("Seiermark", "Westf. Sb."). 273 pairs stay open.
+- Kern & Vanberg's reading, for the 94 decided cards that could be matched: the same Gau on 88. The other 6 have
+  an entirely different Gau there.
+
+The rules were adjusted on the same entries, so expect slightly less elsewhere.
 
 ## A fourth reader for what stays open
 
