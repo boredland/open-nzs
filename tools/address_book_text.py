@@ -123,13 +123,21 @@ def write(path: Path, text: str) -> None:
         text, n = text[end:], n + 1
 
 
-def pdf_text(path: Path, pool) -> tuple[str, str]:
-    pdf = pypdfium2.PdfDocument(path)
+def has_text(pdf) -> bool:
+    """Does the PDF carry text that is good enough to take as it is?"""
     total = len(pdf)
     probe = [pdf[n].get_textpage().get_text_range() for n in sorted({total * k // 28 for k in range(4, 25)})]
     # A Fraktur page that the library read as roman type is better read again.
     sample = "\n".join(probe)
-    embedded = statistics.median(map(len, probe)) > 800 and not misread(sample) and not garbled(sample)
+    return statistics.median(map(len, probe)) > 800 and not misread(sample) and not garbled(sample)
+
+
+def pdf_text(path: Path, pool, ready: bool = False) -> tuple[str, str] | None:
+    pdf = pypdfium2.PdfDocument(path)
+    total = len(pdf)
+    embedded = has_text(pdf)
+    if ready and not embedded:
+        return None
     pages = list(pool.map(read_page, [(path, n, embedded) for n in range(total)]))
     used = Counter(model for model, _ in pages)
     if used["failed"] > total / 10:
@@ -141,6 +149,15 @@ def pdf_text(path: Path, pool) -> tuple[str, str]:
     else:  # german_print reads both kinds of type
         method = "tesseract by page: " + ", ".join(f"{used[m]} {m}" for m in MODELS)
     return "\n\n".join(f"=== page {n} ===\n{tidy(t)}" for n, (_, t) in enumerate(pages, 1)), method
+
+
+def save_index(index: Path, known: dict) -> None:
+    tmp = index.with_suffix(".tmp")
+    with tmp.open("w", newline="") as f:
+        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(known[k] for k in sorted(known))
+    tmp.replace(index)
 
 
 def first_of_town(books: dict, known: dict) -> dict[str, int]:
@@ -167,6 +184,8 @@ def main():
     ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books, for example to publish them")
     ap.add_argument("--private", action="store_true",
                     help="only books that must not be published; give them another output folder")
+    ap.add_argument("--ready", action="store_true",
+                    help="only text that is already there; leave scans to address_book_gpu.py")
     a = ap.parse_args()
     if a.private and (a.out / ".git").exists():
         ap.error("the output folder is a git branch, but these books must not be published")
@@ -193,7 +212,10 @@ def main():
                 if name.endswith(".gz"):
                     text, method = tidy(gzip.open(path, "rt", errors="replace").read()), "from the library"
                 else:
-                    text, method = pdf_text(path, pool)
+                    found = pdf_text(path, pool, a.ready)
+                    if not found:
+                        continue
+                    text, method = found
             except Exception as e:
                 print(f"{name}: {type(e).__name__}: {e}", flush=True)
                 continue
@@ -202,12 +224,7 @@ def main():
             known[target] = {"file": target, "title": title, "year": year[0], "characters": len(text),
                              "text": method, "note": MISREAD if method == "from the library" and misread(text) else "",
                              "source": b["url"]}
-            tmp = index.with_suffix(".tmp")
-            with tmp.open("w", newline="") as f:
-                w = csv.DictWriter(f, FIELDS, lineterminator="\n")
-                w.writeheader()
-                w.writerows(known[k] for k in sorted(known))
-            tmp.replace(index)
+            save_index(index, known)
             print(f"{target}: {len(text):,} characters, {method}", flush=True)
             a.limit -= 1
 
