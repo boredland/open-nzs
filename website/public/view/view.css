@@ -49,3 +49,4 @@ dialog h2{margin:0 0 4px;font-size:20px}dialog label{display:block;margin-bottom
  #fix{inset:auto 0 0;width:100%;border-radius:12px 12px 0 0}
  body{height:auto;display:block}main{display:block}#view{height:62vh;height:62dvh}#side{border-right:0;border-bottom:1px solid var(--line);overflow:visible}
  .tabs{position:static}#cards{max-height:none}#reel{width:11.5em}#strip button{flex-basis:56px}#hits,#marklist{max-height:45vh;overflow:auto}}
+#leads{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}#leads h2{font-size:17px;margin:0 0 4px}.card.lead dd{color:var(--dim)}

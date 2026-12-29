@@ -9,9 +9,10 @@ const T = {
 		title: "Search the cards", read: "Read cards", other: "Deutsch", find: "Search", marks: "Bookmarks",
 		names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr: "Member number", nsdap_mitgl_nr_alt: "Older number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Joined", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)" },
 		form: { surname: "Surname", first: "First name", born: "Born", number: "Member number", place: "Place (birthplace, home or local group)" },
-		go: "Search", more: "Show more", searching: "Searching …", none: "No card found.", count: (n, more) => more ? `The first ${n} hits` : n === 1 ? "1 hit" : `${n} hits`,
+		go: "Search", more: "Show more", searching: "Searching …", none: "No checked card found.", count: (n, more) => more ? `The first ${n} hits` : n === 1 ? "1 hit" : `${n} hits`,
 		bad: { empty: "Fill in at least one field.", born: "Write the birth date like 1884, 7.1884 or 30.7.1884." },
 		scope: (n, reels) => `The search covers ${n} cards from ${reels} of 5,443 reels. If someone is missing here, that means nothing yet. You can leaf through every reel.`,
+		leads: "Unchecked entries", leadsnote: "From the Kern & Vanberg dataset (CC0): a model read each card once and nobody checked it. Always look at the scan.", unchecked: "Not checked. A model read this card once, for the Kern & Vanberg dataset.",
 		reel: "Reel", image: "Image", of: (n) => `of ${n}`, central: "central file", local: "local group file",
 		mark: "Bookmark", copy: "Copy link", copied: "Copied", tiff: "Full scan (TIFF)", prev: "Previous image", next: "Next image", turn: "Turn", zin: "Zoom in", zout: "Zoom out", slide: "Position on the reel",
 		loading: "Loading …", failed: "The scan did not load: ", retry: "Click here to try again.", noreel: "There is no such reel.",
@@ -29,9 +30,10 @@ const T = {
 		title: "Karten durchsuchen", read: "Karten lesen", other: "English", find: "Suche", marks: "Lesezeichen",
 		names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr: "Mitgliedsnummer", nsdap_mitgl_nr_alt: "Ältere Nummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eingetreten", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau" },
 		form: { surname: "Nachname", first: "Vorname", born: "Geboren", number: "Mitgliedsnummer", place: "Ort (Geburtsort, Wohnort oder Ortsgruppe)" },
-		go: "Suchen", more: "Mehr zeigen", searching: "Suche läuft …", none: "Keine Karte gefunden.", count: (n, more) => more ? `Die ersten ${n} Treffer` : `${n} Treffer`,
+		go: "Suchen", more: "Mehr zeigen", searching: "Suche läuft …", none: "Keine geprüfte Karte gefunden.", count: (n, more) => more ? `Die ersten ${n} Treffer` : `${n} Treffer`,
 		bad: { empty: "Füll mindestens ein Feld aus.", born: "Schreib das Geburtsdatum wie 1884, 7.1884 oder 30.7.1884." },
 		scope: (n, reels) => `Die Suche umfasst ${n} Karten aus ${reels} von 5.443 Filmen. Fehlt hier jemand, heißt das noch nichts. Blättern kannst du in jedem Film.`,
+		leads: "Ungeprüfte Einträge", leadsnote: "Aus dem Datensatz von Kern und Vanberg (CC0): Ein Modell hat jede Karte einmal gelesen, geprüft hat das niemand. Schau immer auf den Scan.", unchecked: "Ungeprüft. Ein Modell hat diese Karte einmal gelesen, für den Datensatz von Kern und Vanberg.",
 		reel: "Film", image: "Bild", of: (n) => `von ${n}`, central: "Zentralkartei", local: "Ortsgruppenkartei",
 		mark: "Lesezeichen", copy: "Link kopieren", copied: "Kopiert", tiff: "Voller Scan (TIFF)", prev: "Voriges Bild", next: "Nächstes Bild", turn: "Drehen", zin: "Vergrößern", zout: "Verkleinern", slide: "Stelle auf dem Film",
 		loading: "Lädt …", failed: "Der Scan ließ sich nicht laden: ", retry: "Klick hier für einen neuen Versuch.", noreel: "Diesen Film gibt es nicht.",
@@ -56,7 +58,7 @@ $("home").href = lang === "de" ? "/de/" : "/";
 $("read").href = `/review/?lang=${lang}`; $("read").textContent = T.read; $("lang").textContent = T.other;
 $("tab-find").textContent = T.find; $("tab-marks").textContent = T.marks;
 for (const l of document.querySelectorAll("#form label")) l.querySelector("span").textContent = T.form[l.querySelector("input").name];
-for (const [id, t] of Object.entries({ go: T.go, more: T.more, "reel-l": T.reel, "no-l": T.image, mark: T.mark, copy: T.copy, tiff: T.tiff, export: T.export, import: T.import, local: T.localonly, nl: T.note, ns: T.save, nc: T.cancel, nd: T.del, fl: T.fixwhat, fh: T.fixhint, fs: T.fixsave, fu: T.fixunread, fn: T.fixnone, fc: T.cancel })) $(id).textContent = t;
+for (const [id, t] of Object.entries({ go: T.go, more: T.more, "reel-l": T.reel, "no-l": T.image, mark: T.mark, copy: T.copy, tiff: T.tiff, "leads-t": T.leads, "leads-n": T.leadsnote, "leads-more": T.more, export: T.export, import: T.import, local: T.localonly, nl: T.note, ns: T.save, nc: T.cancel, nd: T.del, fl: T.fixwhat, fh: T.fixhint, fs: T.fixsave, fu: T.fixunread, fn: T.fixnone, fc: T.cancel })) $(id).textContent = t;
 for (const [id, t] of Object.entries({ prev: T.prev, next: T.next, turn: T.turn, in: T.zin, out: T.zout, slide: T.slide })) { $(id).ariaLabel = t; $(id).title = t; }
 
 // --- the scans --------------------------------------------------------------------
@@ -238,14 +240,16 @@ const SETTLED = ["agreed", "supported", "arbitrated", "checked"];
 let asked = 0;
 async function cards() {
 	const mine = ++asked, { reel, image } = at;
-	let list, undecided;
+	let list, undecided, leads = [];
 	try {
 		const r = await fetch(`/cards/${encodeURIComponent(reel)}/${image}`);
 		if (!r.ok) throw Error();
-		({ cards: list, undecided } = await r.json());
+		({ cards: list, undecided, leads = [] } = await r.json());
 	} catch { list = []; }
 	if (mine !== asked || at.reel !== reel || at.image !== image) return;
-	if (!list.length) return $("cards").replaceChildren(el("p", { className: "dim", textContent: T.unread }));
+	if (!list.length) return $("cards").replaceChildren(el("p", { className: "dim", textContent: leads.length ? T.unchecked : T.unread }), ...leads.map((c) => el("article", { className: `card lead${c.card === at.card ? " on" : ""}` },
+		el("h2", {}, leadTitle(c), el("button", { type: "button", textContent: `☆ ${T.mark}`, onclick: () => editMark({ reel, image, card: c.card, title: leadTitle(c) }) })),
+		el("dl", {}, ...Object.keys(T.names).filter((f) => c.fields[f]).map((f) => el("div", {}, el("dt", { textContent: T.names[f] }), el("dd", { textContent: c.fields[f] })))))), ...(leads.length ? [el("p", { className: "dim", textContent: T.warn })] : []));
 	$("cards").replaceChildren(...list.map((c) => el("article", { className: `card${c.card === at.card ? " on" : ""}` },
 		el("h2", {}, title(c), el("button", { type: "button", textContent: `☆ ${T.mark}`, onclick: () => editMark({ reel, image, card: c.card, title: title(c) }) })),
 		el("dl", {}, ...Object.keys(T.names).filter((f) => read(c, f)).map((f) => line(c, f, undecided))),
@@ -268,6 +272,7 @@ function line(c, f, undecided) {
 }
 const val = (c, f) => c.fields[f]?.[0] ?? "";
 const title = (c) => [val(c, "nachname") || "?", val(c, "vorname")].filter(Boolean).join(", ");
+const leadTitle = ({ fields: f }) => [f.nachname || "?", f.vorname].filter(Boolean).join(", ");
 
 // --- corrections ---------------------------------------------------------------------------
 let fixing = null;
@@ -312,6 +317,24 @@ async function search(skip = 0) {
 		$("more").hidden = !j.more;
 	} catch (e) { if (mine === searches) $("found").textContent = e.message; }
 }
+/** Below our own hits: entries of the Kern & Vanberg dataset, which nobody checked. */
+let passed = 0, questions = 0;
+async function searchLeads(skip = 0) {
+	const mine = ++questions;
+	$("leads-more").hidden = true;
+	if (!skip) { passed = 0; $("leads").hidden = true; $("leadlist").replaceChildren(); }
+	try {
+		const r = await fetch(`/leads?${query}${skip ? `&skip=${skip}` : ""}`);
+		if (!r.ok) return; // our own search says what is wrong with the question
+		const j = await r.json();
+		if (mine !== questions) return;
+		passed = skip + j.seen;
+		$("leadlist").append(...j.hits.map(({ fields: f, ...c }) => item({ reel: c.reel, image: c.frame, card: c.card }, leadTitle({ fields: f }),
+			[f.geb_datum && `* ${f.geb_datum}`, f.geb_ort, f.ortsgr || f.wohnort, f.nsdap_mitgl_nr && `Nr. ${f.nsdap_mitgl_nr}`].filter(Boolean).join(" · "))));
+		$("leads").hidden = !$("leadlist").children.length && !j.more;
+		$("leads-more").hidden = !j.more;
+	} catch {} // only an addition
+}
 function item(place, name, below, ...rest) {
 	const b = el("button", { type: "button", className: "open", onclick: () => { go(place.reel, place.image, place.card); if (innerWidth <= 820) $("bar").scrollIntoView({ behavior: "smooth" }); } }, el("strong", { textContent: name }), el("small", { textContent: below }), ...rest);
 	b.dataset.key = key(place);
@@ -321,9 +344,10 @@ function item(place, name, below, ...rest) {
 $("form").onsubmit = (e) => {
 	e.preventDefault();
 	query = new URLSearchParams([...new FormData($("form"))].filter(([, v]) => v.trim())).toString();
-	if (query) search(); else $("found").textContent = T.bad.empty;
+	if (query) { search(); searchLeads(); } else $("found").textContent = T.bad.empty;
 };
 $("more").onclick = () => search(hits);
+$("leads-more").onclick = () => searchLeads(passed);
 
 // --- bookmarks: only in this browser --------------------------------------------------------
 const STORE = "kartei-bookmarks";
