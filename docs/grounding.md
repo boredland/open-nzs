@@ -23,6 +23,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
 | **Common Ortsgruppen**, see [below](#common-ortsgruppen). | Ortsgruppe | In the judge. With the list of places it decides 160 instead of 98 disputed ones on the first complete reel. |
+| **Printed Ortsgruppen of Austria**, see [below](#printed-ortsgruppen). | Ortsgruppe | In the judge. Few cards so far, but right on all three it changed. |
 | **Closed list of Gaue**, see [below](#list-of-gaue). | Gau | In the judge. Decides 206 of 537 disputed Gaue on the first complete reel. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
@@ -183,7 +184,7 @@ errors both readers shared (Chemitz for Chemnitz). Typical real ones are places 
 
 ## Common Ortsgruppen
 
-There is no complete list of Ortsgruppen we could use yet. `kartei groups` counts instead how often each name stands
+There is no complete list of Ortsgruppen for the whole Reich we could use yet. `kartei groups` counts instead how often each name stands
 on the cards of a Gau, in the Kern & Vanberg dataset (CC0): 131,000 names seen at least twice. A model read these
 cards once, so the list contains misread names too. Being in it proves nothing; only the counts are compared.
 
@@ -201,6 +202,24 @@ Measured on 29 December 2026 on reel A3340-MFOK-G0025, with a list made without 
 The images of the 16: in 11 the list was right and the settled value misread ("Kleptzig" for Klepzig, "Feisbach" for
 Teisbach), in 3 the settled value stands, 2 are not legible. For 416 of the 1,136 there is only one reading, so
 nothing to choose from. The rule was chosen on the same reel, so expect slightly less elsewhere.
+
+## Printed Ortsgruppen
+
+The *Ostmark-Jahrbuch* 1942 prints the Ortsgruppen of the seven Austrian Gaue. Its recognised text gave 2,634 names with
+Kreis and Gau. In 87 of 93 Kreise their number is exactly the printed one. 49 misread names were corrected, mostly by
+comparing them with the other lists; a few errors may remain. The list stays on the project's computer (`--listed`).
+
+- **Disputed:** if exactly one reading is in the list for the card's Gau and the others look like it, it becomes
+  `supported`. This outweighs the list of places, which only says that a place of that name exists somewhere. If the
+  common Ortsgruppen pick another reading, the field stays open.
+- **Agreed:** if the agreed name is not in the list, but another reader saw a similar one that is, the field becomes
+  `doubtful`, unless three readers agree. It is then published empty, with all readings. Nobody is asked to read the card again, because
+  the Ortsgruppe is not a main field.
+- **Not in the list** alone means nothing. Many cards name only the town ("Wien", "Graz"), the list its districts.
+
+Measured on 29 December 2026 on the 212 cards from Austria on reel A3340-MFOK-G0025: two disputed fields decided, one
+agreed value made doubtful, nothing else changed. The images of all three show "Saitz", as the list says; two readers had
+agreed on "Salitz". Three cards are too few for an error rate.
 
 ## List of Gaue
 

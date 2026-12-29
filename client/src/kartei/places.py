@@ -6,6 +6,9 @@ readings that look alike, if only one of them is a place. It never supplies a va
 `Groups` does the same for Ortsgruppen, by how often a name stands on the cards of a Gau. Its list comes
 from a machine reading of all cards, with its errors, so being in it proves nothing: only being far more
 common than the other reading does.
+
+`Listed` holds the Ortsgruppen printed in party yearbooks, so far those of the seven Austrian Gaue. Cards also name
+groups that are not in it, so a missing name says nothing: only a similar reading that is in it does.
 """
 
 from __future__ import annotations
@@ -135,14 +138,48 @@ class Groups:
         return values[0] if all(alike(v, values[0]) for v in values[1:]) else None
 
 
+class Listed:
+    def __init__(self, path: Path):
+        """One group a line: name, Kreis and Gau, with tabs between."""
+        self.names: dict[str, set[str]] = {}
+        for line in path.read_text().splitlines():
+            group, kreis, area = line.split("\t")
+            # Cards often name only the town, or leave out what tells it from others: "Graz", "Rohr" for "Rohr im Gebirge".
+            town = re.sub(r"-(Stadt|Land)$", "", kreis)
+            for name in (clean(group), clean(town), clean(area)):
+                self.names.setdefault(area, set()).update(n for n in (name, without_suffix(name)) if len(n) > 3)
+
+    def choose(self, readings: list[str | None], area: str | None) -> str | None:
+        """The only reading that is a group of this Gau, if all others look like it."""
+        values = different("ortsgr", readings)
+        good = [v for v in values if clean(v) in self.names.get(area, ())]
+        if len(values) < 2 or len(good) != 1:
+            return None
+        return good[0] if all(v == good[0] or alike(v, good[0]) for v in values) else None
+
+    def doubts(self, field: dict, area: str | None) -> bool:
+        """Two readers agree on a name that is not in the list, and another one read a similar name that is.
+
+        If three agree, the value stays, as with member numbers."""
+        value, readings = field["value"], [r for r in field["readings"].values() if r]
+        if sum(normalise("ortsgr", r) == normalise("ortsgr", value) for r in readings) >= 3:
+            return False
+        return any((pick := self.choose([value, r], area)) and pick != value.strip() for r in readings)
+
+
+def without_suffix(name: str) -> str:
+    return re.sub(r" (am|an|im|in|ob|bei|und|a|i|b|o)( .*)?$", "", name)
+
+
 def different(field: str, readings: list[str | None]) -> list[str]:
     return list({k: v.strip() for v in readings if v and (k := normalise(field, v))}.values())
 
 
 class Places:
-    def __init__(self, path: Path, groups: Path | None = None):
+    def __init__(self, path: Path, groups: Path | None = None, listed: Path | None = None):
         self.names = set(path.read_text().split("\n")) - {""}
         self.groups = groups and Groups(groups)
+        self.listed = listed and Listed(listed)
 
     def known(self, value: str) -> bool:
         name = clean(value)
@@ -160,19 +197,24 @@ class Places:
     def settle(self, card: dict) -> None:
         """Decide disputed places and the Gau of a compared card: they become "supported"."""
         gaue.settle(card)
+        area = gaue.gau((card.get("gau") or {}).get("value") or "")
+        group = card.get("ortsgr")
+        if self.listed and group and group["status"] == "agreed" and self.listed.doubts(group, area):
+            group["status"] = "doubtful"
         for f in FIELDS:
             c = card.get(f)
             if not c or c["status"] != "disputed":
                 continue
-            readings, kind = list(c["readings"].values()), "place"
-            value = self.choose(f, readings)
-            if f == "ortsgr" and self.groups:
-                common = self.groups.choose(readings, gaue.gau((card.get("gau") or {}).get("value") or ""))
-                if value and common and clean(value) != clean(common):
-                    continue  # the two lists contradict each other
-                if not value:
-                    value, kind = common, "ortsgruppe"
-            if value:
+            readings = list(c["readings"].values())
+            picks = {"place": self.choose(f, readings)}
+            if f == "ortsgr":
+                picks["ortsgruppe"] = self.groups and self.groups.choose(readings, area)
+                picks["listed"] = self.listed and self.listed.choose(readings, area)
+                if picks["listed"]:
+                    del picks["place"]  # that the other reading is a place somewhere says less than a group of this Gau
+            picks = {kind: v for kind, v in picks.items() if v}
+            if len({clean(v) for v in picks.values()}) == 1:  # otherwise the lists contradict each other
+                kind, value = next(iter(picks.items()))
                 c |= {"status": "supported", "value": value, "evidence": {"kind": kind}}
 
 

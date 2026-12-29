@@ -129,3 +129,29 @@ def test_both_lists_together(tmp_path):
     assert field("ortsgr", "Mecklenburg", "Güstrow", "Güstron") == ("Güstrow", "place")
     assert field("ortsgr", "Halle-Mers.", "Klepzig", "Kleptzig") == (None, None)  # the lists contradict each other
     assert field("wohnort", "Schlesien", "Birschen", "Pirschen") == (None, None)  # Ortsgruppen only
+
+
+def test_printed_ortsgruppen(tmp_path):
+    (tmp_path / "places.txt").write_text("gustrow\nsalitz\n")
+    (tmp_path / "groups.tsv").write_text("saltz\tNiederdonau\t50\n")
+    (tmp_path / "listed.tsv").write_text("Saitz\tNikolsburg\tNiederdonau\nRohr im Gebirge\tWiener-Neustadt\tNiederdonau\nAm Ruckerlberg\tGraz-Stadt\tSteiermark\n")
+
+    def field(area, *readings, status="disputed", groups=None):
+        card = {"gau": {"status": "agreed", "value": area, "readings": {}},
+                "ortsgr": {"status": status, "value": readings[0] if status == "agreed" else None, "readings": dict(enumerate(readings))}}
+        places.Places(tmp_path / "places.txt", groups, tmp_path / "listed.tsv").settle(card)
+        return card["ortsgr"]["status"], card["ortsgr"]["value"]
+
+    assert field("Niederdonau", "Saitz", "Sailz", None) == ("supported", "Saitz")
+    assert field("Niederdonau", "Rohr", "Rohn") == ("supported", "Rohr")
+    assert field("Steiermark", "Graz", "Gras") == ("supported", "Graz")  # the town of a Kreis
+    assert field("Steiermark", "Saitz", "Sailz")[0] == "disputed"  # another Gau
+    assert field("Sachsen", "Saitz", "Sailz")[0] == "disputed"  # not in the list at all
+    assert field("Niederdonau", "Saitz", "Salitz") == ("supported", "Saitz")  # though Salitz is a place elsewhere
+    assert field("Niederdonau", "Saitz", "Saltz", groups=tmp_path / "groups.tsv")[0] == "disputed"  # contradicts the common ones
+    # Agreed, but somebody read a similar name that is in the list.
+    assert field("Niederdonau", "Salitz", "Salitz", "Saitz", status="agreed")[0] == "doubtful"
+    assert field("Niederdonau", "Salitz", "Salitz", "Salitz", "Saitz", status="agreed")[0] == "agreed"  # three readers
+    assert field("Niederdonau", "Salitz", "Salitz", None, status="agreed")[0] == "agreed"  # not being listed says nothing
+    assert field("Niederdonau", "Saitz", "Saitz", "Salitz", status="agreed")[0] == "agreed"
+    assert field("Niederdonau", "Salitz", "Salitz", "Pottendorf", status="agreed")[0] == "agreed"  # another entry

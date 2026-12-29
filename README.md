@@ -213,6 +213,9 @@ For Ortsgruppen, add `--groups` to the last two: how often each name occurs in t
 uv run --extra books kartei groups --columns ../data/kern-vanberg --out ../data/groups.tsv
 ```
 
+`--listed` adds printed Ortsgruppen, one a line: name, Kreis and Gau with tabs between
+([grounding.md](docs/grounding.md#printed-ortsgruppen)). Ours covers the seven Austrian Gaue.
+
 ### Link to denazification files
 
 See [denazification.md](docs/denazification.md).

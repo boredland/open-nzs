@@ -45,7 +45,7 @@ spreadsheet would run as a formula has an apostrophe in front.
 | Status | Meaning |
 |---|---|
 | `agreed` | Independent readers read the same |
-| `supported` | Readers differed; the order on film, an address book, the admission date, a list of places or Gaue, or how common an Ortsgruppe is decided |
+| `supported` | Readers differed; the order on film, an address book, the admission date, a list of places, Ortsgruppen or Gaue, or how common an Ortsgruppe is decided |
 | `arbitrated` | Readers differed; a stronger model agreed with one of them |
 | `checked` | People decided, on the review page or through a correction from the viewer |
 | `unreadable` | People could not read it |

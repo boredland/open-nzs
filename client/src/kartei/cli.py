@@ -104,19 +104,19 @@ def read_gold(args) -> None:
 
 
 def open_places(args):
-    if args.groups and not args.places:
-        raise SystemExit("--groups needs --places")
+    if (args.groups or args.listed) and not args.places:
+        raise SystemExit("--groups and --listed need --places")
     if not args.places:
         return None
     from .places import Places  # needs the `books` extra
 
-    return Places(args.places, args.groups)
+    return Places(args.places, args.groups, args.listed)
 
 
 def open_books(args):
     if not args.books:
-        if args.places or args.groups or args.files:
-            raise SystemExit("--places, --groups and --files need --books")
+        if args.places or args.groups or args.listed or args.files:
+            raise SystemExit("--places, --groups, --listed and --files need --books")
         return None
     from .books import Books
     from .files import Files
@@ -376,6 +376,7 @@ def main() -> None:
     k.add_argument("--publish", type=Path, metavar="GOLD", help="also renew the public download; reels in this folder of test cards stay out")
     k.add_argument("--places", type=Path, help="list of places made by `kartei places`, to decide between readings")
     k.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
+    k.add_argument("--listed", type=Path, help="printed Ortsgruppen, a line each: name, Kreis and Gau with tabs between; needs --places")
     k.add_argument("--files", type=Path, help="denazification files made by `kartei files`, to link to")
     k.set_defaults(run=run_backup)
     k = sub.add_parser("restore", help="fill an empty coordinator from a backup (project owner only)")
@@ -396,6 +397,7 @@ def main() -> None:
         x.add_argument("--books", type=Path, help="address book file made by `kartei books`")
         x.add_argument("--places", type=Path, help="list of places made by `kartei places`; needs --books")
         x.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
+        x.add_argument("--listed", type=Path, help="printed Ortsgruppen, a line each: name, Kreis and Gau with tabs between; needs --places")
         x.add_argument("--files", type=Path, help="denazification files made by `kartei files`; needs --books")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
