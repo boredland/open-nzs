@@ -37,7 +37,9 @@ export async function searchLeads(env: Env, q: Record<string, string | undefined
 	// Anything less would go through a large part of 12 million rows: a first name, a place or a birth year alone
 	if (!surname && !number && day.length < 7) return { hits: [], seen: 0, more: false };
 	const more: string[] = [];
-	if (day) more.push(`born != '' AND born >= ${use(day)} AND born < ${use(day + "~")}`);
+	// With a surname, a year alone must not lead the search: the plus keeps SQLite from going through everybody born that year
+	const by = surname && day.length < 10 ? "+born" : "born";
+	if (day) more.push(`born != '' AND ${by} >= ${use(day)} AND ${by} < ${use(day + "~")}`);
 	if (number) more.push(`number != '' AND number = ${use(number)}`);
 	if (first) more.push(`first LIKE ${use(`%${first}%`)}`);
 	if (place) more.push(`(' ' || place) LIKE ${use(`% ${place}%`)}`);
