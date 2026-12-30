@@ -156,3 +156,37 @@ def test_printed_ortsgruppen(tmp_path):
     assert field("Niederdonau", "Salitz", "Salitz", None, status="agreed")[0] == "agreed"  # not being listed says nothing
     assert field("Niederdonau", "Saitz", "Saitz", "Salitz", status="agreed")[0] == "agreed"
     assert field("Niederdonau", "Salitz", "Salitz", "Pottendorf", status="agreed")[0] == "agreed"  # another entry
+
+
+def test_places_from_wikipedia(tmp_path):
+    import gzip
+
+    for name, lines in {
+        "geo_tags": ["(1,10,'earth',1,50.1,13.4,1000,'city',NULL,'CZ','42',501,134),", "(2,11,'earth',1,1.0,2.0,1000,'city','a \\'b\\',','US',NULL,10,20),",
+                     "(3,12,'earth',1,49.0,11.0,1000,'mountain',NULL,'DE','BY',490,110),", "(4,13,'earth',0,49.0,11.0,1000,'city',NULL,'DE','BY',490,110);"],
+        "page": ["(10,0,'Podbo\u0159any',0,0,0.5),", "(11,0,'Podersam_City',0,0,0.5),", "(12,0,'Rauher_Kulm',0,0,0.5),", "(13,0,'Nebenbei',0,0,0.5),",
+                 "(20,0,'Podersam',1,0,0.5),", "(23,0,'L\\'Aigle',1,0,0.5),", "(21,1,'Diskussion',1,0,0.5),", "(22,0,'Gro\u00dfer_Berg',1,0,0.5);"],
+        "redirect": ["(20,0,'Podbo\u0159any','',''),", "(23,0,'Podbo\u0159any','',''),", "(22,0,'Rauher_Kulm','','');"],
+    }.items():
+        with gzip.open(tmp_path / f"dewiki-latest-{name}.sql.gz", "wt", encoding="utf-8") as f:
+            f.write("INSERT INTO `x` VALUES\n" + "\n".join(lines) + "\n")
+    out = tmp_path / "wiki.txt"
+    places.build_wiki(tmp_path, out)
+    assert {"podersam", "l aigle"} <= set(out.read_text().split("\n"))
+    assert not {"podersam city", "rauher kulm", "grosser berg", "nebenbei"} & set(out.read_text().split("\n"))
+
+    (tmp_path / "places.txt").write_text("schreckenstein\n")
+    (tmp_path / "groups.tsv").write_text("rosstal\tFranken\t70\nrofstal\tFranken\t30\n")
+    out.write_text("podersam\nschneckenstein\nrosstal\naesch\nbonn\nriedersheim\n")
+    settle = places.Places(tmp_path / "places.txt", tmp_path / "groups.tsv", None, out).settle
+
+    def field(*readings):
+        card = {"geb_ort": {"status": "disputed", "value": None, "readings": dict(enumerate(readings))}}
+        settle(card)
+        return card["geb_ort"]["value"], card["geb_ort"].get("evidence", {}).get("kind")
+
+    assert field("Fodersam", "Podersam", None) == ("Podersam", "wikipedia")
+    assert field("Schreckenstein", "Schneckenstein") == ("Schreckenstein", "place")  # the older lists come first
+    assert field("Ro\u00dftal", "R\u00f6fstal") == (None, None)  # a common misreading counts as known
+    assert field("Riedersheim", "Rieberstein") == (None, None)  # too different
+    assert field("Bonn", "Bonm") == (None, None)  # too short

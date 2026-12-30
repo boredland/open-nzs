@@ -22,6 +22,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Member number against admission date.** Numbers were given out in blocks. | leading digits, dates | In the judge, see [below](#member-number-against-admission-date). Does not catch errors in the last digits. |
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
+| **Places in Wikipedia**, see [below](#places-in-wikipedia). | birthplace, residence, Ortsgruppe | In the judge, asked last. Decides 21 more fields on the first complete reel, 14 of them birthplaces. |
 | **Common Ortsgruppen**, see [below](#common-ortsgruppen). | Ortsgruppe | In the judge. With the list of places it decides 160 instead of 98 disputed ones on the first complete reel. |
 | **Printed Ortsgruppen** of Austria and the Sudetenland, see [below](#printed-ortsgruppen). | Ortsgruppe | In the judge. Decides few fields, but finds names that two readers misread alike. |
 | **Closed list of Gaue**, see [below](#list-of-gaue). | Gau | In the judge. Decides 206 of 537 disputed Gaue on the first complete reel. |
@@ -181,6 +182,33 @@ settled, the rival is what another reader saw:
 The rules were adjusted on the same cards, so expect slightly less elsewhere. Some of the "wrong" ones look like
 errors both readers shared (Chemitz for Chemnitz). Typical real ones are places outside the list
 (Saaz, Zwittau). These fields are therefore less sure than `agreed` ones.
+
+## Places in Wikipedia
+
+`kartei wiki-places` takes 231,000 names out of three tables of German Wikipedia ([dumps](https://dumps.wikimedia.org/dewiki/latest/), CC BY-SA 4.0): towns,
+municipalities and their parts in Europe, and the redirects to them, which hold many former German names (Podersam,
+Altrohlau). About 182,000 of them are not in the list of places. No names from cards are sent to Wikipedia.
+
+So many names are a risk: of the misread birthplaces, 29% are a place somewhere. A first version, with the same rule as the
+list of places, chose "Riedersheim" for Riebersheim and "Schneckenstein" for Schreckenstein. So Wikipedia is asked last, and
+a reading only wins if
+
+- it is the only one of the different readings that is a place in Wikipedia,
+- no other reading is in any of our lists, not even as a common misreading,
+- the others are very much like it (80 of 100), and it has at least five letters.
+
+Measured on 30 December 2026 on reel A3340-MFOK-G0025:
+
+| | Disputed fields decided before | After |
+|---|---|---|
+| Birthplace | 97 of 986 | 111 |
+| Residence | 35 of 1,750 | 41 |
+| Ortsgruppe | 166 of 1,136 | 167 |
+
+The images of all 21 new ones: 17 are exactly right. In 3 the place is right, but the card spells it a little differently
+("Marksteft" for Marktsteft). One is wrong (Berlin-Schönhausen, which no reader saw). Against settled values the rule picks
+the same one in 23 more cases and another one in 7; in 4 of these 7 the settled value was misread, 1 choice was wrong,
+2 are unclear. The rule was adjusted on the same cards, so expect slightly less elsewhere.
 
 ## Common Ortsgruppen
 

@@ -9,10 +9,14 @@ common than the other reading does.
 
 `Listed` holds the Ortsgruppen printed in party directories, so far those of the Austrian Gaue and the Sudetenland. Cards also name
 groups that are not in it, so a missing name says nothing: only a similar reading that is in it does.
+
+`build_wiki` takes the places in Europe out of German Wikipedia. With so many names, some misreading is always one of
+them. So they are asked last, and only settle a field if no other reading is known to any list.
 """
 
 from __future__ import annotations
 
+import gzip
 import re
 from collections import Counter
 from itertools import zip_longest
@@ -26,6 +30,8 @@ from .fields import normalise
 
 FIELDS = ("geb_ort", "wohnort", "ortsgr")
 ALIKE = 65  # of 100; readings further apart are often different entries, not misread letters
+CLOSE = 80  # the same for places from Wikipedia, at least; and they need this many letters
+LETTERS = 5
 COMMON = 10  # an Ortsgruppe must be seen this often, and this many times as often as the other readings
 
 SHORT = r"(?:L[a-z]?[mn]|St|Stgm|Bd|Hgr|Anf|Hf|Kr|Bz|Amtsh|Gm|Epg|Eg|Sta|Ag|Fi|Ba|Ofl|Klb|Vw|Rg)"
@@ -119,6 +125,47 @@ def build_groups(columns: Path, out: Path, without: str | None = None) -> dict[s
     return {"names": len({name for name, _ in count}), "names with their Gau": len(count)}
 
 
+EUROPE = set("AT BE CH CZ DE DK EE FR HR HU IT LT LU LV NL PL RO RS RU SI SK UA".split())
+SQL = r"'((?:[^'\\]|\\.)*)'"
+
+
+def rows(dump: Path):
+    """The rows of a Wikipedia table: one stands on each line of the file."""
+    with gzip.open(dump, "rt", encoding="utf-8", errors="replace") as f:
+        yield from (line for line in f if line[0] == "(")
+
+
+def build_wiki(folder: Path, out: Path) -> dict[str, int]:
+    """Names of towns, municipalities and their parts, and redirects to them: those hold many former German names.
+
+    The folder has dewiki-latest-{geo_tags,page,redirect}.sql.gz from dumps.wikimedia.org."""
+    def table(name: str):
+        return rows(folder / f"dewiki-latest-{name}.sql.gz")
+
+    place = re.compile(rf"\(\d+,(\d+),{SQL},1,.*?,'(?:city|adm)[^']*',(?:NULL|{SQL}),'(\w\w)'")
+    here = {m[1] for line in table("geo_tags") if (m := place.match(line)) and m[4] in EUROPE}
+    page = re.compile(rf"\((\d+),0,{SQL},(\d)")
+    titles, redirects = set(), {}
+    for line in table("page"):
+        if m := page.match(line):
+            if m[3] == "1":
+                redirects[m[1]] = m[2]
+            elif m[1] in here:
+                titles.add(m[2])
+    to = re.compile(rf"\((\d+),0,{SQL}")
+    also = {redirects[m[1]] for line in table("redirect") if (m := to.match(line)) and m[2] in titles and m[1] in redirects}
+    names = set()
+    for title in titles | also:
+        title = title.replace("\\'", "'").replace("_", " ")
+        if not re.search(r"[\d/:]", title):
+            names.add(clean(re.sub(r" \(.*\)$", "", title).split(",")[0]))
+    names = {n for n in names if len(n) > 2}
+    if not names:
+        raise SystemExit(f"no places in {folder}")
+    out.write_text("\n".join(sorted(names)) + "\n")
+    return {"places": len(names)}
+
+
 class Groups:
     def __init__(self, path: Path):
         self.count = Counter()
@@ -178,15 +225,32 @@ def different(field: str, readings: list[str | None]) -> list[str]:
 
 
 class Places:
-    def __init__(self, path: Path, groups: Path | None = None, listed: Path | None = None):
+    def __init__(self, path: Path, groups: Path | None = None, listed: Path | None = None, wiki: Path | None = None):
         self.names = set(path.read_text().split("\n")) - {""}
+        self.wiki = set(wiki.read_text().split("\n")) - {""} if wiki else set()
         self.groups = groups and Groups(groups)
         self.listed = listed and Listed(listed)
 
-    def known(self, value: str) -> bool:
+    def known(self, value: str, names: set[str] | None = None) -> bool:
+        names = self.names if names is None else names
         name = clean(value)
         short = re.sub(r" (am|an|im|in|ob|und|a|i|b|o)( .*)?$", "", name)
-        return name in self.names or len(short) > 3 and short in self.names
+        return name in names or len(short) > 3 and short in names
+
+    def anywhere(self, value: str) -> bool:
+        """Whether any list has this name, also as a common misreading."""
+        name = clean(value)
+        return bool(self.known(value) or self.known(value, self.wiki)
+                    or self.groups and self.groups.count[name] >= COMMON
+                    or self.listed and any(name in names for names in self.listed.names.values()))
+
+    def last_resort(self, field: str, readings: list[str | None]) -> str | None:
+        """The only reading that is a place in Wikipedia, if no other is known at all and they differ by a few letters."""
+        values = different(field, readings)
+        good = [v for v in values if self.known(v, self.wiki)]
+        if len(values) < 2 or len(good) != 1 or len(clean(good[0])) < LETTERS:
+            return None
+        return good[0] if all(v == good[0] or not self.anywhere(v) and alike(v, good[0], CLOSE) for v in values) else None
 
     def choose(self, field: str, readings: list[str | None]) -> str | None:
         """The only reading that is a place, if all others look like it."""
@@ -214,15 +278,15 @@ class Places:
                 picks["listed"] = self.listed and self.listed.choose(readings, area)
                 if picks["listed"]:
                     del picks["place"]  # that the other reading is a place somewhere says less than a group of this Gau
-            picks = {kind: v for kind, v in picks.items() if v}
-            if len({clean(v) for v in picks.values()}) == 1:  # otherwise the lists contradict each other
+            picks = {kind: v for kind, v in picks.items() if v} or {"wikipedia": self.last_resort(f, readings)}
+            if len({clean(v) for v in picks.values() if v}) == 1:  # otherwise the lists contradict each other
                 kind, value = next(iter(picks.items()))
                 c |= {"status": "supported", "value": value, "evidence": {"kind": kind}}
 
 
-def alike(a: str, b: str) -> bool:
+def alike(a: str, b: str, least: int = ALIKE) -> bool:
     a, b = clean(a), clean(b)
     # "Wien 11", "Wien II" and "Wr. Neustadt" say more than "Wien" and "Neustadt": not a misread letter.
     if len(a.split()) != len(b.split()) or NUMBER.findall(a) != NUMBER.findall(b):
         return False
-    return min(len(a), len(b)) > 3 and abs(len(a) - len(b)) < 4 and fuzz.ratio(a, b) >= ALIKE
+    return min(len(a), len(b)) > 3 and abs(len(a) - len(b)) < 4 and fuzz.ratio(a, b) >= least

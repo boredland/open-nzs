@@ -10,7 +10,7 @@ what happens to a card, in this order:
        surname:                 the neighbours on the film (cards are filed by name) and address and phone books of 1930-1955; if these two disagree, it stays open
        member number:           the usual numbers for the admission date
        gau:                     the list of all Gaue 1925-1945, with their short forms
-       birthplace, residence:   two place directories of 1938 and 1939
+       birthplace, residence:   two place directories of 1938 and 1939, then the places in German Wikipedia
        local group (ortsgr):    the same directories, how common the name is in that Gau, and printed lists for Austria (1942) and the Sudetenland (1939)
   5. read again: if surname, first name, birth date or member number is still open, up to four readers in all.
   6. a person decides what is left. Then the whole reel is checked once more, and finished cards are published every night.
