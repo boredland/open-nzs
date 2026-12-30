@@ -2,7 +2,8 @@
 
 Usage: python tools/address_book_gpu.py data/address_books data/address-books-branch --model german_print.mlmodel
 
-Reads books that have no text yet, then books that Tesseract read, those nearest 1938 first. The processor
+Reads books that have no text yet, then books that Tesseract read, those nearest 1938 first, at last books
+marked "again": true in index.jsonl, whose text from the library is poor. The processor
 only finds columns and lines (address_book_layout.py); the card reads the lines. Pages that the
 card is unsure about keep Tesseract's text. A stopped run loses at most the book it was reading.
 Pauses while the card is too hot. Needs `kraken`, `pypdfium2`, `opencv-python-headless` and Tesseract.
@@ -139,6 +140,11 @@ def read_book(path: Path, card, pool, workers: int) -> list[tuple[str, float]]:
     return out
 
 
+def unread(row: dict | None, book: dict) -> bool:
+    """No text yet, or only Tesseract's. "again" in the list also asks for books with a poor text from the library."""
+    return not row or row["text"].startswith("tesseract") or bool(book.get("again")) and row["text"].startswith("from the library")
+
+
 def choose(books_file: dict, known: dict, last: int, private: bool) -> list[tuple[str, str, str, str]]:
     """(scan, text file, title, year) of the books to read, in order."""
     out = []
@@ -149,9 +155,9 @@ def choose(books_file: dict, known: dict, last: int, private: bool) -> list[tupl
         if (not name.endswith(".pdf") or name.startswith(books.LEFT_OUT) or not year or int(year[0]) > last
                 or b.get("private", False) != private):
             continue
-        if target not in known or known[target]["text"].startswith("tesseract"):
-            out.append((target in known, abs(int(year[0]) - 1938), name, target, title, year[0]))
-    return [x[2:] for x in sorted(out)]
+        if unread(known.get(target), b):
+            out.append((bool(b.get("again")), target in known, abs(int(year[0]) - 1938), name, target, title, year[0]))
+    return [x[3:] for x in sorted(out)]
 
 
 def main():
@@ -184,7 +190,7 @@ def main():
                 continue  # another card is reading it
             try:
                 known = books.load_index(index)
-                if target in known and not known[target]["text"].startswith("tesseract"):
+                if not unread(known.get(target), listed[name]):
                     continue
                 if target not in known and books.has_text(pypdfium2.PdfDocument(path)):
                     continue  # address_book_text.py takes the text that is there
@@ -192,6 +198,7 @@ def main():
                 read = read_book(path, card, pool, a.workers)
                 unsure = [n for n, (_, score) in enumerate(read) if score < UNSURE]
                 before = old_pages(a.out / target) if target in known else {}
+                source = "from the library" if before and known[target]["text"].startswith("from the library") else "tesseract"
                 if not before:
                     again = pool.map(books.read_page, [(path, n, False) for n in unsure])
                     before = {n + 1: books.tidy(t) for n, (_, t) in zip(unsure, again)}
@@ -210,7 +217,7 @@ def main():
             (a.out / target).parent.mkdir(parents=True, exist_ok=True)
             books.write(a.out / target, text + "\n")
             books.save_index(index, {"file": target, "title": title, "year": year, "characters": len(text),
-                                     "text": f"kraken by page: {len(pages) - len(kept)} german_print, {len(kept)} tesseract",
+                                     "text": f"kraken by page: {len(pages) - len(kept)} german_print, {len(kept)} {source}",
                                      "note": "", "source": listed[name]["url"]})
             took = time.time() - start
             print(f"{time.strftime('%F %H:%M')} {target}: {len(pages)} pages, {len(kept)} kept, {len(text):,} characters, "
