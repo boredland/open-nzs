@@ -144,9 +144,11 @@ class Listed:
         self.names: dict[str, set[str]] = {}
         for line in path.read_text().splitlines():
             group, kreis, area = line.split("\t")
-            # Cards often name only the town, or leave out what tells it from others: "Graz", "Rohr" for "Rohr im Gebirge".
+            # Cards often name only the town, or leave out what tells it from others: "Graz", "Rohr" for "Rohr im Gebirge",
+            # "Niemes" for "Niemes I".
             town = re.sub(r"-(Stadt|Land)$", "", kreis)
-            for name in (clean(group), clean(town), clean(area)):
+            whole = re.sub(r" [ivx]+( .*)?$", "", clean(group))
+            for name in (clean(group), whole, clean(town), clean(area)):
                 self.names.setdefault(area, set()).update(n for n in (name, without_suffix(name)) if len(n) > 3)
 
     def choose(self, readings: list[str | None], area: str | None) -> str | None:
