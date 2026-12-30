@@ -104,19 +104,19 @@ def read_gold(args) -> None:
 
 
 def open_places(args):
-    if (args.groups or args.listed) and not args.places:
-        raise SystemExit("--groups and --listed need --places")
+    if (args.groups or args.listed or args.wiki) and not args.places:
+        raise SystemExit("--groups, --listed and --wiki need --places")
     if not args.places:
         return None
     from .places import Places  # needs the `books` extra
 
-    return Places(args.places, args.groups, args.listed)
+    return Places(args.places, args.groups, args.listed, args.wiki)
 
 
 def open_books(args):
     if not args.books:
-        if args.places or args.groups or args.listed or args.files:
-            raise SystemExit("--places, --groups, --listed and --files need --books")
+        if args.places or args.groups or args.listed or args.wiki or args.files:
+            raise SystemExit("--places, --groups, --listed, --wiki and --files need --books")
         return None
     from .books import Books
     from .files import Files
@@ -140,6 +140,12 @@ def build_groups(args) -> None:
     from .places import build_groups
 
     print(", ".join(f"{n} {name}" for name, n in build_groups(args.columns, args.out, args.without).items()))
+
+
+def build_wiki(args) -> None:
+    from .places import build_wiki
+
+    print(", ".join(f"{n} {name}" for name, n in build_wiki(args.dumps, args.out).items()))
 
 
 def build_books(args) -> None:
@@ -333,6 +339,10 @@ def main() -> None:
     k.add_argument("--without", metavar="REEL", help="leave this reel out, to measure on it")
     k.add_argument("--out", type=Path, required=True)
     k.set_defaults(run=build_groups)
+    k = sub.add_parser("wiki-places", help="take the places out of three tables of German Wikipedia, into a file for --wiki")
+    k.add_argument("--dumps", type=Path, required=True, help="folder with dewiki-latest-{geo_tags,page,redirect}.sql.gz from dumps.wikimedia.org")
+    k.add_argument("--out", type=Path, required=True)
+    k.set_defaults(run=build_wiki)
     k = sub.add_parser("files", help="turn fetched finding aid entries into a file for --files")
     k.add_argument("--entries", type=Path, required=True, help="folder made by tools/fetch_denazification.py")
     k.add_argument("--out", type=Path, required=True)
@@ -377,6 +387,7 @@ def main() -> None:
     k.add_argument("--places", type=Path, help="list of places made by `kartei places`, to decide between readings")
     k.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
     k.add_argument("--listed", type=Path, help="printed Ortsgruppen, a line each: name, Kreis and Gau with tabs between; needs --places")
+    k.add_argument("--wiki", type=Path, help="places made by `kartei wiki-places`, asked last; needs --places")
     k.add_argument("--files", type=Path, help="denazification files made by `kartei files`, to link to")
     k.set_defaults(run=run_backup)
     k = sub.add_parser("restore", help="fill an empty coordinator from a backup (project owner only)")
@@ -398,6 +409,7 @@ def main() -> None:
         x.add_argument("--places", type=Path, help="list of places made by `kartei places`; needs --books")
         x.add_argument("--groups", type=Path, help="list of Ortsgruppen made by `kartei groups`; needs --places")
         x.add_argument("--listed", type=Path, help="printed Ortsgruppen, a line each: name, Kreis and Gau with tabs between; needs --places")
+        x.add_argument("--wiki", type=Path, help="places made by `kartei wiki-places`, asked last; needs --places")
         x.add_argument("--files", type=Path, help="denazification files made by `kartei files`; needs --books")
     for x in (s, g, b, c, j):
         x.add_argument("--folder", type=Path, default=Path("gold"))
