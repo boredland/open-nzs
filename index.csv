@@ -270,7 +270,7 @@ digital.slub-dresden.de/id359480586-19300000.txt,Leipzig/Adressbuch 1930,1930,27
 digital.slub-dresden.de/id359480586-19310000.txt,Leipzig/Adressbuch 1931,1931,27176754,"kraken by page: 2257 german_print, 31 tesseract",,https://digital.slub-dresden.de/id359480586-19310000
 digital.slub-dresden.de/id359480586-19330000.txt,Leipzig/Adressbuch 1933,1933,25438936,"kraken by page: 2070 german_print, 22 tesseract",,https://digital.slub-dresden.de/id359480586-19330000
 digital.slub-dresden.de/id359480586-19340000.txt,Leipzig/Adressbuch 1934,1934,24676908,"kraken by page: 1996 german_print, 16 tesseract",,https://digital.slub-dresden.de/id359480586-19340000
-digital.slub-dresden.de/id359480586-19350000.txt,Leipzig/Adressbuch 1935,1935,15840704,"tesseract by page: 1996 Fraktur, 44 roman",,https://digital.slub-dresden.de/id359480586-19350000
+digital.slub-dresden.de/id359480586-19350000.txt,Leipzig/Adressbuch 1935,1935,24642617,"kraken by page: 2022 german_print, 18 tesseract",,https://digital.slub-dresden.de/id359480586-19350000
 digital.slub-dresden.de/id359480586-19360000.txt,Leipzig/Adressbuch 1936,1936,24901223,"kraken by page: 2063 german_print, 19 tesseract",,https://digital.slub-dresden.de/id359480586-19360000
 digital.slub-dresden.de/id359480586-19370000.txt,Leipzig/Adressbuch 1937,1937,24376491,"kraken by page: 2101 german_print, 17 tesseract",,https://digital.slub-dresden.de/id359480586-19370000
 digital.slub-dresden.de/id36760745X-19310000.txt,Mittweida/Adressbuch 1931-32,1931,1177576,"kraken by page: 312 german_print, 27 tesseract",,https://digital.slub-dresden.de/id36760745X-19310000
@@ -637,13 +637,16 @@ von-hand/Bottrop_1938.txt,Bottrop/Adressbuch 1938,1938,2956804,"kraken by page: 
 von-hand/Braunschweig_1938.txt,Braunschweig/Adressbuch 1938,1938,8404798,"kraken by page: 891 german_print, 23 tesseract",,http://www.digibib.tu-bs.de/?docid=00063435
 von-hand/Bremen_1937.txt,Bremen/Adressbuch 1937,1937,2313396,"kraken by page: 206 german_print, 4 tesseract",,http://brema.suub.uni-bremen.de/content/structure/998085
 von-hand/Bremen_1938.txt,Bremen/Adressbuch 1938,1938,5962056,"kraken by page: 490 german_print, 14 tesseract",,http://brema.suub.uni-bremen.de/content/structure/998088
+von-hand/Bremen_1939.txt,Bremen/Adressbuch 1939,1939,8939513,"kraken by page: 791 german_print, 7 tesseract",,http://brema.suub.uni-bremen.de/content/structure/998091
 von-hand/Bromberg_1936-37.txt,Bromberg/Adressbuch 1936-37,1936,3200898,from the library,,http://kpbc.umk.pl/dlibra/docmetadata?id=13840
 von-hand/Celle_1933.txt,Celle (Stadt und Land)/Adressbuch 1933,1933,1384783,"kraken by page: 493 german_print, 8 tesseract",,https://www.digibib.genealogy.net/viewer/image/130295086D_1933
 von-hand/Dessau_1936.txt,Dessau/Adressbuch 1936,1936,3287342,"kraken by page: 782 german_print, 16 tesseract",,https://www.digibib.genealogy.net/viewer/image/855622954_1936
 von-hand/Detmold_1932.txt,Detmold/Adressbuch 1932,1932,899763,"kraken by page: 343 german_print, 12 tesseract",,https://nbn-resolving.org/urn:nbn:de:hbz:51:1-4148
 von-hand/Detmold_1938.txt,Detmold/Adressbuch 1938,1938,1553866,"kraken by page: 600 german_print, 14 tesseract",,https://nbn-resolving.org/urn:nbn:de:hbz:51:1-4116
 von-hand/Dorsten_1936.txt,Dorsten/Adressbuch 1936,1936,756295,"kraken by page: 233 german_print, 6 tesseract",,https://www.digibib.genealogy.net/viewer/image/00000173CGD_1936
+von-hand/Dortmund_1937.txt,Dortmund/Adressbuch 1937,1937,14773128,"kraken by page: 1157 german_print, 10 tesseract",,https://www.digibib.genealogy.net/viewer/image/130293830D_1937
 von-hand/Dortmund_1938.txt,Dortmund/Adressbuch 1938,1938,13890117,"kraken by page: 1159 german_print, 19 tesseract",,https://www.digibib.genealogy.net/viewer/image/130293830D_1938
+von-hand/Dortmund_1939.txt,Dortmund/Adressbuch 1939,1939,14832709,"kraken by page: 1165 german_print, 16 tesseract",,https://www.digibib.genealogy.net/viewer/image/130293830D_1939
 von-hand/Dueren_1936-37.txt,Düren (Stadt und Land)/Adressbuch 1936-37,1936,1665063,"kraken by page: 383 german_print, 31 tesseract",,https://digital.deutsches-museum.de/de/digital-catalogue/library-object/781901
 von-hand/Duesseldorf_1934.txt,Düsseldorf/Adressbuch 1934,1934,15183882,"kraken by page: 1456 german_print, 15 tesseract",,https://www.digibib.genealogy.net/viewer/image/834073218D_1934
 von-hand/Duesseldorf_1941-42.txt,Düsseldorf/Adressbuch 1941-42,1941,16026827,"kraken by page: 1318 german_print, 21 tesseract",,https://www.digibib.genealogy.net/viewer/image/834073218D_1941
@@ -654,6 +657,7 @@ von-hand/Eilenburg_Telefonbuch_1939.txt,Eilenburg/Telefonbuch 1939,1939,39997,"k
 von-hand/Eisenach_1938-39.txt,Eisenach/Adressbuch 1938-39,1938,2012449,"kraken by page: 649 german_print, 31 tesseract",,https://digital.deutsches-museum.de/de/digital-catalogue/library-object/907857
 von-hand/Eisleben_1936-37.txt,Eisleben/Adressbuch 1936-37,1936,832548,"kraken by page: 246 german_print, 10 tesseract",,https://www.digibib.genealogy.net/viewer/image/856884367_1936
 von-hand/Erfurt_1938.txt,Erfurt/Adressbuch 1938,1938,7026700,"kraken by page: 655 german_print, 11 tesseract",,http://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00241167/ADR_Erfurt_167800213_1938_78_0000_001.tif
+von-hand/Erfurt_1939-40.txt,Erfurt/Adressbuch 1939-40,1939,6426902,"kraken by page: 672 german_print, 12 tesseract",,http://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00241163/ADR_Erfurt_167800213_1939_1940_79_0000_001.tif
 von-hand/Erlangen-Land_1939.txt,Erlangen-Land/Adressbuch 1939,1939,216222,"kraken by page: 53 german_print, 20 tesseract",,https://www.digibib.genealogy.net/viewer/image/857473344D_1939
 von-hand/Erlangen_1938.txt,Erlangen/Adressbuch 1938,1938,1497049,"kraken by page: 543 german_print, 7 tesseract",,https://www.digibib.genealogy.net/viewer/image/857224956D_1938_1
 von-hand/Essen_1937-38.txt,Essen/Adressbuch 1937-38,1937,16347446,"kraken by page: 1169 german_print, 36 tesseract",,https://www.digibib.genealogy.net/viewer/image/857439804_1937/
@@ -662,6 +666,7 @@ von-hand/Flensburg_1938.txt,Flensburg/Adressbuch 1938,1938,2682101,"kraken by pa
 von-hand/Forst_1939.txt,Forst (Lausitz)/Adressbuch 1939,1939,1893616,"kraken by page: 338 german_print, 24 tesseract",,https://www.digibib.genealogy.net/viewer/image/858196611_1939
 von-hand/Frankfurt_Oder_1935-36.txt,Frankfurt (Oder)/Adressbuch 1935-36,1935,2872787,"kraken by page: 748 german_print, 10 tesseract",,https://www.digibib.genealogy.net/viewer/image/1049149742D_1935
 von-hand/Frankfurt_am_Main_1938.txt,Frankfurt am Main/Adressbuch 1938,1938,19777075,from the library,,https://nbn-resolving.org/urn:nbn:de:hebis:30:2-288390
+von-hand/Frankfurt_am_Main_1939.txt,Frankfurt am Main/Adressbuch 1939,1939,19006711,"kraken by page: 1464 german_print, 31 tesseract",,https://nbn-resolving.org/urn:nbn:de:hebis:30:2-288390
 von-hand/Fuerth_1931.txt,Fürth/Adressbuch 1931,1931,3138426,"kraken by page: 544 german_print, 17 tesseract",,https://www.digibib.genealogy.net/viewer/image/858181193D_1931
 von-hand/Fuessen_1937.txt,Füssen/Adressbuch 1937,1937,396495,"kraken by page: 140 german_print, 10 tesseract",,https://www.digibib.genealogy.net/viewer/image/858173743_1937
 von-hand/Fulda_1937.txt,Fulda/Adressbuch 1937,1937,1830659,"kraken by page: 521 german_print, 30 tesseract",,http://fuldig.hs-fulda.de/viewer/resolver?urn=urn:nbn:de:hebis:66:fuldig-238074
@@ -669,20 +674,36 @@ von-hand/Gardelegen_1938.txt,Gardelegen/Adressbuch 1938,1938,956047,"kraken by p
 von-hand/Gelsenkirchen_1939.txt,Gelsenkirchen/Adressbuch 1939,1939,7862483,"kraken by page: 1068 german_print, 15 tesseract",,https://www.digibib.genealogy.net/viewer/image/826102727_1939
 von-hand/Gera_1941-42.txt,Gera/Adressbuch 1941-42,1941,3101791,"kraken by page: 742 german_print, 22 tesseract",,https://zs.thulb.uni-jena.de/receive/jportal_jpvolume_00375463
 von-hand/Giessen_1937.txt,Gießen/Adressbuch 1937,1937,2944795,"kraken by page: 564 german_print, 16 tesseract",,https://www.digibib.genealogy.net/viewer/image/857815180D_1937
+von-hand/Giessen_1939.txt,Gießen/Adressbuch 1939,1939,3192451,"kraken by page: 617 german_print, 26 tesseract",,https://www.digibib.genealogy.net/viewer/image/857815814D_1939
 von-hand/Gladbeck_1937.txt,Gladbeck/Adressbuch 1937,1937,2647012,"kraken by page: 536 german_print, 14 tesseract",,https://www.digibib.genealogy.net/viewer/image/857826808_1937
 von-hand/Goslar_1938.txt,Goslar/Adressbuch 1938,1938,1237666,"kraken by page: 397 german_print, 21 tesseract",,https://www.digibib.genealogy.net/viewer/image/858970147D_1938
+von-hand/Gotha_1937-38.txt,Gotha (Thüringen)/Adressbuch 1937-38,1937,1791785,"kraken by page: 518 german_print, 9 tesseract",,https://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00265289/1937_1938_0001.tif
 von-hand/Gotha_1938-39.txt,Gotha (Thüringen)/Adressbuch 1938-39,1938,2016871,"kraken by page: 532 german_print, 11 tesseract",,https://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00265290/1938_1939_0001.tif
+von-hand/Gotha_1939-40.txt,Gotha (Thüringen)/Adressbuch 1939-40,1939,1923888,"kraken by page: 552 german_print, 11 tesseract",,https://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00265291/1939_1940_0001.tif
 von-hand/Graudenz_1933.txt,Graudenz/Adressbuch 1933,1933,480426,"kraken by page: 154 german_print, 16 tesseract",,http://kpbc.umk.pl/dlibra/docmetadata?id=52806
 von-hand/Graz_1938.txt,Graz/Adressbuch 1938,1938,4677696,"kraken by page: 928 german_print, 17 tesseract",,https://www.findbuch.at/adressbuch-graz-1938
 von-hand/Greifenberg_1936.txt,Greifenberg (Kreis Köslin)/Adressbuch 1936,1936,377474,"kraken by page: 134 german_print, 4 tesseract",,http://pommerndatenbank.de/data/book.html?a=ab_greifenberg_1936
 von-hand/Gruenstadt_1935.txt,Grünstadt/Adressbuch 1935,1935,604674,"kraken by page: 247 german_print, 11 tesseract",,https://www.digibib.genealogy.net/viewer/image/859499863D_1935
 von-hand/Hagen_1938.txt,Hagen (Westfalen)/Adressbuch 1938,1938,6068170,"kraken by page: 958 german_print, 22 tesseract",,https://www.digibib.genealogy.net/viewer/image/167818619D_1938
 von-hand/Halberstadt_1940.txt,Halberstadt/Adressbuch 1940,1940,1973139,"kraken by page: 544 german_print, 36 tesseract",,https://digital.deutsches-museum.de/de/digital-catalogue/library-object/907868
+von-hand/Halle_1937.txt,Halle (Saale)/Adressbuch 1937,1937,8635674,"kraken by page: 705 german_print, 24 tesseract",,https://nbn-resolving.org/urn:nbn:de:gbv:3:3-63661
 von-hand/Halle_1938.txt,Halle (Saale)/Adressbuch 1938,1938,8372476,"kraken by page: 706 german_print, 21 tesseract",,https://nbn-resolving.org/urn:nbn:de:gbv:3:3-63676
+von-hand/Halle_1939.txt,Halle (Saale)/Adressbuch 1939,1939,8789539,"kraken by page: 708 german_print, 25 tesseract",,https://nbn-resolving.org/urn:nbn:de:gbv:3:3-63701
 von-hand/Hamm_1938.txt,Hamm (Westf.)/Adressbuch 1938,1938,2508064,"kraken by page: 404 german_print, 13 tesseract",,https://www.digibib.genealogy.net/viewer/image/859742423_1938
 von-hand/Hanau_1934-35.txt,Hanau/Adressbuch 1934-35,1934,1258634,"kraken by page: 355 german_print, 9 tesseract",,https://www.digibib.genealogy.net/viewer/image/859684067D_1934
+von-hand/Heidelberg_1933.txt,Heidelberg/Adressbuch 1933,1933,2999200,"kraken by page: 621 german_print, 19 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25154
+von-hand/Heidelberg_1934.txt,Heidelberg/Adressbuch 1934,1934,3128770,"kraken by page: 647 german_print, 21 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25168
+von-hand/Heidelberg_1935.txt,Heidelberg/Adressbuch 1935,1935,3144015,"kraken by page: 660 german_print, 18 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25171
+von-hand/Heidelberg_1936.txt,Heidelberg/Adressbuch 1936,1936,3195997,"kraken by page: 667 german_print, 19 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25183
+von-hand/Heidelberg_1937.txt,Heidelberg/Adressbuch 1937,1937,3228536,"kraken by page: 680 german_print, 26 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25193
 von-hand/Heidelberg_1938.txt,Heidelberg/Adressbuch 1938,1938,3340284,"kraken by page: 443 german_print, 35 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25205
+von-hand/Heidelberg_1939.txt,Heidelberg/Adressbuch 1939,1939,3358902,"kraken by page: 460 german_print, 27 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25213
+von-hand/Heidelberg_1940.txt,Heidelberg/Adressbuch 1940,1940,3501665,"kraken by page: 473 german_print, 22 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25223
+von-hand/Heidelberg_1941.txt,Heidelberg/Adressbuch 1941,1941,3512662,"kraken by page: 469 german_print, 30 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25232
+von-hand/Heidelberg_1942.txt,Heidelberg/Adressbuch 1942,1942,3529931,"kraken by page: 476 german_print, 34 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25246
+von-hand/Heidelberg_1943.txt,Heidelberg/Adressbuch 1943,1943,3604596,"kraken by page: 499 german_print, 43 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:16-diglit-25252
 von-hand/Heilbronn_1938-39.txt,Heilbronn/Adressbuch 1938-39,1938,2778250,"kraken by page: 760 german_print, 11 tesseract",,http://archivsuche.heilbronn.de/plink/e-147977
+von-hand/Herford_1935-36.txt,Herford/Adressbuch 1935-36,1935,1656959,from the library,,https://www.digibib.genealogy.net/
 von-hand/Herford_1939.txt,Herford/Adressbuch 1939,1939,1909110,from the library,,https://www.digibib.genealogy.net/viewer/image/859729265D_1939
 von-hand/Hersfeld_1937.txt,Hersfeld/Adressbuch 1937,1937,945255,"kraken by page: 355 german_print, 13 tesseract",,https://www.digibib.genealogy.net/viewer/image/860573338D_1937
 von-hand/Herten_1938.txt,Herten/Adressbuch 1938,1938,929643,"kraken by page: 273 german_print, 9 tesseract",,https://www.digibib.genealogy.net/viewer/image/860575357_1938
@@ -690,13 +711,17 @@ von-hand/Hildburghausen_1938.txt,Hildburghausen/Adressbuch 1938,1938,430285,"kra
 von-hand/Honnef_1941.txt,Honnef/Adressbuch 1941,1941,394678,"kraken by page: 154 german_print, 5 tesseract",,https://nbn-resolving.org/urn:nbn:de:hbz:5:1-453008
 von-hand/Ilmenau_1938.txt,Ilmenau (Thüringen)/Adressbuch 1938,1938,909649,"kraken by page: 426 german_print, 10 tesseract",,http://zs.thulb.uni-jena.de/rsc/viewer/jportal_derivate_00261426/Fremdbestand_Adressbuch_Ilmenau_1938_0001.tif
 von-hand/Ingolstadt_1934-35.txt,Ingolstadt (Donau)/Adressbuch 1934-35,1934,1004920,"kraken by page: 214 german_print, 11 tesseract",,https://www.digibib.genealogy.net/viewer/image/860341070D_1934
+von-hand/Jena_1937.txt,Jena/Adressbuch 1937,1937,2164573,"kraken by page: 485 german_print, 21 tesseract",,http://zs.thulb.uni-jena.de/receive/jportal_jpvolume_00100455
 von-hand/Jena_1938.txt,Jena/Adressbuch 1938,1938,2859866,"kraken by page: 520 german_print, 14 tesseract",,http://zs.thulb.uni-jena.de/receive/jportal_jpvolume_00113107
+von-hand/Jena_1939.txt,Jena/Adressbuch 1939,1939,2104571,"kraken by page: 469 german_print, 10 tesseract",,http://zs.thulb.uni-jena.de/receive/jportal_jpvolume_00108356
 von-hand/Kaiserslautern_1920-21.txt,Kaiserslautern/Adressbuch 1920-21,1920,1593847,"kraken by page: 598 german_print, 56 tesseract",,https://nbn-resolving.org/urn:nbn:de:0128-1-32960
 von-hand/Kaiserslautern_1936.txt,Kaiserslautern/Adressbuch 1936,1936,1930974,"kraken by page: 720 german_print, 28 tesseract",,http://www.dilibri.de/rlb/periodical/structure/979628
+von-hand/Karlsruhe_1922.txt,Karlsruhe/Adressbuch 1922,1922,5431769,"kraken by page: 1732 german_print, 77 tesseract",,https://nbn-resolving.org/urn:nbn:de:bsz:31-19136
 von-hand/Karlsruhe_1938.txt,Karlsruhe/Adressbuch 1938,1938,6455610,from the library,,https://nbn-resolving.org/urn:nbn:de:bsz:31-218817
 von-hand/Koblenz_1929-30.txt,Koblenz/Adressbuch 1929-30,1929,4009468,"kraken by page: 618 german_print, 24 tesseract",,http://www.dilibri.de/rlb/periodical/structure/142518
 von-hand/Koblenz_1937.txt,Koblenz/Adressbuch 1937,1937,3567227,"kraken by page: 554 german_print, 28 tesseract",,http://www.dilibri.de/rlb/periodical/structure/192397
 von-hand/Koeln-Landkreis_1939.txt,Köln-Landkreis/Adressbuch 1939,1939,1696992,"kraken by page: 190 german_print, 12 tesseract",,https://www.digibib.genealogy.net/viewer/image/00000045CGD_1939
+von-hand/Koeln_1937_Band_2.txt,Köln/Adressbuch 1937/2,1937,14256636,"kraken by page: 1337 german_print, 11 tesseract",,https://www.digibib.genealogy.net/viewer/image/862076331_1937_2
 von-hand/Koeln_1938_Band_1.txt,Köln/Adressbuch 1938/1,1938,14445656,"kraken by page: 1541 german_print, 23 tesseract",,https://www.digibib.genealogy.net/viewer/image/862076331_1938_1
 von-hand/Krefeld_1938.txt,Krefeld/Adressbuch 1938 | Krefeld-Uerdingen/Adressbuch 1938,1938,1503436,"kraken by page: 800 german_print, 24 tesseract",,https://wiki.genealogy.net/Datei:Krefeld-Uerdingen-AB-1938.djvu
 von-hand/Kreis_Arnsberg_1936-37.txt,Kreis Arnsberg/Adressbuch 1936-37,1936,1450954,"kraken by page: 406 german_print, 25 tesseract",,https://www.digibib.genealogy.net/viewer/image/846584689_1936
@@ -814,6 +839,7 @@ von-hand/Weinheim_1933.txt,Weinheim/Adressbuch 1933,1933,698132,"kraken by page:
 von-hand/Westerholt_1939.txt,Westerholt (Herten)/Adressbuch 1939,1939,229197,"kraken by page: 78 german_print, 8 tesseract",,https://www.digibib.genealogy.net/viewer/image/881235113_1939
 von-hand/Wien_1938_Band_1.txt,Wien/Adressbuch 1938,1938,27464687,"kraken by page: 1631 german_print, 13 tesseract",,http://www.digital.wienbibliothek.at/periodical/structure/21580
 von-hand/Wiesbaden_1938.txt,Wiesbaden/Adressbuch 1938,1938,5975419,from the library,,https://nbn-resolving.org/urn:nbn:de:hebis:43-709
+von-hand/Wiesbaden_und_Umgegend_1920.txt,Wiesbaden und Umgegend/Adressbuch 1920,1920,4346835,"kraken by page: 1028 german_print, 12 tesseract",,https://nbn-resolving.org/urn:nbn:de:hebis:43-889
 von-hand/Wilhelmshaven_1938-39.txt,Wilhelmshaven/Adressbuch 1938-39,1938,3225353,"kraken by page: 796 german_print, 11 tesseract",,https://www.digibib.genealogy.net/viewer/image/880372923D_1938
 von-hand/Wismar_1937.txt,Wismar/Adressbuch 1937,1937,1522573,"kraken by page: 404 german_print, 6 tesseract",,https://www.digibib.genealogy.net/viewer/image/88037795XD_1937
 von-hand/Witten_1936.txt,Witten/Adressbuch 1936,1936,2801890,"kraken by page: 687 german_print, 7 tesseract",,https://www.digibib.genealogy.net/viewer/image/167804316D_1936
