@@ -214,7 +214,7 @@ uv run --extra books kartei groups --columns ../data/kern-vanberg --out ../data/
 ```
 
 `--listed` adds printed Ortsgruppen, one a line: name, Kreis and Gau with tabs between
-([grounding.md](docs/grounding.md#printed-ortsgruppen)). Ours covers the seven Austrian Gaue.
+([grounding.md](docs/grounding.md#printed-ortsgruppen)). Ours covers the seven Austrian Gaue and the Sudetenland.
 
 ### Link to denazification files
 
@@ -284,6 +284,7 @@ What a match may and may not decide: `docs/address-books.md`.
 - **Müllers Großes Deutsches Ortsbuch:** 7th edition, 1938, [DigiBib](https://www.digibib.genealogy.net/viewer/image/130918628D_1938/1/) of CompGen.
 - **Official list of municipalities:** Amtliches Gemeindeverzeichnis für das Deutsche Reich, part I, 1939, Elbląg digital library, through the [Internet Archive](https://archive.org/details/dlibra.bibliotekaelblaska.pl.012434-1939.43657794).
 - **Ostmark yearbook 1942:** Carl Ueberreuter, Vienna 1941, [findbuch.at](https://www.findbuch.at/ostmark-jahrbuch-1942) of the National Fund of the Republic of Austria for Victims of National Socialism.
+- **Directory of Ortsgruppen of the Gau Sudetenland:** [December 1938](https://kramerius.kvkli.cz/view/uuid:0a45614d-93cb-4101-854a-3e3f04a85811) and [May 1939](https://kramerius.kvkli.cz/view/uuid:4f1f129b-072b-4d03-a4e4-27107ed01a73), research library in Liberec (Krajská vědecká knihovna v Liberci).
 - **List of all Gaue:** we put it together ourselves, without a single printed source, and tried it on the Gau entries of Kern & Vanberg: it recognises 95% of them.
 - **Usual member numbers:** worked out from the cards we have read.
 - **Files after 1945:** catalogue entries (CC0) from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/): state archives of Nordrhein-Westfalen, Baden-Württemberg, Schleswig-Holstein and Berlin, Brandenburgisches Landeshauptarchiv and Bundesarchiv.

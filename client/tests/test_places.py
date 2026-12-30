@@ -134,7 +134,7 @@ def test_both_lists_together(tmp_path):
 def test_printed_ortsgruppen(tmp_path):
     (tmp_path / "places.txt").write_text("gustrow\nsalitz\n")
     (tmp_path / "groups.tsv").write_text("saltz\tNiederdonau\t50\n")
-    (tmp_path / "listed.tsv").write_text("Saitz\tNikolsburg\tNiederdonau\nRohr im Gebirge\tWiener-Neustadt\tNiederdonau\nAm Ruckerlberg\tGraz-Stadt\tSteiermark\n")
+    (tmp_path / "listed.tsv").write_text("Saitz\tNikolsburg\tNiederdonau\nRohr im Gebirge\tWiener-Neustadt\tNiederdonau\nAm Ruckerlberg\tGraz-Stadt\tSteiermark\nNiemes I\tDeutsch-Gabel\tSudetenland\nAussig III Mitte\tAussig\tSudetenland\n")
 
     def field(area, *readings, status="disputed", groups=None):
         card = {"gau": {"status": "agreed", "value": area, "readings": {}},
@@ -145,6 +145,7 @@ def test_printed_ortsgruppen(tmp_path):
     assert field("Niederdonau", "Saitz", "Sailz", None) == ("supported", "Saitz")
     assert field("Niederdonau", "Rohr", "Rohn") == ("supported", "Rohr")
     assert field("Steiermark", "Graz", "Gras") == ("supported", "Graz")  # the town of a Kreis
+    assert field("Sudetenland", "Niemes", "Niemas") == ("supported", "Niemes")  # one of several there
     assert field("Steiermark", "Saitz", "Sailz")[0] == "disputed"  # another Gau
     assert field("Sachsen", "Saitz", "Sailz")[0] == "disputed"  # not in the list at all
     assert field("Niederdonau", "Saitz", "Salitz") == ("supported", "Saitz")  # though Salitz is a place elsewhere
