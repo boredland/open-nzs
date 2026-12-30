@@ -23,7 +23,7 @@ and 20 hand-checked images. Small samples: treat the numbers as a first impressi
 | **Same person in both card files** (MFKL and MFOK). Two separately written cards. | everything | Not measured. Needs matching reels to be read first. |
 | **List of places**, see [below](#list-of-places). | birthplace, residence, Ortsgruppe | In the judge. Picks the right one of two similar readings in about 9 of 10 cases. Not proof: many wrong readings are places too. |
 | **Common Ortsgruppen**, see [below](#common-ortsgruppen). | Ortsgruppe | In the judge. With the list of places it decides 160 instead of 98 disputed ones on the first complete reel. |
-| **Printed Ortsgruppen of Austria**, see [below](#printed-ortsgruppen). | Ortsgruppe | In the judge. Few cards so far, but right on all three it changed. |
+| **Printed Ortsgruppen** of Austria and the Sudetenland, see [below](#printed-ortsgruppen). | Ortsgruppe | In the judge. Decides few fields, but finds names that two readers misread alike. |
 | **Closed list of Gaue**, see [below](#list-of-gaue). | Gau | In the judge. Decides 206 of 537 disputed Gaue on the first complete reel. |
 | **Address books**, see [address-books.md](address-books.md). | surname, first name, street, occupation | GenWiki lists a book from 1925-45 for the town of 80 of 174 cards. Some have searchable text (Linz), others only scans. |
 
@@ -207,7 +207,14 @@ nothing to choose from. The rule was chosen on the same reel, so expect slightly
 
 The *Ostmark-Jahrbuch* 1942 prints the Ortsgruppen of the seven Austrian Gaue. Its recognised text gave 2,634 names with
 Kreis and Gau. In 87 of 93 Kreise their number is exactly the printed one. 49 misread names were corrected, mostly by
-comparing them with the other lists; a few errors may remain. The list stays on the project's computer (`--listed`).
+comparing them with the other lists; a few errors may remain.
+
+The Gau Sudetenland printed its own directory. The [typewritten edition of May 1939](https://kramerius.kvkli.cz/view/uuid:4f1f129b-072b-4d03-a4e4-27107ed01a73) gave 1,666 names, as many as it
+says it has; 37 of 39 Kreise match its number exactly, two are off by one. The [edition of December 1938](https://kramerius.kvkli.cz/view/uuid:0a45614d-93cb-4101-854a-3e3f04a85811) helped to
+find misread names. About 100 were corrected, and six other spellings were added.
+
+Both lists stay on the project's computer (`--listed`). The town of a Kreis counts as well, and "Niemes I" also stands
+for "Niemes".
 
 - **Disputed:** if exactly one reading is in the list for the card's Gau and the others look like it, it becomes
   `supported`. This outweighs the list of places, which only says that a place of that name exists somewhere. If the
@@ -220,6 +227,14 @@ comparing them with the other lists; a few errors may remain. The list stays on 
 Measured on 29 December 2026 on the 212 cards from Austria on reel A3340-MFOK-G0025: two disputed fields decided, one
 agreed value made doubtful, nothing else changed. The images of all three show "Saitz", as the list says; two readers had
 agreed on "Salitz". Three cards are too few for an error rate.
+
+Measured on 30 December 2026 on the 552 cards from the Sudetenland on the same reel, looking at the images of all changed cards:
+
+- Four disputed fields decided, all right ("Görkau", not "Gürkau").
+- Six agreed values made doubtful. In five both readers were wrong ("Bürn" for Bärn, "Rodenstadt" for Bodenstadt),
+  the sixth ("Stemberg" for Sternberg) probably is as well.
+- A seventh was a false alarm: the card does say "Aussig-Kleischel", the list "Kleische". That spelling was then added,
+  so the same rule will be wrong now and then on other cards.
 
 ## List of Gaue
 

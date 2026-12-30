@@ -7,7 +7,7 @@ readings that look alike, if only one of them is a place. It never supplies a va
 from a machine reading of all cards, with its errors, so being in it proves nothing: only being far more
 common than the other reading does.
 
-`Listed` holds the Ortsgruppen printed in party yearbooks, so far those of the seven Austrian Gaue. Cards also name
+`Listed` holds the Ortsgruppen printed in party directories, so far those of the Austrian Gaue and the Sudetenland. Cards also name
 groups that are not in it, so a missing name says nothing: only a similar reading that is in it does.
 """
 
