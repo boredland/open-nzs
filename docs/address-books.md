@@ -45,6 +45,10 @@ same time, also slow ones: each book is locked by the program that reads it. The
 The Brandenburg library marks its books "in copyright". Their text stays on this computer:
 `tools/address_book_text.py data/address_books data/address_book_text_private --private`.
 
+The address book of Nürnberg 1938 comes from FamilySearch. Its [terms of use](https://www.familysearch.org/en/legal/terms)
+do not allow putting its content on other sites without permission. So we decided not to publish the text and use it
+only on this computer, in the same folder.
+
 **Left alone** (checked in December 2026):
 
 - *Bot check:* DigiBib, Wien (Lehmann), Frankfurt, Hamburg, Bremen, Bonn and Aachen, Mannheim, Karlsruhe,
