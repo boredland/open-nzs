@@ -124,6 +124,8 @@ def same_surname(a: str, b: str) -> bool:
 class Files:
     def __init__(self, path: Path):
         self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
+        # an index made before lists.py has no signatures and addresses
+        self.more = "ref, url" if any(c[1] == "ref" for c in self.db.execute("PRAGMA table_info(files)")) else "NULL, NULL"
 
     def find(self, fields: dict) -> list[dict]:
         """Files of the person on a card: full birth date, surname and a first name must be settled and fit."""
@@ -134,7 +136,7 @@ class Files:
         date = parse_date(settled("geb_datum"), birth=True) if settled("geb_datum") else None
         if not date or None in date:
             return []
-        rows = self.db.execute("SELECT surname, first, id, archive, scan, people, ref, url FROM files WHERE born = ? ORDER BY archive = 'rkk', scan DESC, id",
+        rows = self.db.execute(f"SELECT surname, first, id, archive, scan, people, {self.more} FROM files WHERE born = ? ORDER BY archive = 'rkk', scan DESC, id",
                                ("-".join(f"{x:02d}" for x in date),))
         # files of the Deutsche Digitale Bibliothek have an id there, others a signature and mostly an address
         found = {i: ({"ref": ref} | ({"url": url} if url else {}) if ref else {"id": i}) | {"archive": archive, "scan": bool(scan), "several": people > 1}

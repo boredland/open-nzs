@@ -146,6 +146,13 @@ def test_lists_of_other_archives(more):
     assert emil["url"].endswith("=v2") and "id" not in emil and emil["several"]
 
 
+def test_an_older_index_still_works(known, tmp_path):
+    db = sqlite3.connect(tmp_path / "f.sqlite")
+    db.executescript("ALTER TABLE files DROP COLUMN ref; ALTER TABLE files DROP COLUMN url")
+    db.close()
+    assert numbers(files.Files(tmp_path / "f.sqlite").find(card())) == [1, 5, 8, 11, 15]
+
+
 @pytest.mark.parametrize(("title", "fields", "full", "who"), [
     ("Name, Vorname, Titel: Beck, Johann von der Geburtsdatum: 30.05.1880...", {"Geburtsdatum": "1880", "Personenname": "Beck, Johann"}, None, [("Beck", "Johann von der", "30.05.1880")]),
     ("Name, Vorname, Titel: Lang, Ida (geb. Kurz) Geburtsdatum:...", {}, "Titel Titel Name, Vorname, Titel: Lang, Ida (geb. Kurz) Geburtsdatum: 1.2.1900 Wohnort", [("Lang", "Ida", "1.2.1900")]),
