@@ -14,6 +14,9 @@ FIELDS = (
     "nsdap_mitgl_nr", "nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr",
     "wohnort", "strasse", "hausnummer", "ortsgr", "gau",
 )
+# What happened to the membership later. Few cards say anything here, and it is written freely, so these
+# never hold up a card. Readings made before prompt read-3 were not asked for them.
+NOTES = ("austritt", "wiedereintritt", "wehrmacht", "gestorben")
 # Some people were given a new number; the struck-out one goes into nsdap_mitgl_nr_alt.
 NUMBERS = ("nsdap_mitgl_nr", "nsdap_mitgl_nr_alt")
 # The fields that identify a person; accuracy is judged on these.
@@ -65,8 +68,46 @@ def parse_date(raw: str, birth: bool = False) -> tuple[int, int | None, int | No
     return year, month, day
 
 
+MONTH = (r"\b(?:jan(?:uar)?|febr?(?:uar)?|märz?|mrz|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember|b?r)?|okt(?:ober|b?r)?"
+         r"|nov(?:ember|b?r)?|dez(?:ember|b?r)?)(?![a-zäöüß])")
+# "IX. 33", but not the "v." of "v. 28.11.36": a single i or v is a month only after a day.
+ROMAN_MONTH = r"\b(?:x?i{2,3}|xi|i[vx]|vi{1,3}|x|(?<=\d\.)[iv]|(?<=\d\. )[iv])\b(?=[\s./]*\d{2})"
+ODD_MONTH = r"\b(?:jan|feb|mär|mar|mrz|apr|mai|jun|jul|aug|sep|okt|nov|dez|dec)[a-zäöüß]*[\s.]*(?=\d{2})"
+# Notes with the same date can still say opposite things.
+KINDS = {
+    "austritt": (("expelled", r"aus(?:ge)?schl"), ("dropped", r"gestr"), ("deleted", r"gel[oö]sch"),
+                 ("void", r"ung[uü]ltig|aufgehoben|zur[uü]ckgen")),
+    "wiedereintritt": (("asked", r"beantr|antrag|gesuch"), ("granted", r"genehm|bewill"), ("refused", r"abgel|abgew|verweig")),
+    "wehrmacht": (("left", r"\babg|ruht|einber|eingez|einger|\bzur (?:w|r)"),
+                  ("back", r"\bzug|zur[uü]ck|r[uü]ckk|entl|\bvon (?:der )?(?:w|r)")),
+    "gestorben": (),
+}
+
+
+def note_key(field: str, raw: str) -> str | None:
+    """Notes are the same if they name the same dates and numbers and the same kind of leaving.
+
+    Readers rarely agree on every abbreviation around them ("u. A.", "lt. RL")."""
+    s = raw.lower()
+    found = re.findall(f"{MONTH}|{ROMAN_MONTH}|\\d+", s)
+    numbers = [str(ROMAN.get(t) or MONTHS[t[:3]]) if t.isalpha() else t.lstrip("0") for t in found]
+    numbers = [n[2:] if len(n) == 4 and n.startswith("19") else n for n in numbers if n]
+    kinds = [k for k, words in (("struck", r"struck out"), *KINDS[field]) if re.search(words, s)]
+    if re.search(ODD_MONTH, re.sub(MONTH, "", s)):  # perhaps a month in an unknown spelling: nothing may be left out
+        numbers = [re.sub(r"[^a-z0-9äöüß]+", "", s)]
+    if not numbers:
+        if field == "gestorben":
+            return " ".join([*kinds, "dead"])  # often only a sign
+        if "[unclear]" in s:
+            return None
+        numbers = [re.sub(r"[^a-z0-9äöüß]+", "", s)]
+    return " ".join([*kinds, *numbers]).strip() or None
+
+
 def normalise(field: str, raw: str | None) -> str | None:
     """Canonical form used only for comparing readings, never for publication."""
+    if field in NOTES and raw and raw.strip().lower() not in ("", "[unclear]"):
+        return note_key(field, raw.strip().translate(LOOKALIKES))
     if raw is None or not raw.strip() or "[unclear]" in raw.lower():
         return None
     raw = raw.translate(LOOKALIKES)
@@ -158,7 +199,8 @@ def decide(field: str, readings: list[Reading]) -> tuple[str, str | None]:
 
     ok = [rs for rs in groups.values() if supported(rs)]
     if len(ok) == 1:
-        return "agreed", ok[0][0].card[field].strip().translate(LOOKALIKES)
+        best = min(ok[0], key=lambda r: "[unclear]" in r.card[field].lower())  # notes may agree in spite of a gap
+        return "agreed", best.card[field].strip().translate(LOOKALIKES)
     if len(readings) == 1:
         return "single", readings[0].card[field].strip().translate(LOOKALIKES)
     return "disputed", None

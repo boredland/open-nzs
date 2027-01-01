@@ -206,7 +206,7 @@ def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int,
             backend = backend if kind in ("claude", "opencode") else None  # network clients are closed after use
         answer: dict = {}
         for (gid, n), r in results.items():
-            answer.setdefault(gid, {})[n] = {"cards": r["cards"]} if "cards" in r else {"error": r["error"]}
+            answer.setdefault(gid, {})[n] = {"cards": r["cards"], "notes": True} if "cards" in r else {"error": r["error"]}
         failed = sum("cards" not in r for r in results.values())
         if limit() and failed == len(results):
             raise SystemExit(f"stopped before reading anything: {limit()}")
@@ -259,6 +259,6 @@ def submit_folder(api: Api, folder: Path) -> None:
         for f in item["frames"]:
             answer = answers[f"{item['id']}-{f['frame']}.png"]
             cards = reader.parse(json.dumps(answer))
-            results.setdefault(item["id"], {})[f["frame"]] = {"cards": cards}
+            results.setdefault(item["id"], {})[f["frame"]] = {"cards": cards, "notes": True}
     api(f"/api/lease/{lease['lease']}/submit", {"client": CLIENT, "prompt": "self", "results": results})
     print("handed in, thank you")

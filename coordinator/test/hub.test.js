@@ -33,8 +33,8 @@ const SCAN = "/A3340-MFOK/A3340-MFOK-H0030%60/A3340-MFOK-H0030%60.pdf";
 const PDF = Buffer.from(Uint8Array.from({ length: 150_000 }, (_, i) => (i * 7 + (i >> 8)) % 256));
 const CROP = [0.1, 0.1, 0.9, 0.9];
 const prepBody = (kinds) => ({ pages: kinds.length, bytes: 1, sha256: "a".repeat(64), frames: kinds.map((k) => k === "front" ? [k, CROP, 0.02] : k === "hand" ? ["front", CROP, 0.98] : [k, CROP]) });
-const readBody = (items, cards = [{ nachname: "Zwarg", evil: "x" }]) => ({
-	results: Object.fromEntries(items.map((i) => [i.id, Object.fromEntries(i.frames.map((f) => [f.frame, { cards }]))])),
+const readBody = (items, cards = [{ nachname: "Zwarg", evil: "x" }], more = {}) => ({
+	results: Object.fromEntries(items.map((i) => [i.id, Object.fromEntries(i.frames.map((f) => [f.frame, { cards, ...more }]))])),
 });
 /** Add a reel and turn it into read groups. */
 async function prepare(reel, fronts, who) {
@@ -149,7 +149,7 @@ test("reading: independence, hidden tests, agreement", async () => {
 	delete partial.results[la.items[0].id];
 	assert.equal((await call(`/api/lease/${la.lease}/submit`, { token: a, body: partial })).status, 400);
 	assert.equal((await call(`/api/lease/${la.lease}/submit`, { token: b, body: readBody(la.items) })).status, 404); // not theirs
-	assert.equal((await call(`/api/lease/${la.lease}/submit`, { token: a, body: readBody(la.items) })).status, 200);
+	assert.equal((await call(`/api/lease/${la.lease}/submit`, { token: a, body: readBody(la.items, [{ nachname: "Zwarg", evil: "x", austritt: "1.5.35" }], { notes: true }) })).status, 200);
 	assert.equal((await call(`/api/lease/${la.lease}/submit`, { token: a, body: readBody(la.items) })).status, 409); // no replay
 	assert.equal((await lease(a, { kind: "read", model: "gemma" })).status, 404); // same person, other model
 	await call(`/api/lease/${lb.lease}/submit`, { token: b, body: readBody(lb.items) });
@@ -157,6 +157,9 @@ test("reading: independence, hidden tests, agreement", async () => {
 	const stored = (await admin(`submission/${la.lease}`)).json;
 	assert.equal(stored.work.filter((w) => w.task === null).length, 1);
 	assert.equal(JSON.stringify(stored.data).includes("evil"), false);
+	const kept = Object.values(stored.data.results[la.items[0].id])[0];
+	assert.deepEqual(kept, { cards: [{ nachname: "Zwarg", austritt: "1.5.35" }], notes: true }); // the judge sees who was asked for notes
+	assert.equal("notes" in Object.values((await admin(`submission/${lb.lease}`)).json.data.results[lb.items[0].id])[0], false);
 	assert.equal((await admin("ready")).json.length, 0); // nothing counts before the verdict
 	for (const l of [la, lb]) assert.equal((await admin(`verdict/${l.lease}`, { accept: true, gold_right: 3, gold_total: 4 })).status, 200);
 

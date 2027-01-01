@@ -39,12 +39,31 @@ def test_test_cards_are_scored_and_errors_reopened(tmp_path):
     assert judge.check_read(work, data, store) == {"redo": ["t1"], "gold_right": 3, "gold_total": 4}
 
 
+def test_notes_never_hold_up_a_card_and_only_count_if_asked():
+    def asked(card, notes=True):
+        return {"200": {"cards": [card], **({"notes": True} if notes else {})}}
+
+    left = A | {"austritt": "Gestr. lt Schles Nov. 31 u. A.", "wehrmacht": "W. M. 4.34"}
+    out = judge.compare([200], [("u1", "qwen", asked(left)), ("u2", "google", asked(A | {"austritt": "gestr. lt. Schles. Nov. 1931 u. h."}))])[200]
+    assert out["agreed"]
+    card = out["cards"][0]
+    assert card["austritt"]["status"] == "agreed" and card["austritt"]["value"] == "Gestr. lt Schles Nov. 31 u. A."
+    assert card["wehrmacht"]["status"] == "disputed" and card["gestorben"]["status"] == "empty"
+    # A reader with the older instructions says nothing about notes
+    out = judge.compare([200], [("u1", "qwen", asked(left)), ("u2", "google", asked(A, False))])[200]["cards"][0]
+    assert out["austritt"]["status"] == "single" and "gestorben" not in out
+    assert "austritt" not in judge.compare([200], [("u1", "qwen", rows(A)), ("u2", "google", rows(A))])[200]["cards"][0]
+
+
 def test_two_models_of_the_owner_count_but_are_marked():
     name = lambda out: out[200]["cards"][0]["nachname"]
     out = judge.compare([200], [("o+anthropic", "anthropic", rows(A)), ("o+qwen", "qwen", rows(A))])
     assert out[200]["agreed"] and name(out)["status"] == "agreed" and name(out)["one_person"]
     assert set(name(out)["readings"]) == {"o+anthropic", "o+qwen"} and out[200]["cards"][0]["nsdap_mitgl_nr"]["one_person"]
     assert not judge.compare([200], [("o", "anthropic", rows(A)), ("o", "qwen", rows(A))])[200]["agreed"]  # anybody else
+    left = {"200": {"cards": [A | {"austritt": "31.8.28"}], "notes": True}}  # the same for notes
+    out = judge.compare([200], [("o+anthropic", "anthropic", left), ("o+qwen", "qwen", left)])[200]["cards"][0]["austritt"]
+    assert out["status"] == "agreed" and out["one_person"]
     out = judge.compare([200], [("o+anthropic", "anthropic", rows(A)), ("o+qwen", "qwen", rows(A)), ("u", "glm", rows(A))])
     assert "one_person" not in name(out)  # another person confirms it
     young = A | {"geb_datum": "14.4.32"}  # implausible values need three people

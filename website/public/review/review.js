@@ -5,7 +5,7 @@ const lang = wanted.startsWith("de") ? "de" : "en";
 const T = {
 	en: {
 		title: "Read cards", names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", nsdap_mitgl_nr: "Member number",
-			geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr_alt: "Older member number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Date of joining", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)" },
+			geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr_alt: "Older member number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Date of joining", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)", austritt: "Left, expelled or struck off", wiedereintritt: "Rejoined", wehrmacht: "Military service", gestorben: "Died" },
 		tips: { nachname: "If a name was struck out, the new one counts.", vorname: "Exactly as written, also abbreviations and titles.", geb_datum: "If it was corrected, the new date counts.", nsdap_mitgl_nr: "If a number was struck out, the new one counts.", other: "Exactly as written. If something was struck out, the new entry counts." },
 		place: ["Upper card", "Lower card", "Third card", "Fourth card"], film: (a, b) => `On the film this card lies between ${a} and ${b}.`,
 		hint: "Scroll to zoom, drag to move, double-click to reset", zin: "Zoom in", zout: "Zoom out", alt: "Scanned card",
@@ -17,7 +17,7 @@ const T = {
 	},
 	de: {
 		title: "Karten lesen", names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", nsdap_mitgl_nr: "Mitgliedsnummer",
-			geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr_alt: "Ältere Mitgliedsnummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eintrittsdatum", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau" },
+			geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr_alt: "Ältere Mitgliedsnummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eintrittsdatum", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau", austritt: "Austritt, Ausschluss oder Streichung", wiedereintritt: "Wiedereintritt", wehrmacht: "Militärdienst", gestorben: "Gestorben" },
 		tips: { nachname: "Ist ein Name durchgestrichen, zählt der neue.", vorname: "Genau wie geschrieben, auch Abkürzungen und Titel.", geb_datum: "Wurde es korrigiert, zählt das neue Datum.", nsdap_mitgl_nr: "Ist eine Nummer durchgestrichen, zählt die neue.", other: "Genau wie geschrieben. Ist etwas durchgestrichen, zählt der neue Eintrag." },
 		place: ["Obere Karte", "Untere Karte", "Dritte Karte", "Vierte Karte"], film: (a, b) => `Auf dem Film liegt diese Karte zwischen ${a} und ${b}.`,
 		hint: "Scrollen zum Zoomen, Ziehen zum Verschieben, Doppelklick setzt zurück", zin: "Vergrößern", zout: "Verkleinern", alt: "Gescannte Karte",

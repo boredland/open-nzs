@@ -15,7 +15,7 @@ from pathlib import Path
 import pypdfium2
 
 from . import gold, imaging, numbers, script
-from .fields import CORE, FIELDS, Reading, decide, normalise, one_person, parse_date
+from .fields import CORE, FIELDS, NOTES, Reading, decide, normalise, one_person, parse_date
 from .nara import HttpRangeFile, reel_url
 from .order import Film
 from .work import Api
@@ -109,6 +109,7 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
     for n in frames:
         # A later reader may have seen only some frames of the group.
         lists = [(u, fam, rows[str(n)]["cards"]) for u, fam, rows in readings if str(n) in rows]
+        asked = [bool(rows[str(n)].get("notes")) for _, _, rows in readings if str(n) in rows]
         longest = max((cards for _, _, cards in lists), key=len)
         aligned = [[Reading(u, fam, c) for c in (x[1] for x in gold.pair_cards(longest, cards))] if longest else []
                    for u, fam, cards in lists]
@@ -126,6 +127,13 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
                 if status != "empty":
                     card[f] = {"status": status, "value": value,
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
+                    if status == "agreed" and one_person(f, seen):
+                        card[f]["one_person"] = True
+            for f in NOTES:  # only from readers who were asked; without an entry nobody knows
+                seen = [a[k] for a, yes in zip(aligned, asked) if yes]
+                status, value = decide(f, seen)
+                if status != "empty" or len({r.family for r in seen}) > 1:
+                    card[f] = {"status": status, "value": value, "readings": {r.contributor: r.card.get(f) for r in seen}}
                     if status == "agreed" and one_person(f, seen):
                         card[f]["one_person"] = True
             if "nachname" in card and (books or film):

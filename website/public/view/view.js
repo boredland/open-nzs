@@ -7,7 +7,7 @@ const lang = (params.get("lang") ?? navigator.language).startsWith("de") ? "de" 
 const T = {
 	en: {
 		title: "Search the cards", read: "Read cards", other: "Deutsch", find: "Search", marks: "Bookmarks",
-		names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr: "Member number", nsdap_mitgl_nr_alt: "Older number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Joined", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)" },
+		names: { nachname: "Surname", vorname: "First name", geb_datum: "Birth date", geb_ort: "Birthplace", beruf_stand: "Occupation", nsdap_mitgl_nr: "Member number", nsdap_mitgl_nr_alt: "Older number", aufn_beantragt: "Admission applied for", aufn_eingetr: "Joined", wohnort: "Town", strasse: "Street", hausnummer: "House number", ortsgr: "Local group", gau: "Gau (region)", austritt: "Left, expelled or struck off", wiedereintritt: "Rejoined", wehrmacht: "Military service", gestorben: "Died" },
 		form: { surname: "Surname", first: "First name", born: "Born", number: "Member number", place: "Place (birthplace, home or local group)" },
 		go: "Search", more: "Show more", searching: "Searching …", none: "No checked card found.", count: (n, more) => more ? `The first ${n} hits` : n === 1 ? "1 hit" : `${n} hits`,
 		bad: { empty: "Fill in at least one field.", born: "Write the birth date like 1884, 7.1884 or 30.7.1884." },
@@ -28,7 +28,7 @@ const T = {
 	},
 	de: {
 		title: "Karten durchsuchen", read: "Karten lesen", other: "English", find: "Suche", marks: "Lesezeichen",
-		names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr: "Mitgliedsnummer", nsdap_mitgl_nr_alt: "Ältere Nummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eingetreten", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau" },
+		names: { nachname: "Nachname", vorname: "Vorname", geb_datum: "Geburtsdatum", geb_ort: "Geburtsort", beruf_stand: "Beruf", nsdap_mitgl_nr: "Mitgliedsnummer", nsdap_mitgl_nr_alt: "Ältere Nummer", aufn_beantragt: "Aufnahme beantragt", aufn_eingetr: "Eingetreten", wohnort: "Wohnort", strasse: "Straße", hausnummer: "Hausnummer", ortsgr: "Ortsgruppe", gau: "Gau", austritt: "Austritt, Ausschluss oder Streichung", wiedereintritt: "Wiedereintritt", wehrmacht: "Militärdienst", gestorben: "Gestorben" },
 		form: { surname: "Nachname", first: "Vorname", born: "Geboren", number: "Mitgliedsnummer", place: "Ort (Geburtsort, Wohnort oder Ortsgruppe)" },
 		go: "Suchen", more: "Mehr zeigen", searching: "Suche läuft …", none: "Keine geprüfte Karte gefunden.", count: (n, more) => more ? `Die ersten ${n} Treffer` : `${n} Treffer`,
 		bad: { empty: "Füll mindestens ein Feld aus.", born: "Schreib das Geburtsdatum wie 1884, 7.1884 oder 30.7.1884." },
@@ -256,7 +256,7 @@ async function cards() {
 		...[c.files?.filter((a) => a.archive !== "rkk"), c.files?.filter((a) => a.archive === "rkk")].map((list, k) => list?.length ? el("p", { className: "akte" }, `${k ? T.rkk : T.akte}: `, ...list.flatMap((a, i) => [i ? " · " : "",
 			akte(a)])) : ""),
 		...(c.fields.wohnort?.[0] ? [el("p", { className: "akte" }, el("a", { href: `/books/?${new URLSearchParams({ lang, q: c.fields.wohnort[0] })}`, target: "_blank", rel: "noopener", textContent: T.books(c.fields.wohnort[0]) }))] : []),
-		...((none) => none.length ? [el("details", {}, el("summary", { textContent: T.empties(none.length) }), el("dl", {}, ...none.map((f) => line(c, f, undecided))))] : [])(Object.keys(T.names).filter((f) => !read(c, f))))),
+		...((none) => none.length ? [el("details", {}, el("summary", { textContent: T.empties(none.length) }), el("dl", {}, ...none.map((f) => line(c, f, undecided))))] : [])(Object.keys(T.names).filter((f) => !read(c, f) && (c.fields[f] || !NOTES.includes(f)))))),
 	el("p", { className: "dim", textContent: T.warn }));
 	$("cards").scrollTop = 0;
 }
@@ -266,6 +266,7 @@ function akte(a) {
 	const textContent = `${T.archive[a.archive] ?? a.archive}${a.ref ? `, ${a.ref}` : ""} (${[a.scan ? T.scan : T.noscan, a.several && T.several].filter(Boolean).join(", ")})`;
 	return href ? el("a", { href, target: "_blank", rel: "noopener", textContent }) : el("span", { textContent });
 }
+const NOTES = ["austritt", "wiedereintritt", "wehrmacht", "gestorben"]; // cards read earlier have no entry: nobody looked for these
 const read = (c, f) => c.fields[f] && c.fields[f][1] !== "empty";
 /** One field with its state and a way to correct it. */
 function line(c, f, undecided) {

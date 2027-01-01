@@ -37,6 +37,10 @@ test cards, and images that turned out to show no card front. One image can show
 | `denazification_files` | Links to denazification files that are [probably about the same person](denazification.md) |
 | `reichskulturkammer_files` | The same for files of the Reich Chamber of Culture, which are no denazification files |
 | `denazification_files_offline` | Archive and signature of such files where the archive has no page to link to |
+| `austritt` | Left, expelled, struck off or declared void. Begins with the printed word if it is not "Austritt" |
+| `wiedereintritt` | Readmission applied for or granted |
+| `wehrmacht` | Left for or returned from the Wehrmacht or Reichswehr, or membership suspended for it |
+| `gestorben` | Died. † stands for a cross or a death rune |
 
 Values are written as on the card, with its abbreviations and spelling. In the CSV, a value that a
 spreadsheet would run as a formula has an apostrophe in front.
@@ -53,9 +57,14 @@ spreadsheet would run as a formula has an apostrophe in front.
 | `unreadable` | People could not read it |
 | `disputed`, `single`, `doubtful`, `misplaced` | Not settled, so the value is empty. The JSON file has the readings |
 | `empty` | Nobody saw anything written there |
+| `unread` | Only for the last four columns: the card was read before we asked for them |
 
 The four main fields are always settled or `unreadable`, or `empty` if nothing is written there. The other
 fields are not read again when readers differ, so many of them are open.
+
+The last four columns are notes, written freely and full of abbreviations. Two readings count as the same if they name
+the same dates and numbers and the same kind of note (struck out, excluded, to or from the Wehrmacht, applied for or granted); the words around them may differ. `[struck out]` marks a note
+that was crossed out, for example because an exit was declared void.
 
 ## Unchecked entries in the search
 
