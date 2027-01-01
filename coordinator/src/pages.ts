@@ -7,7 +7,7 @@ what happens to a card, in this order:
   2. read: two volunteers with unrelated models read the card. Neither sees the other's answer.
   3. compare, field by field. The same value twice is "agreed".
   4. evidence decides between readings that differ, and sends suspicious agreed ones to another reader:
-       surname:                 the neighbours on the film (cards are filed by name) and address and phone books of 1930-1955; if these two disagree, it stays open
+       surname:                 the neighbours on the film (cards are filed by name) and address and phone books of 1920-1955; if these two disagree, it stays open
        member number:           the usual numbers for the admission date
        gau:                     the list of all Gaue 1925-1945, with their short forms
        birthplace, residence:   two place directories of 1938 and 1939, then the places in German Wikipedia

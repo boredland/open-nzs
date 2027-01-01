@@ -213,9 +213,10 @@ Measured on 1 January 2027 with the same 1,782 cards, after nearly all books wer
 | Disputed surnames settled (of 1,030) | 10 | 13 | 13 |
 | Address matches with another person's surname (8,910 tries) | 7 | 6 | 6 |
 
-- **Most of the gain comes from reading again.** The 235 books from the 1920s add 61 towns and two address matches.
+- **Most of the gain comes from reading again.** The 235 books from the 1920s add 61 towns and two address matches: the
+  last index without them has 75 matches and a book for 1,369 cards.
 - **Phone books keep the libraries' text.** `phone.py` is fitted to it: with the Kraken text of the twelve volumes of the
-  Reichs-Telefonbuch it lost about 40 % of the towns (middle column). `tools/book_index_texts.py OUT` makes a folder for
+  Reichs-Telefonbuch it lost about 40 % of the towns (middle column). `tools/book_index_texts.py data/address-books-branch OUT` (a full clone, not a shallow one) makes a folder for
   `kartei books --texts` with the older text of these volumes and links to all others. The last column was built that way.
 
 ### Books that may not be published
