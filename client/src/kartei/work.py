@@ -185,9 +185,10 @@ def groups_within(images: int) -> int:
     return max((g for g in range(1, 13) if 4 * (g + max(1, int(g / 6 + 0.5))) <= images), default=0)
 
 
-def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int) -> int:
+def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int,
+             per_day: int | None = None) -> int:
     """Take one lease and read it. Returns the number of images, or 0 to stop."""
-    backend = reader.make_backend(kind, model, base_url)  # settings must be right before taking work
+    backend = reader.make_backend(kind, model, base_url, per_day)  # settings must be right before taking work
     lease = take(api, {"kind": "read", "model": model, "batch": kind == "doubleword", "groups": groups})
     if not lease:
         return 0
@@ -200,9 +201,9 @@ def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int)
             todo = [(k, lambda img=img: img) for k, img in images.items() if "cards" not in results.get(k, {})]
             if not todo or limit():
                 break
-            backend = backend or reader.make_backend(kind, model, base_url)
+            backend = backend or reader.make_backend(kind, model, base_url, per_day)
             asyncio.run(reader.read_all(backend, None, todo, lambda r: results.__setitem__((r["reel"], r["frame"]), r)))
-            backend = None if kind != "claude" else backend  # network clients are closed after use
+            backend = backend if kind in ("claude", "opencode") else None  # network clients are closed after use
         answer: dict = {}
         for (gid, n), r in results.items():
             answer.setdefault(gid, {})[n] = {"cards": r["cards"]} if "cards" in r else {"error": r["error"]}
