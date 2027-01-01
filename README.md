@@ -9,7 +9,13 @@ Plain text of historical German-language address books, used by
 - `note` marks books whose Fraktur the library misread throughout ("ftr." for "str."). Names
   with s, k or ch are often wrong there, so a missing name proves nothing.
 - Very large books continue in `.part2.txt` and so on.
-- Books after 1955 are left out for now, because they may still be under copyright.
+- From 1956 on, the list has only a few books.
+- The folder `compgen/` is not our work. Volunteers of CompGen typed these entries: **CompGen - Verein für
+  Computergenealogie**, address books of [Lübeck 1933](https://opendata.schleswig-holstein.de/data/compgen/luebeck1933.csv),
+  [Lübeck 1939](https://opendata.schleswig-holstein.de/data/compgen/luebeck1939.csv) and
+  [Kreis Eckernförde 1937](https://opendata.schleswig-holstein.de/data/compgen/kreiseckernfoerde1937.csv), licence
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). We changed them: only the lists of residents, one
+  file per place, sorted by name, without places that have very few entries. These files have the same licence.
 - The scans belong to the libraries named in `source`; please cite them.
 
 How entries may be used as evidence: `docs/address-books.md` on the main branch.
