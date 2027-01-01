@@ -63,7 +63,7 @@ The four main fields are always settled or `unreadable`, or `empty` if nothing i
 fields are not read again when readers differ, so many of them are open.
 
 The last four columns are notes, written freely and full of abbreviations. Two readings count as the same if they name
-the same dates and numbers and the same kind of leaving; the words around them may differ. `[struck out]` marks a note
+the same dates and numbers and the same kind of note (struck out, excluded, to or from the Wehrmacht, applied for or granted); the words around them may differ. `[struck out]` marks a note
 that was crossed out, for example because an exit was declared void.
 
 ## Unchecked entries in the search
