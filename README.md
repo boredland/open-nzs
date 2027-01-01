@@ -124,7 +124,9 @@ your settings or instructions. It stops at `--max-cards`, at 300 cards a day ove
   command cannot see that.
 - Handwritten cards go to models in `client/src/kartei/strong.json` first. `qwen4-max` is not in it yet, so it
   gets typed cards, and handwritten ones only as a third voice.
-- Nobody reads the same card twice, not even with another model. A second reading has to come from another person.
+- Nobody reads the same card twice, not even with another model, so a second reading has to come from another person.
+  The one exception is the project owner (`OWNER` in `coordinator/wrangler.toml`), with a model of another family.
+  Fields that rest on this alone are published as `agreed_one_person`.
 
 ### Check cards by hand
 

@@ -68,7 +68,7 @@ before(async () => {
 	writeFileSync(join(state, "leads.sql"), TABLES + [...inserts("leads", leads), ...inserts("sounds", leads.map((l) => [sound(l[3]), l[3]]))].join(""));
 	execFileSync("npx", ["wrangler", "d1", "execute", "LEADS", "--local", "--persist-to", state, "--file", join(state, "leads.sql")], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 	const gh = `http://127.0.0.1:${github.address().port}`;
-	const vars = { ADMIN_TOKEN: "test-admin", DEV_LOGIN: "1", LEASE_SECONDS: "3", GITHUB_CLIENT_ID: "x", GITHUB_URL: gh, GITHUB_API_URL: gh, SCANS_URL: gh };
+	const vars = { ADMIN_TOKEN: "test-admin", DEV_LOGIN: "1", OWNER: "Olga", LEASE_SECONDS: "3", GITHUB_CLIENT_ID: "x", GITHUB_URL: gh, GITHUB_API_URL: gh, SCANS_URL: gh };
 	dev = spawn("npx", ["wrangler", "dev", "--port", PORT, "--inspector-port", PORT + 1, "--persist-to", state, "--show-interactive-dev-session=false",
 		...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
 	dev.stdout.on("data", (d) => (log += d));
@@ -524,4 +524,24 @@ test("the viewer finds cards and passes scans through", async () => {
 	assert.equal(scan.headers.get("X-Size"), "150000");
 	assert.deepEqual(Buffer.from(await scan.arrayBuffer()), Buffer.concat([PDF.subarray(131072), PDF.subarray(0, 65536)]));
 	for (const path of [`${reel}/9`, `${reel}/0-5`, "A3340-MFOK-A0001/0", "..%2Fsecret/0", `${reel}/${Array(33).fill(0)}`]) assert.equal((await fetch(`${URL_}/scan/${path}`)).status, 404);
+});
+
+test("only the owner reads a card again, with another family", async () => {
+	const [o, p] = await Promise.all(["olga", "paul"].map(user));
+	await prepare("A3340-MFOK-T0009", 4, p);
+	const read = async (token, model) => {
+		const l = (await lease(token, { kind: "read", model })).json;
+		if (!l.lease) return [];
+		await call(`/api/lease/${l.lease}/submit`, { token, body: readBody(l.items) });
+		await admin(`verdict/${l.lease}`, { accept: true, gold_right: 4, gold_total: 4 });
+		return l.items.map((i) => i.reel);
+	};
+	assert.ok((await read(o, "claude-sonnet-5-6")).includes("A3340-MFOK-T0009"));
+	assert.ok(!(await read(o, "claude-opus-5-6")).includes("A3340-MFOK-T0009")); // same family
+	assert.ok((await read(o, "opencode-go/qwen4-max")).includes("A3340-MFOK-T0009"));
+	const group = (await admin("ready")).json.find((t) => t.reel === "A3340-MFOK-T0009");
+	assert.deepEqual(group.leases.map((l) => [l.family, l.owner]).sort(), [["anthropic", true], ["qwen", true]]);
+	assert.equal(new Set(group.leases.map((l) => l.user)).size, 1);
+	assert.equal("handle" in group.leases[0], false);
+	await admin(`settle/${group.id}`, { open: [], result: {} });
 });
