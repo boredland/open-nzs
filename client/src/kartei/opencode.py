@@ -58,6 +58,14 @@ def used_today(add: int = 0) -> int:
         return n
 
 
+def shut_off(settings: Path) -> dict[str, str]:
+    """The environment for OpenCode without anything personal: no own settings, and no instructions, for which it
+    would otherwise fall back to those of Claude Code in the home folder."""
+    own = ("OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_CONTENT")
+    return {k: v for k, v in os.environ.items() if k not in own} | {
+        "XDG_CONFIG_HOME": str(settings), "OPENCODE_DISABLE_CLAUDE_CODE": "1"}
+
+
 class OpenCode:
     concurrency = 4
 
@@ -81,7 +89,7 @@ class OpenCode:
             p = await asyncio.create_subprocess_exec(
                 "opencode", "run", "--standalone", "--agent", "card", "--archived", "--format", "json",
                 "--model", self.model, "--file", "card.png", text,
-                cwd=folder, env=os.environ | {"XDG_CONFIG_HOME": str(settings)}, start_new_session=True,
+                cwd=folder, env=shut_off(settings), start_new_session=True,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             try:
                 out, err = await asyncio.wait_for(p.communicate(), TIMEOUT)
