@@ -109,6 +109,23 @@ plan's limit comes near, and uses the same limits as your normal work.
 - If Claude Code is set up with an API key, the command refuses to run, because cards
   could then cost money. `--allow-api-key` overrides this.
 
+### Use an OpenCode Go plan
+
+```bash
+uv run kartei run read --backend opencode --model opencode-go/qwen4-max --max-cards 50
+```
+
+This runs your own OpenCode once per card image, in an empty folder, without tools and without
+your settings or instructions. It stops at `--max-cards`, at 300 cards a day over all runs
+(`--per-day` changes that), or when your plan's limit is reached.
+
+- Only models that start with `opencode-go/` are accepted; other providers in OpenCode bill every card.
+- If "Extra Usage" is turned on in the OpenCode Console, cards beyond the plan's limit cost money, and the
+  command cannot see that.
+- Handwritten cards go to models in `client/src/kartei/strong.json` first. `qwen4-max` is not in it yet, so it
+  gets typed cards, and handwritten ones only as a third voice.
+- Nobody reads the same card twice, not even with another model. A second reading has to come from another person.
+
 ### Check cards by hand
 
 ```bash
