@@ -9,7 +9,7 @@ Put all three models into data/tessdata, `german_print` from
 https://ub-backup.bib.uni-mannheim.de/~stweil/tesstrain/german_print/tessdata_fast/ (lowest error in the
 name). Without that folder only `frk` and `deu` are used. Library texts that read Fraktur wrongly get a note.
 Books that are done are skipped, so it can run again after more downloads.
-Books whose library marks them "in copyright" are left out; read them with `--private`
+Books marked `"private": true` in index.jsonl are left out; read them with `--private`
 into a folder of their own (data/address_book_text_private).
 Needs `pypdfium2`, `opencv-python-headless` and Tesseract with German data.
 """
@@ -202,7 +202,7 @@ def main():
     ap.add_argument("source", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--workers", type=int, default=12)
-    ap.add_argument("--last", type=int, default=1955, help="skip later books: they may still be under copyright")
+    ap.add_argument("--last", type=int, default=1955, help="skip later books")
     ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books, for example to publish them")
     ap.add_argument("--private", action="store_true",
                     help="only books that must not be published; give them another output folder")

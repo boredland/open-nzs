@@ -39,8 +39,6 @@ MAX_BOOK = 3 << 30
 SCAN_WIDTH = 2600  # pixels; enough for Tesseract on a page of three columns
 # DigiBib (CompGen) has no text and guards its page images with a bot check: leave it alone.
 NO_BOTS = {"www.digibib.genealogy.net"}
-# These mark every book "in copyright": use the text here, but do not publish it.
-PRIVATE = {"opus4.kobv.de"}
 BOT_CHECK = re.compile(r"not a bot|verifying (?:your )?browser|verify(?:ing)? your (?:browser|connection)|"
                        r"proof.of.work|pow-challenge|bot detection", re.I)
 # Libraries whose own address follows from the URN.
@@ -508,8 +506,6 @@ def main():
                 failures += 1
             row = {"key": job["key"], "books": job["books"], "url": job["plan"][2], "status": status,
                    "file": file, "bytes": size, "final": final}
-            if host in PRIVATE:
-                row["private"] = True
             with lock, index.open("a") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 total += (a.folder / file).stat().st_size if file else 0

@@ -18,7 +18,7 @@ allows. `tools/address_book_text.py` turns the downloads into text.
 | SLUB Dresden, UB Freiburg, archives of Göttingen and Brno | Saxony, Baden, Göttingen, Brno | PDF |
 | Internet Archive | Danzig, Königsberg, Stettin, Stolp, Breslau, Elbing, Schwäbisch Gmünd | PDF |
 | Duisburg, ULB Darmstadt, Wroclaw University, Liberec, Karlovy Vary | | page scans |
-| opus4.kobv.de (Brandenburg state library) | Potsdam, Cottbus, Frankfurt (Oder) and districts | PDF, not published |
+| opus4.kobv.de (Brandenburg state library) | Potsdam, Cottbus, Frankfurt (Oder) and districts | PDF |
 
 Books that a person downloads in the browser, for example Wien, Frankfurt and Karlsruhe 1938, go into
 `data/address_books/von-hand/`. They are read first.
@@ -45,12 +45,16 @@ same time, also slow ones: each book is locked by the program that reads it. The
 Some libraries' own texts are poor ("Audolf.-MMtt" in Lyck 1938, whose print is clear). Where page images are at hand, a book marked
 `"again": true` in `index.jsonl` is read once more, after all others.
 
-The Brandenburg library marks its books "in copyright". Their text stays on this computer:
-`tools/address_book_text.py data/address_books data/address_book_text_private --private`.
+The Brandenburg library marks its books "in copyright". Since January 2027 we publish their text all the same, but not the
+scans: in our view, plain lists of names and addresses are hardly protected. The same goes for the books from 1956 to 1965
+that we read from scans.
+
+`tools/address_book_text.py data/address_books data/address_book_text_private --private` reads books marked
+`"private": true` in `index.jsonl` into a folder that is not published.
 
 The address book of Nürnberg 1938 comes from FamilySearch. Its [terms of use](https://www.familysearch.org/en/legal/terms)
 do not allow putting its content on other sites without permission. So we decided not to publish the text and use it
-only on this computer, in the same folder.
+only on this computer, in that folder.
 
 **Left alone** (checked in December 2026):
 
@@ -209,5 +213,7 @@ so for these books they name only title, year and page, never the printed line.
 1. Structured entries already typed by volunteers (CompGen, about 14 million). Use them only
    as evidence for cards, from an export or files that a person downloaded; do not scrape the site
    and do not redistribute the original files.
+   Exception: Lübeck 1933 and 1939 and Kreis Eckernförde 1937, which CompGen gave to the open data portal of
+   Schleswig-Holstein under CC BY-SA 4.0. They are in `compgen/` on the branch `address-books`, with credit and licence.
 2. Books with downloadable full text, such as Berlin (ZLB, public domain).
 3. Books with scans only: a later volunteer task, using the same coordinator.
