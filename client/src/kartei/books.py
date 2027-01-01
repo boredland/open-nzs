@@ -169,7 +169,7 @@ def _towns(job: tuple[list[str], dict, dict]) -> dict[str, list[tuple]]:
     return out
 
 
-def build(texts: Path, out: Path, first: int = 1930, last: int = 1955, workers: int = 6,
+def build(texts: Path, out: Path, first: int = 1920, last: int = 1955, workers: int = 6,
           private: Path | None = None) -> dict[str, int]:
     """Returns the number of books and entries. Books in `private` may not be published, not even single lines."""
     books = []

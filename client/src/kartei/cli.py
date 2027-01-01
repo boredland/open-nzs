@@ -334,7 +334,7 @@ def main() -> None:
     k.add_argument("--texts", type=Path, required=True, help="checkout of the address-books branch")
     k.add_argument("--private", type=Path, help="folder of texts that may not be published; their lines stay on this computer")
     k.add_argument("--out", type=Path, required=True)
-    k.add_argument("--first", type=int, default=1930, help="earliest year")
+    k.add_argument("--first", type=int, default=1920, help="earliest year")
     k.add_argument("--last", type=int, default=1955, help="latest year")
     k.set_defaults(run=build_books)
     k = sub.add_parser("places", help="turn the texts of two lists of places into a file for --places")
