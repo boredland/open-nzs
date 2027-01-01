@@ -128,6 +128,9 @@ more: that counts for the day, but not for `--max-cards`.
 - Nobody reads the same card twice, not even with another model, so a second reading has to come from another person.
   The one exception is the project owner (`OWNER` in `coordinator/wrangler.toml`), with a model of another family.
   Fields that rest on this alone are published as `agreed_one_person`.
+- When the instructions for reading grow, `POST /admin/again` with `{"family": "anthropic", "before": <time in ms>, "limit": 2000}`
+  has the owner's readings from before that time made once more. It only takes groups nobody else has read yet, and the old
+  reading stays on record until the new one is accepted.
 
 ### Check cards by hand
 

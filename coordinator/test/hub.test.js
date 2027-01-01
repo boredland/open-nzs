@@ -548,3 +548,48 @@ test("only the owner reads a card again, with another family", async () => {
 	assert.equal("handle" in group.leases[0], false);
 	await admin(`settle/${group.id}`, { open: [], result: {} });
 });
+
+test("the owner's readings are made once more, and the old ones count until then for nobody", async () => {
+	const reel = "A3340-MFOK-T0010";
+	const [o, p, q] = await Promise.all(["olga", "paul", "quin"].map(user));
+	await prepare(reel, 4, p);
+	const take = async (token, model) => (await lease(token, { kind: "read", model })).json;
+	const hand = async (token, l, verdict = { accept: true, gold_right: 4, gold_total: 4 }) => {
+		await call(`/api/lease/${l.lease}/submit`, { token, body: readBody(l.items) });
+		await admin(`verdict/${l.lease}`, verdict);
+	};
+	const has = (l) => !!l.items?.some((i) => i.reel === reel);
+	const claims = async () => {
+		const task = (await admin("table/tasks")).json.find((t) => t.reel === reel && t.kind === "read");
+		const all = (await admin("table/claims")).json.filter((c) => c.task_id === task.id);
+		return { slots: task.open_slots, states: all.map((c) => `${c.family} ${c.state}`).sort(), leases: all.map((c) => c.lease_id) };
+	};
+	const first = await take(o, "claude-sonnet-5-6");
+	assert.ok(has(first));
+	await hand(o, first);
+
+	assert.equal((await admin("again", { family: "anthropic" })).status, 400);
+	assert.equal((await admin("again", { family: "anthropic", before: 1, limit: 99 })).json.groups, 0); // read later than that
+	assert.equal((await admin("again", { family: "qwen", before: Date.now() + 1000, limit: 99 })).json.groups, 0);
+	assert.ok((await admin("again", { family: "anthropic", before: Date.now() + 1000, limit: 99 })).json.groups >= 1);
+	assert.equal((await admin("again", { family: "anthropic", before: Date.now() + 1000, limit: 99 })).json.groups, 0); // once only
+	assert.deepEqual(await claims(), { slots: 2, states: ["anthropic old"], leases: [first.lease] });
+
+	const second = await take(o, "claude-sonnet-5-6");
+	assert.ok(has(second));
+	await hand(o, second, { accept: false, reason: "no" }); // a rejected reading leaves the old one on record
+	assert.deepEqual(await claims(), { slots: 2, states: ["anthropic old"], leases: [first.lease] });
+	const third = await take(o, "claude-sonnet-5-6");
+	assert.ok(has(third));
+	await hand(o, third);
+	assert.deepEqual(await claims(), { slots: 1, states: ["anthropic accepted"], leases: [third.lease] });
+	assert.ok(!has(await take(o, "claude-sonnet-5-6"))); // and not a third time
+
+	const other = await take(q, "Qwen4-35B");
+	assert.ok(has(other));
+	await hand(q, other);
+	const group = (await admin("ready")).json.find((t) => t.reel === reel);
+	assert.deepEqual(group.leases.map((l) => l.lease).sort(), [third.lease, other.lease].sort());
+	assert.equal((await admin("again", { family: "anthropic", before: Date.now() + 1000, limit: 99 })).json.groups, 0); // two readings: left alone
+	await admin(`settle/${group.id}`, { open: [], result: {} });
+});

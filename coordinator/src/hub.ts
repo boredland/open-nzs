@@ -444,7 +444,7 @@ export class Hub extends DurableObject<Env> {
 		// choosing between values that strong models read. Disputes come before new cards.
 		const rows = this.all<{ id: string; reel: string; frames: string; hand: number }>(
 			`SELECT id, reel, frames, hand FROM tasks t WHERE kind = 'read' AND open_slots > 0
-			 AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.task_id = t.id
+			 AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.task_id = t.id AND c.state != 'old'
 			                 AND (c.family = ? OR (c.user_id = ? AND NOT ?)))
 			 AND (? OR hand = 0 OR needed > 2)
 			 ORDER BY priority, ${strong ? "hand DESC," : ""} shuffle LIMIT ?`, family, user.id, this.owns(user.handle) ? 1 : 0, strong ? 1 : 0, count);
@@ -528,6 +528,27 @@ export class Hub extends DurableObject<Env> {
 		});
 	}
 
+	/**
+	 * Have the owner's readings from before a moment made once more, for what the instructions did not ask for then.
+	 * Only groups that nobody else has read: nothing of them is compared or published yet. The old reading no longer
+	 * counts, but stays on record until the new one is accepted. Returns the number of groups.
+	 */
+	again(family: string, before: number, limit: number): number {
+		return this.ctx.storage.transactionSync(() => {
+			const groups = this.all<{ task: string; lease: string }>(
+				`SELECT c.task_id task, c.lease_id lease FROM claims c JOIN tasks t ON t.id = c.task_id
+				 JOIN leases l ON l.id = c.lease_id JOIN users u ON u.id = c.user_id
+				 WHERE t.kind = 'read' AND t.status = 'open' AND t.needed = 2 AND t.open_slots = 1
+				 AND c.state = 'accepted' AND c.family = ? AND l.created_at < ? AND u.handle = ? COLLATE NOCASE
+				 ORDER BY t.priority, t.shuffle LIMIT ?`, family, before, this.env.OWNER ?? "", limit);
+			for (const { task, lease } of groups) {
+				this.sql.exec("UPDATE claims SET state = 'old' WHERE task_id = ? AND lease_id = ?", task, lease);
+				this.sql.exec("UPDATE tasks SET open_slots = 2, priority = -1 WHERE id = ?", task); // before new cards
+			}
+			return groups.length;
+		});
+	}
+
 	setGold(groups: { id: string; reel: string; hand: boolean; frames: FrameRef[] }[]): void {
 		this.ctx.storage.transactionSync(() => {
 			this.sql.exec("DELETE FROM gold");
@@ -573,6 +594,9 @@ export class Hub extends DurableObject<Env> {
 				if (gone.rowsWritten) this.sql.exec("UPDATE tasks SET open_slots = open_slots + 1 WHERE id = ?", task);
 			}
 			this.sql.exec("UPDATE claims SET state = 'accepted' WHERE lease_id = ?", leaseId);
+			// The new reading takes the place of the same model family's old one, see again().
+			this.sql.exec(`DELETE FROM claims WHERE state = 'old' AND EXISTS (SELECT 1 FROM claims n WHERE n.lease_id = ?
+				AND n.task_id = claims.task_id AND n.user_id = claims.user_id AND n.family = claims.family)`, leaseId);
 			if (l.kind === "prep" && prep) {
 				this.sql.exec("UPDATE tasks SET status = 'done' WHERE reel = ? AND kind = 'prep'", prep.reel);
 				for (const [hand, frames] of [[0, prep.typed], [1, prep.hand]] as const) {
@@ -765,7 +789,7 @@ export class Hub extends DurableObject<Env> {
 			for (const { id: lease } of open) {
 				this.sql.exec(
 					`UPDATE tasks SET open_slots = open_slots + 1 WHERE status = 'open'
-					 AND id IN (SELECT task_id FROM claims WHERE lease_id = ?)`, lease);
+					 AND id IN (SELECT task_id FROM claims WHERE lease_id = ? AND state != 'old')`, lease);
 				this.sql.exec(
 					`DELETE FROM claims WHERE lease_id = ?
 					 AND task_id IN (SELECT id FROM tasks WHERE status = 'open')`, lease);

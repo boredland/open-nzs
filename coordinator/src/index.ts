@@ -273,6 +273,13 @@ app.post("/admin/reels", async (c) => {
 	return c.json({ added: await hub(c.env).addReels(b.reels, Number(b.priority) || 0) });
 });
 
+/** Read the owner's cards once more, after the instructions for reading have grown. */
+app.post("/admin/again", async (c) => {
+	const b = await body(c.req.raw);
+	if (typeof b.family !== "string" || !Number.isInteger(b.before) || !Number.isInteger(b.limit) || b.limit < 1) fail(400, "family, before and limit are needed");
+	return c.json({ groups: await hub(c.env).again(b.family, b.before, b.limit) });
+});
+
 app.post("/admin/gold", async (c) => {
 	const b = await body(c.req.raw);
 	const ok = Array.isArray(b.groups) && b.groups.every((g: any) => g?.id && g.reel && typeof g.hand === "boolean" && Array.isArray(g.frames)
