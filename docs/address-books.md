@@ -46,8 +46,7 @@ Some libraries' own texts are poor ("Audolf.-MMtt" in Lyck 1938, whose print is 
 `"again": true` in `index.jsonl` is read once more, after all others.
 
 The Brandenburg library marks its books "in copyright". Since January 2027 we publish their text all the same, but not the
-scans: in our view, plain lists of names and addresses are hardly protected. The same goes for the books from 1956 to 1965
-that we read from scans.
+scans: in our view, plain lists of names and addresses are hardly protected. The same goes for the books from 1956 to 1965.
 
 `tools/address_book_text.py data/address_books data/address_book_text_private --private` reads books marked
 `"private": true` in `index.jsonl` into a folder that is not published.

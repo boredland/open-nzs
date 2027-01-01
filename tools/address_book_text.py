@@ -202,7 +202,7 @@ def main():
     ap.add_argument("source", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--workers", type=int, default=12)
-    ap.add_argument("--last", type=int, default=1955, help="skip later books")
+    ap.add_argument("--last", type=int, default=1965, help="skip later books")
     ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books, for example to publish them")
     ap.add_argument("--private", action="store_true",
                     help="only books that must not be published; give them another output folder")
