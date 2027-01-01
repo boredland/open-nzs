@@ -18,7 +18,7 @@ from . import lists
 from .books import key, plain
 from .fields import parse_date
 
-SETTLED = ("agreed", "supported", "arbitrated", "checked")
+SETTLED = ("agreed", "agreed_one_person", "supported", "arbitrated", "checked")
 MOST = 5  # files shown for one card
 # North Rhine-Westphalia, Baden-Württemberg, Schleswig-Holstein, Brandenburg, Berlin, and the files of the
 # Reichskulturkammer in the Bundesarchiv, which are no denazification files and are never called so.

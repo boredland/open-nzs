@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 FIELDS = (
     "nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand",
@@ -145,6 +145,16 @@ class Reading:
     contributor: str
     family: str  # model lineage, e.g. "google" for both Gemini and Gemma; "human"
     card: dict[str, str]
+
+
+def person(contributor: str) -> str:
+    """The project owner may read a card with two models: "id+family" is such a reading."""
+    return contributor.partition("+")[0]
+
+
+def one_person(field: str, readings: list[Reading]) -> bool:
+    """Whether an agreed value rests on two models that the same person ran."""
+    return decide(field, [replace(r, contributor=person(r.contributor)) for r in readings])[0] != "agreed"
 
 
 def independent(a: Reading, b: Reading) -> bool:

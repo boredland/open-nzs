@@ -15,7 +15,7 @@ from pathlib import Path
 import pypdfium2
 
 from . import gold, imaging, numbers, script
-from .fields import CORE, FIELDS, NOTES, Reading, decide, normalise, parse_date
+from .fields import CORE, FIELDS, NOTES, Reading, decide, normalise, one_person, parse_date
 from .nara import HttpRangeFile, reel_url
 from .order import Film
 from .work import Api
@@ -120,17 +120,22 @@ def compare(frames: list[int], readings: list[tuple[str, str, dict]], books=None
                 seen = [a[k] for a in aligned]
                 status, value = decide(f, seen)
                 if f == "nsdap_mitgl_nr" and status != "empty":
-                    status, value = decide(f, without_old_number(seen))
+                    seen = without_old_number(seen)
+                    status, value = decide(f, seen)
                     if status == "empty":  # readers contradict each other about which one is old
                         status = "disputed"
                 if status != "empty":
                     card[f] = {"status": status, "value": value,
                                "readings": {a[k].contributor: a[k].card.get(f) for a in aligned}}
+                    if status == "agreed" and one_person(f, seen):
+                        card[f]["one_person"] = True
             for f in NOTES:  # only from readers who were asked; without an entry nobody knows
                 seen = [a[k] for a, yes in zip(aligned, asked) if yes]
                 status, value = decide(f, seen)
                 if status != "empty" or len({r.family for r in seen}) > 1:
                     card[f] = {"status": status, "value": value, "readings": {r.contributor: r.card.get(f) for r in seen}}
+                    if status == "agreed" and one_person(f, seen):
+                        card[f]["one_person"] = True
             if "nachname" in card and (books or film):
                 consult(card["nachname"], [a[k].card for a in aligned], n, books, film)
             if "nsdap_mitgl_nr" in card:
@@ -291,7 +296,8 @@ def fetch(api: Api, group: dict, cache: dict) -> tuple[list[int], list[tuple[str
             cache[ref["lease"]] = api(f"/admin/submission/{ref['lease']}")
         s = cache[ref["lease"]]
         item = next(w for w in s["work"] if w["task"] == group["id"])
-        readings.append((ref["user"], ref["family"], s["data"]["results"][item["id"]]))
+        again = ref.get("owner") and sum(r["user"] == ref["user"] for r in group["leases"]) > 1
+        readings.append((f"{ref['user']}+{ref['family']}" if again else ref["user"], ref["family"], s["data"]["results"][item["id"]]))
     return [f["frame"] for f in group["frames"]], readings
 
 

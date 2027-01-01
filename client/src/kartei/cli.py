@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pypdfium2
 
-from . import claude, gold, imaging, judge, reader, work
+from . import claude, gold, imaging, judge, opencode, reader, work
 from .nara import HttpRangeFile, reel_url
 
 
@@ -199,6 +199,14 @@ def run_work(args) -> None:
         if not left:
             raise SystemExit("--backend claude needs --max-cards, so it cannot use up your plan unnoticed")
         print(f"using Claude Code, signed in with: {claude.check_login(args.allow_api_key)}")
+    if args.kind == "read" and args.backend == "opencode":
+        if not left:
+            raise SystemExit("--backend opencode needs --max-cards, so it cannot use up your plan unnoticed")
+        opencode.check_login(args.model or "")
+        today = max(0, args.per_day - opencode.used_today())
+        print(f"using your OpenCode Go plan, {today} cards left of today's {args.per_day}")
+        left = min(left, today)
+    allowed = left
     while True:
         if args.kind == "prep":
             more = work.run_prep(api, args.workers)
@@ -209,9 +217,9 @@ def run_work(args) -> None:
             if left is not None:
                 groups = min(groups, work.groups_within(left))
                 if not groups:
-                    print(f"card limit reached ({args.max_cards - left} read)")
+                    print(f"card limit reached ({allowed - left} read)")
                     return
-            more = work.run_read(api, args.backend, args.model, args.base_url, groups)
+            more = work.run_read(api, args.backend, args.model, args.base_url, groups, args.per_day)
             if left is not None:
                 left -= more
         if args.once or not more:
@@ -358,8 +366,10 @@ def main() -> None:
     w.add_argument("kind", choices=["prep", "read"])
     w.add_argument("--once", action="store_true")
     w.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="processes for prep")
-    w.add_argument("--backend", choices=["local", "openai", "doubleword", "claude"], default="local")
+    w.add_argument("--backend", choices=["local", "openai", "doubleword", "claude", "opencode"], default="local")
     w.add_argument("--max-cards", type=int, metavar="N", help="read at most N card images, then stop")
+    w.add_argument("--per-day", type=int, metavar="N", default=opencode.PER_DAY,
+                   help="opencode: cards a day at most, over all runs (default %(default)s)")
     w.add_argument("--allow-api-key", action="store_true", help="claude: also run when it bills an API key")
     w.add_argument("--model")
     w.add_argument("--base-url")

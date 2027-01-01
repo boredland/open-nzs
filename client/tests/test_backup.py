@@ -159,3 +159,21 @@ def test_a_correction_decided_during_the_backup_stays_in_the_search(api, tmp_pat
     assert whole["cards"][0]["fields"]["vorname"][0] == "=1+1"
     assert (fix["from"], fix["to"], fix["cards"][0]["fields"]["vorname"]) == (10, 10, ["Neu", "checked"])
     assert "Geheim" not in json.dumps(api.sent)
+
+
+def test_agreement_of_one_person_is_marked(api, tmp_path):
+    a = "a" * 15
+    api.tables["leases"] = [{"id": i, "user_id": "u1", "kind": "read", "family": f, "model": m, "created_at": at, "r2_key": "submissions/l1.json"}
+                            for i, f, m, at in (("l2", "qwen", "opencode-go/qwen4-max", 2), ("l1", "anthropic", "claude-sonnet-5-6", 1))]
+    api.tables["claims"] = [{"task_id": a, "lease_id": i, "user_id": "u1", "state": "accepted"} for i in ("l2", "l1")]
+    name = {"status": "agreed", "value": "Zwarg", "one_person": True, "readings": {"u1+anthropic": "Zwarg", "u1+qwen": "Zwarg"}}
+    checked = name | {"status": "checked", "by": "ben"}
+    later = {"agreed": True, "cards": [{"nachname": name, "vorname": checked, "gau": {"status": "disputed", "value": None, "readings": {"u1": "Halle"}}}]}
+    api.files[f"compared/{a}-11.json"] = json.dumps({"frames": {"10": later}}).encode()
+    backup.save(api, tmp_path)
+    fields = next(c for c in backup.cards(tmp_path, {HIDDEN}) if c["frame"] == 10)["fields"]
+    assert (fields["nachname"]["status"], fields["nachname"]["value"]) == ("agreed_one_person", "Zwarg")
+    assert [(r["reader"], r["model"]) for r in fields["nachname"]["readings"]] == [("anna", "claude-sonnet-5-6"), ("anna", "opencode-go/qwen4-max")]
+    assert fields["vorname"]["status"] == "checked"
+    assert fields["gau"]["readings"][0]["model"] == "claude-sonnet-5-6"  # an older result: their first model
+    assert backup.found(10, 1, fields)["fields"]["nachname"] == backup.found(10, 1, {"nachname": name})["fields"]["nachname"] == ["Zwarg", "agreed_one_person"]

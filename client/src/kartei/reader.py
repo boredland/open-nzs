@@ -25,6 +25,7 @@ import numpy as np
 
 from .claude import ClaudeCode
 from .fields import FIELDS, NOTES, flags
+from .opencode import PER_DAY, OpenCode
 
 PROMPT_VERSION = "read-3"
 PROMPT = f"""\
@@ -69,6 +70,9 @@ def family(model: str) -> str:
     raise ValueError(f"unknown model family for {model!r}; add it to FAMILIES first")
 
 
+PROGRAMS = (ClaudeCode, OpenCode)  # run on this computer with a plan, one call per card
+
+
 @dataclass
 class Backend:
     client: object
@@ -77,7 +81,7 @@ class Backend:
     options: dict
 
     async def ask(self, img: np.ndarray) -> tuple[str, list[int] | None]:
-        if isinstance(self.client, ClaudeCode):
+        if isinstance(self.client, PROGRAMS):
             return await self.client.ask(encode(img))
         r = await self.client.chat.completions.create(
             model=self.model,
@@ -93,14 +97,16 @@ class Backend:
         return r.choices[0].message.content or "", tokens
 
     async def close(self):
-        if not isinstance(self.client, ClaudeCode):
+        if not isinstance(self.client, PROGRAMS):
             await self.client.close()
 
 
-def make_backend(kind: str, model: str, base_url: str | None = None) -> Backend:
+def make_backend(kind: str, model: str, base_url: str | None = None, per_day: int | None = None) -> Backend:
     family(model)  # fail before spending anything
     if kind == "claude":
         return Backend(ClaudeCode(model, PROMPT), model, ClaudeCode.concurrency, {})
+    if kind == "opencode":
+        return Backend(OpenCode(model, PROMPT, per_day or PER_DAY), model, OpenCode.concurrency, {})
     options: dict = {"max_tokens": 1500}
     if kind == "doubleword" or "doubleword" in (base_url or ""):
         # Some models reason at high effort by default, billed as output.

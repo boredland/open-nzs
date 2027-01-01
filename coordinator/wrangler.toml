@@ -9,6 +9,7 @@ compatibility_date = "2026-12-01"
 
 [vars]
 GITHUB_CLIENT_ID = "Ov23li6SrqwBPgyJUjIa" # public: OAuth app with device flow enabled, no client secret
+OWNER = "boredland" # may read a card again with another family of models; such agreement is marked in the results
 
 # The public pages. Everything else goes to the Worker.
 [assets]
