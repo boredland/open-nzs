@@ -468,11 +468,16 @@ test("the viewer finds cards and passes scans through", async () => {
 	const card = (frame, nachname, vorname, born, nr, more = {}) => ({ frame, card: 1, born, fields: { nachname: [nachname, "agreed"], vorname: [vorname, "checked"], nsdap_mitgl_nr: [nr, "agreed"], ...more } });
 	const cards = [card(1, "Meier", "Karl Heinz", "1884-07-30", "8.970.208", { ortsgr: ["Bad Köstritz", "agreed"] }), card(2, "Mayer", "Anna", "1901-02-03", "12"),
 		card(3, "Müller-Weiß", "'; DROP TABLE cards", "1884", "77", { nsdap_mitgl_nr_alt: ["55", "agreed"] }), card(9, "Meierling", "Ida", null, "5")];
-	cards[0].files = [{ id: "A1".repeat(16), archive: "nrw", scan: true, several: false }];
+	cards[0].files = [{ id: "A1".repeat(16), archive: "nrw", scan: true, several: false },
+		{ ref: "HHStAW, 520/01, 19", url: "https://arcinsys.hessen.de/arcinsys/detailAction?detailid=v6029123", archive: "Hessisches Landesarchiv", scan: false },
+		{ ref: "R 18, Nr. 5", url: "https://apertus.rlp.de/index.php?PLINK=1&ID=17312594-a780-43ea-bd55-1adf23b9f65e", archive: "Landesarchivverwaltung Rheinland-Pfalz", scan: false },
+		{ ref: "StKpolS 7", archive: "Landesarchiv des Saarlandes", scan: false, several: true }];
 	const put = (b, r = reel) => admin(`search/${r}`, { from: 0, to: 99999, cards, ...b });
 	assert.equal((await put({}, "evil")).status, 400);
 	assert.equal((await put({ from: 2 })).status, 400);
 	for (const bad of [{ id: "../x" }, { archive: "x" }, { scan: 1 }, { several: "x" }]) assert.equal((await put({ cards: [{ ...cards[1], files: [{ ...cards[0].files[0], ...bad }] }] })).status, 400);
+	for (const bad of [{ url: "javascript:alert(1)" }, { url: "https://evil.example/arcinsys/detailAction?detailid=v1" }, { url: "https://arcinsys.hessen.de.evil.example/arcinsys/detailAction?detailid=v1" }, { ref: "<b>x</b>" }, { ref: "" }, { archive: 5 }, { id: "A1".repeat(16) }])
+		assert.equal((await put({ cards: [{ ...cards[1], files: [{ ...cards[0].files[1], ...bad }] }] })).status, 400, JSON.stringify(bad));
 	assert.equal((await call(`/admin/search/${reel}`, { body: {} })).status, 401);
 	assert.equal((await put({})).status, 200);
 

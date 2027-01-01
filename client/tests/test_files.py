@@ -1,9 +1,10 @@
 import gzip
 import json
+import sqlite3
 
 import pytest
 
-from kartei import backup, files
+from kartei import backup, files, lists
 
 
 def entry(i, label, *view, scan=False):
@@ -91,4 +92,87 @@ def test_links_are_published(known, tmp_path):
     (tmp_path / "gold").mkdir()
     (tmp_path / "gold" / "sample.json").write_text("[]")
     text = backup.export(tmp_path, tmp_path / "gold", None, known)["cards.csv"].decode("utf-8-sig")
-    assert text.splitlines()[1].endswith(" ".join(f"{backup.ITEM}{i:032d}" for i in (1, 5, 8, 11)) + f",{backup.ITEM}{15:032d}")
+    assert text.splitlines()[1].endswith(" ".join(f"{backup.ITEM}{i:032d}" for i in (1, 5, 8, 11)) + f",{backup.ITEM}{15:032d},")
+
+
+GUID = "17312594-a780-43ea-bd55-1adf23b9f65e"
+BODY = ("<div class='titel'>x</div><div class='table' ><div class='tr'><div class='newtd header'>Betroffene(r)</div><div class='newtd header'>Geburtsdatum</div>"
+        "<div class='newtd header'>Wohnorte</div></div><div class='tr'><div class='newtd'>Gro&szlig;bach, Karl, Dr.</div><div class='newtd'>1904-09-23</div>"
+        "<div class='newtd'>Ulm</div></div><div class='tr'><div class='newtd'>Klein, Anna</div><div class='newtd'>1890</div></div></div>")
+SAAR = """<Datenbank><Objekt><Signatur_x058x_>StKpolS 7</Signatur_x058x_><Titel>Großbach, Karl, geb. 23. Sept. 1904 in Ulm, und Ehefrau Großbach, Anna,
+geb. Klein, geboren 1. Febr. 1910</Titel><Personen>Großbach, Karl; Großbach, Anna; Klein, Anna</Personen></Objekt></Datenbank>"""
+
+
+def add_list(folder, source, sql, rows, done=True):
+    folder.mkdir(parents=True)
+    (folder / "source.json").write_text(json.dumps(source))
+    db = sqlite3.connect(folder / "list.sqlite")
+    db.executescript(sql + "; CREATE TABLE state (done TEXT)")
+    for table, row in rows:
+        db.execute(f"INSERT INTO {table} VALUES ({','.join('?' * len(row))})", row)
+    if done:
+        db.execute("INSERT INTO state VALUES ('2027-01-03')")
+    db.commit()
+    db.close()
+
+
+@pytest.fixture
+def more(known, tmp_path):
+    arcinsys = "CREATE TABLE rows (id TEXT, sig TEXT, title TEXT, fields TEXT); CREATE TABLE details (id TEXT, text TEXT)"
+    source = {"system": "arcinsys", "host": "arcinsys.example.de", "archive": "Archiv"}
+    add_list(tmp_path / "lists" / "a", source, arcinsys, [
+        ("rows", ("v1", "HHStAW, 520/01, 19", "Großbach, Karl", '{"Personenname": "Großbach, Karl", "Geburtsdatum": "1904-09-23"}')),
+        ("rows", ("v2", "StAB, 4.66 - I., 2", "Abel - Klein", '{"Enthält": "Abel, Emil, geb. 9.4.1900; Großb..."}')),
+        ("details", ("v2", "StAB Titel Titel Abel - Klein Enthält Enthält Abel, Emil, geb. 09.04.1900, Maler; Großbach, Karl, geb. 23.09.1904."))])
+    add_list(tmp_path / "lists" / "b", source, arcinsys, [("rows", ("v3", "X 1", "Großbach, Karl, geb. 23.09.1904", "{}"))], done=False)
+    add_list(tmp_path / "lists" / "c", {"system": "apertus", "holding": "R 18", "archive": "Landesarchiv"},
+             "CREATE TABLE files (id TEXT, sig TEXT, body TEXT)", [("files", (GUID, "Nr. 5", BODY)), ("files", ("x", "Nr. 6", "wrong"))])
+    (tmp_path / "lists" / "d").mkdir()
+    (tmp_path / "lists" / "d" / "source.json").write_text('{"system": "saarland", "archive": "Landesarchiv des Saarlandes"}')
+    (tmp_path / "lists" / "d" / "x.xml").write_text(SAAR)
+    count = files.build(tmp_path, tmp_path / "f.sqlite")
+    assert [count[f"{x} people"] for x in "acd"] == [3, 1, 2] and count["b (incomplete, left out)"] == 0
+    return files.Files(tmp_path / "f.sqlite")
+
+
+def test_lists_of_other_archives(more):
+    assert len(more.find(card())) == files.MOST
+    rows = more.db.execute("SELECT surname, first, born, ref, url, archive, people FROM files WHERE ref IS NOT NULL").fetchall()
+    assert ("Abel", "Emil", "1900-04-09", "StAB, 4.66 - I., 2", "https://arcinsys.example.de/arcinsys/detailAction?detailid=v2", "Staatsarchiv Bremen", 2) in rows
+    assert ("Großbach", "Karl", "1904-09-23", "R 18, Nr. 5", f"https://apertus.rlp.de/index.php?PLINK=1&ID={GUID}", "Landesarchiv", 1) in rows
+    [anna] = more.find(card(first="Anna", born="1.2.1910"))
+    assert anna == {"ref": "StKpolS 7", "archive": "Landesarchiv des Saarlandes", "scan": False, "several": True}
+    [emil] = more.find(card("Abel", "Emil", "9.4.1900"))
+    assert emil["url"].endswith("=v2") and "id" not in emil and emil["several"]
+
+
+def test_an_older_index_still_works(known, tmp_path):
+    db = sqlite3.connect(tmp_path / "f.sqlite")
+    db.executescript("ALTER TABLE files DROP COLUMN ref; ALTER TABLE files DROP COLUMN url")
+    db.close()
+    assert numbers(files.Files(tmp_path / "f.sqlite").find(card())) == [1, 5, 8, 11, 15]
+
+
+@pytest.mark.parametrize(("title", "fields", "full", "who"), [
+    ("Name, Vorname, Titel: Beck, Johann von der Geburtsdatum: 30.05.1880...", {"Geburtsdatum": "1880", "Personenname": "Beck, Johann"}, None, [("Beck", "Johann von der", "30.05.1880")]),
+    ("Name, Vorname, Titel: Lang, Ida (geb. Kurz) Geburtsdatum:...", {}, "Titel Titel Name, Vorname, Titel: Lang, Ida (geb. Kurz) Geburtsdatum: 1.2.1900 Wohnort", [("Lang", "Ida", "1.2.1900")]),
+    ("Name, Vorname, Titel: Lang, Ida Geburtsdatum: Wohnort, Kreis:...", {}, None, []),
+    ("Namenskartei", {"Personenname": "Jüngste Person (geschätzt)", "Geburtsdatum": "1927"}, None, []),
+    ("Aa, Heinrich von der, geb. 13.07.1901", {}, None, [("Aa", "Heinrich von der", "13.07.1901")]),
+    ("Überlandwerk AG, ohne Geburtsdatum", {}, None, [])])
+def test_entries_of_arcinsys(title, fields, full, who):
+    assert lists.arcinsys(title, fields, full) == who
+
+
+def test_long_entries_are_read_quickly():
+    words = "Name, Vorname, Titel: " + "Karl Heinrich, Beispiel, " * 4000
+    assert lists.arcinsys(words, {"Enthält": words}, None) == lists.saarland(words, ["Karl Heinrich, Beispiel"], "") == []
+
+
+def test_signatures_without_an_address_have_their_own_column(tmp_path, monkeypatch):
+    (tmp_path / "sample.json").write_text("[]")
+    row = {"reel": "A3340-MFOK-T0001", "frame": 1, "card": 1, "fields": {}, "files": [
+        {"ref": "StKpolS 7", "archive": "Landesarchiv", "scan": False}, {"ref": "R 18", "url": "https://a/b", "archive": "Archiv", "scan": False}]}
+    monkeypatch.setattr(backup, "cards", lambda *a: [row])
+    head, line = backup.export(tmp_path, tmp_path)["cards.csv"].decode("utf-8-sig").splitlines()
+    assert head.endswith("denazification_files,reichskulturkammer_files,denazification_files_offline") and line.endswith(',https://a/b,,"Landesarchiv, StKpolS 7"')
