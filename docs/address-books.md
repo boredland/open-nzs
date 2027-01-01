@@ -141,7 +141,7 @@ in books of 1930-45. 133 people (5%) lived in a town with a book, 96 of them in 
 
 ## In the judge
 
-`kartei books` turns the texts into one local file (669 books: 56 million entries, 5.5 GB).
+`kartei books` turns the texts into one local file (1,289 books from 1920 to 1955: 118 million entries, 11.4 GB).
 
 - `kartei judge --books FILE` looks up disputed surnames. If exactly one of the surnames that
   were read has a full match (first name, street, house number) and is not common in that book,
@@ -201,6 +201,23 @@ address books, so the gain is not from the phone book alone:
 Where a line ends with a village from the register, the town fits in about 80%. Most of the rest looked right too in a
 small sample: streets that share a village's name, or villages the register text lost. Few members had a telephone, so a
 missing entry says nothing.
+
+### All books read again, and the 1920s
+
+Measured on 1 January 2027 with the same 1,782 cards, after nearly all books were read on graphics cards:
+
+| | 1930-1955, older texts | 1930-1955, read again | 1920-1955, read again |
+|---|---|---|---|
+| Cards with a book for their town | 1,366 | 1,283 | 1,372 |
+| Cards with an address match | 49 | 75 | 77 |
+| Disputed surnames settled (of 1,030) | 10 | 13 | 13 |
+| Address matches with another person's surname (8,910 tries) | 7 | 6 | 6 |
+
+- **Most of the gain comes from reading again.** The 235 books from the 1920s add 61 towns and two address matches: the
+  last index without them has 75 matches and a book for 1,369 cards.
+- **Phone books keep the libraries' text.** `phone.py` is fitted to it: with the Kraken text of the twelve volumes of the
+  Reichs-Telefonbuch it lost about 40 % of the towns (middle column). `tools/book_index_texts.py data/address-books-branch OUT` (a full clone, not a shallow one) makes a folder for
+  `kartei books --texts` with the older text of these volumes and links to all others. The last column was built that way.
 
 ### Books that may not be published
 
