@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import gold
-from .fields import FIELDS, flags, parse_date
+from .fields import FIELDS, NOTES, flags, parse_date
 from .nara import reel_url, tiff_url
 from .review import SETTLED
 
@@ -171,7 +171,7 @@ def cards(folder: Path, hidden: set[str], places=None, akten=None):
                     name: {"status": c["status"], "value": c["value"] if c["status"] in SURE else None,
                            **({"by": c["by"]} if c["status"] in ("checked", "unreadable", "arbitrated") else {}),
                            "readings": [{"reader": people.get(u, "?"), "model": models.get(u, "?"), "value": v} for u, v in c["readings"].items()]}
-                    for name in FIELDS if (c := card.get(name))}})
+                    for name in FIELDS + NOTES if (c := card.get(name))}})
     for c in out if akten else ():
         c["files"] = akten.find(c["fields"])
     return sorted(out, key=lambda c: (c["reel"], c["frame"], c["card"]))
@@ -189,7 +189,7 @@ def export(folder: Path, test: Path, places=None, akten=None) -> dict[str, bytes
     rows = cards(folder, gold.reels_in(test), places, akten)
     text = io.StringIO()
     w = csv.writer(text, lineterminator="\n")
-    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff", "denazification_files", "reichskulturkammer_files", "denazification_files_offline"])
+    w.writerow(["reel", "frame", "card", *FIELDS, "geb_datum_iso", *(f"{f}_status" for f in FIELDS), "flags", "checked_by", "reel_pdf", "frame_tiff", "denazification_files", "reichskulturkammer_files", "denazification_files_offline", *NOTES, *(f"{f}_status" for f in NOTES)])
     for r in rows:
         values = {f: c["value"] for f, c in r["fields"].items()}
         r["flags"] = flags({f: v for f, v in values.items() if v})
@@ -199,7 +199,8 @@ def export(folder: Path, test: Path, places=None, akten=None) -> dict[str, bytes
                     *(r["fields"].get(f, {}).get("status", "empty") for f in FIELDS), " ".join(f"{f}:{why}" for f, why in r["flags"].items()),
                     cell("; ".join(by)), reel_url(r["reel"]), tiff_url(r["reel"], r["frame"]),
                     *(" ".join(a.get("url") or ITEM + a["id"] for a in r.get("files", []) if (a["archive"] == "rkk") == rkk and ("id" in a or "url" in a)) for rkk in (False, True)),
-                    cell("; ".join(f"{a['archive']}, {a['ref']}" for a in r.get("files", []) if "id" not in a and "url" not in a))])
+                    cell("; ".join(f"{a['archive']}, {a['ref']}" for a in r.get("files", []) if "id" not in a and "url" not in a)),
+                    *(cell(values.get(f)) for f in NOTES), *(r["fields"].get(f, {}).get("status", "unread") for f in NOTES)])
     info = {"made": time.strftime("%Y-%m-%d"), "cards": len(rows), "images": len({(r["reel"], r["frame"]) for r in rows}),
             "reels": len({r["reel"] for r in rows}), "licence": "CC0-1.0"}
     return {  # the byte order mark makes spreadsheets show umlauts correctly
@@ -215,7 +216,7 @@ def iso(born: str | None) -> str | None:
 
 def found(frame: int, card: int, fields: dict, files: list[dict] | None = None) -> dict:
     """A card as the viewer's search keeps it."""
-    show = {f: [c["value"] if c["status"] in SURE else None, c["status"]] for f in FIELDS if (c := fields.get(f))}
+    show = {f: [c["value"] if c["status"] in SURE else None, c["status"]] for f in FIELDS + NOTES if (c := fields.get(f))}
     return {"frame": frame, "card": card, "born": iso(show.get("geb_datum", [None])[0]), "fields": show, "files": files or []}
 
 

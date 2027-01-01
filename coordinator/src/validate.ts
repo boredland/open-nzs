@@ -2,7 +2,7 @@ import type { Item, Kind } from "./hub";
 import { fail } from "./hub";
 
 export const FIELDS = new Set(["nachname", "vorname", "geb_datum", "geb_ort", "beruf_stand", "nsdap_mitgl_nr",
-	"nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau"]);
+	"nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr", "wohnort", "strasse", "hausnummer", "ortsgr", "gau", "austritt", "wiedereintritt", "wehrmacht", "gestorben"]);
 /** The fields that must agree before a card is finished. */
 export const CORE = new Set(["nachname", "vorname", "geb_datum", "nsdap_mitgl_nr"]);
 const KINDS = new Set(["front", "back", "photo", "agency", "blank"]);
@@ -50,6 +50,7 @@ export function clean(kind: Kind, items: Item[], raw: unknown): Obj {
 					Object.entries(obj(c))
 						.filter(([k, v]) => FIELDS.has(k) && typeof v === "string" && v.trim())
 						.map(([k, v]) => [k, (v as string).trim().slice(0, 200)]))),
+				...(r.notes === true && { notes: true }), // this reader was asked for the last four fields
 			}];
 		}));
 	}

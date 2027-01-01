@@ -118,6 +118,7 @@ def test_public_download(api, tmp_path):
     assert first["vorname"] == "'=1+1" and second["checked_by"] == "'=ben"  # no formulas
     assert second["vorname"] == "Erich" and second["vorname_status"] == "checked"  # the newest result
     assert second["gau"] == "" and second["gau_status"] == "disputed" and second["geb_ort_status"] == "empty"
+    assert second["austritt"] == "" and second["austritt_status"] == "unread"  # read before notes were asked for
     assert "Geheim" not in text and "Early" not in text
     rows = [json.loads(x) for x in gzip.decompress(api.files["public/cards.jsonl.gz"]).splitlines()]
     assert rows[0]["fields"]["vorname"]["value"] == "=1+1"

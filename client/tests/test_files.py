@@ -92,7 +92,7 @@ def test_links_are_published(known, tmp_path):
     (tmp_path / "gold").mkdir()
     (tmp_path / "gold" / "sample.json").write_text("[]")
     text = backup.export(tmp_path, tmp_path / "gold", None, known)["cards.csv"].decode("utf-8-sig")
-    assert text.splitlines()[1].endswith(" ".join(f"{backup.ITEM}{i:032d}" for i in (1, 5, 8, 11)) + f",{backup.ITEM}{15:032d},")
+    assert " ".join(f"{backup.ITEM}{i:032d}" for i in (1, 5, 8, 11)) + f",{backup.ITEM}{15:032d}," in text.splitlines()[1]
 
 
 GUID = "17312594-a780-43ea-bd55-1adf23b9f65e"
@@ -175,4 +175,4 @@ def test_signatures_without_an_address_have_their_own_column(tmp_path, monkeypat
         {"ref": "StKpolS 7", "archive": "Landesarchiv", "scan": False}, {"ref": "R 18", "url": "https://a/b", "archive": "Archiv", "scan": False}]}
     monkeypatch.setattr(backup, "cards", lambda *a: [row])
     head, line = backup.export(tmp_path, tmp_path)["cards.csv"].decode("utf-8-sig").splitlines()
-    assert head.endswith("denazification_files,reichskulturkammer_files,denazification_files_offline") and line.endswith(',https://a/b,,"Landesarchiv, StKpolS 7"')
+    assert "denazification_files,reichskulturkammer_files,denazification_files_offline," in head and ',https://a/b,,"Landesarchiv, StKpolS 7",' in line

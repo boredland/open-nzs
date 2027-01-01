@@ -76,3 +76,20 @@ def test_lookalike_letters_and_roman_months():
     b = Reading("b", "google", {"nachname": "Zweigle", "geb_datum": "9.5.84"})
     assert decide("nachname", [a, b]) == ("agreed", "Zweigle")
     assert decide("geb_datum", [a, b])[0] == "agreed"
+
+
+@pytest.mark.parametrize("field, a, b, same", [
+    ("austritt", "Schwaben 12.38/21", "Schwaben. 12.38/21", True),
+    ("austritt", "Abr. Okt. 32 lt. Thür.", "Abm. Oktober 1932 lt Thür.", True),
+    ("austritt", "Bayr. Ostmark 6.34", "Bayr. Ostmark 8.34", False),
+    ("austritt", "Ausschluß: 1.5.35", "1.5.35", False),
+    ("austritt", "[struck out] Abg. Febr. 33", "Abg. Febr. 33", False),
+    ("austritt", "Abg. Febr. 33", "Abg. Februar 1933", True),
+    ("austritt", "Mainfranken 3.36", "Mainfr. 3.36", True),
+    ("wehrmacht", "zur W. M. lt. Sud.Land/12.39/[unclear]", "Mitgliedschaft ruht zur W.M. lt. Sud. Land 12.39", True),
+    ("gestorben", "†", "† Sa.", True),
+    ("gestorben", "† 24.2.36", "†", False),
+])
+def test_notes_are_compared_by_dates_and_kind(field, a, b, same):
+    assert (normalise(field, a) == normalise(field, b)) is same
+    assert normalise(field, "[unclear]") is None and normalise(field, " ") is None

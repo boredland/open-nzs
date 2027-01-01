@@ -37,3 +37,19 @@ def test_test_cards_are_scored_and_errors_reopened(tmp_path):
     work = [{"id": "x", "reel": ID[:-6], "task": None}, {"id": "y", "reel": "r", "task": "t1"}]
     data = {"results": {"x": rows(A | {"vorname": "Fritz"}), "y": {"1": {"error": "timeout"}}}}
     assert judge.check_read(work, data, store) == {"redo": ["t1"], "gold_right": 3, "gold_total": 4}
+
+
+def test_notes_never_hold_up_a_card_and_only_count_if_asked():
+    def asked(card, notes=True):
+        return {"200": {"cards": [card], **({"notes": True} if notes else {})}}
+
+    left = A | {"austritt": "Gestr. lt Schles Nov. 31 u. A.", "wehrmacht": "W. M. 4.34"}
+    out = judge.compare([200], [("u1", "qwen", asked(left)), ("u2", "google", asked(A | {"austritt": "gestr. lt. Schles. Nov. 1931 u. h."}))])[200]
+    assert out["agreed"]
+    card = out["cards"][0]
+    assert card["austritt"]["status"] == "agreed" and card["austritt"]["value"] == "Gestr. lt Schles Nov. 31 u. A."
+    assert card["wehrmacht"]["status"] == "disputed" and card["gestorben"]["status"] == "empty"
+    # A reader with the older instructions says nothing about notes
+    out = judge.compare([200], [("u1", "qwen", asked(left)), ("u2", "google", asked(A, False))])[200]["cards"][0]
+    assert out["austritt"]["status"] == "single" and "gestorben" not in out
+    assert "austritt" not in judge.compare([200], [("u1", "qwen", rows(A)), ("u2", "google", rows(A))])[200]["cards"][0]

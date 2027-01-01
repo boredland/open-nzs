@@ -24,7 +24,7 @@ from pathlib import Path
 import pypdfium2
 
 from . import backup, gold, imaging, review
-from .fields import CORE, FIELDS, normalise
+from .fields import CORE, FIELDS, NOTES, normalise
 from .nara import HttpRangeFile, reel_url
 
 PER_ROUND = 40  # new images each time, so that checking other work does not wait long
@@ -33,7 +33,7 @@ MOST = 5  # people asked about one image before it is left to a trusted person
 
 
 def asked(row: dict) -> list[tuple[int, str]]:
-    return [(i, f) for i, c in enumerate(row["cards"]) for f in FIELDS if c["fields"].get(f, {}).get("open")]
+    return [(i, f) for i, c in enumerate(row["cards"]) for f in FIELDS + NOTES if c["fields"].get(f, {}).get("open")]
 
 
 def same(field: str, value: str) -> str:

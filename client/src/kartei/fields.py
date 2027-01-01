@@ -14,6 +14,9 @@ FIELDS = (
     "nsdap_mitgl_nr", "nsdap_mitgl_nr_alt", "aufn_beantragt", "aufn_eingetr",
     "wohnort", "strasse", "hausnummer", "ortsgr", "gau",
 )
+# What happened to the membership later. Few cards say anything here, and it is written freely, so these
+# never hold up a card. Readings made before prompt read-3 were not asked for them.
+NOTES = ("austritt", "wiedereintritt", "wehrmacht", "gestorben")
 # Some people were given a new number; the struck-out one goes into nsdap_mitgl_nr_alt.
 NUMBERS = ("nsdap_mitgl_nr", "nsdap_mitgl_nr_alt")
 # The fields that identify a person; accuracy is judged on these.
@@ -65,8 +68,33 @@ def parse_date(raw: str, birth: bool = False) -> tuple[int, int | None, int | No
     return year, month, day
 
 
+MONTH = (r"\b(?:jan(?:uar)?|febr?(?:uar)?|märz?|mrz|apr(?:il)?|mai|juni?|juli?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?"
+         r"|nov(?:ember)?|dez(?:ember)?)(?![a-zäöüß])")
+KINDS = (("struck", r"struck out"), ("expelled", r"aus(?:ge)?schl"), ("dropped", r"gestr"), ("deleted", r"gel[oö]sch"),
+         ("void", r"ung[uü]ltig|aufgehoben|zur[uü]ckgen"))
+
+
+def note_key(field: str, raw: str) -> str | None:
+    """Notes are the same if they name the same dates and numbers and the same kind of leaving.
+
+    Readers rarely agree on every abbreviation around them ("u. A.", "lt. RL")."""
+    s = raw.lower()
+    numbers = [str(MONTHS[t[:3]]) if t.isalpha() else t.lstrip("0") for t in re.findall(MONTH + r"|\d+", s)]
+    numbers = [n[2:] if len(n) == 4 and n.startswith("19") else n for n in numbers if n]
+    kinds = [k for k, words in KINDS if re.search(words, s)] if field == "austritt" else []
+    if not numbers:
+        if field == "gestorben":
+            return "dead"  # often only a sign
+        if "[unclear]" in s:
+            return None
+        numbers = [re.sub(r"[^a-z0-9äöüß]+", "", s)]
+    return " ".join([*kinds, *numbers]).strip() or None
+
+
 def normalise(field: str, raw: str | None) -> str | None:
     """Canonical form used only for comparing readings, never for publication."""
+    if field in NOTES and raw and raw.strip().lower() not in ("", "[unclear]"):
+        return note_key(field, raw.strip().translate(LOOKALIKES))
     if raw is None or not raw.strip() or "[unclear]" in raw.lower():
         return None
     raw = raw.translate(LOOKALIKES)
