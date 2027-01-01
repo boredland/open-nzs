@@ -117,7 +117,8 @@ uv run kartei run read --backend opencode --model opencode-go/qwen4-max --max-ca
 
 This runs your own OpenCode once per card image, in an empty folder, without tools and without
 your settings or instructions. It stops at `--max-cards`, at 300 cards a day over all runs
-(`--per-day` changes that), or when your plan's limit is reached.
+(`--per-day` changes that), or when your plan's limit is reached. A card that fails is tried once
+more: that counts for the day, but not for `--max-cards`.
 
 - Only models that start with `opencode-go/` are accepted; other providers in OpenCode bill every card.
 - If "Extra Usage" is turned on in the OpenCode Console, cards beyond the plan's limit cost money, and the

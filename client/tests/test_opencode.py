@@ -9,6 +9,8 @@ import json, os, sys
 if sys.argv[1:] == ["auth", "list"]:
     print(os.environ["FAKE_AUTH"]); sys.exit()
 assert sorted(os.listdir(".")) == ["card.png", "opencode.json"] and not os.listdir(os.environ["XDG_CONFIG_HOME"])
+assert os.environ["OPENCODE_DISABLE_CLAUDE_CODE"] == "1"
+assert not {"OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_CONTENT"} & os.environ.keys()
 agent = json.load(open("opencode.json"))["agent"]["card"]
 assert agent["tools"] == {"*": False} and agent["permission"] == {"*": "deny"} and "microfilm" in agent["prompt"]
 assert "--standalone" in sys.argv and "--auto" not in sys.argv
@@ -33,6 +35,8 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_LOG", str(tmp_path / "log"))
     monkeypatch.setenv("FAKE_AUTH", "OpenCode Go  OpenCode Go  stored")
     monkeypatch.setenv("FAKE_LIMIT", "99")
+    for name in ("OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_CONTENT"):  # the person's own, to be left out
+        monkeypatch.setenv(name, "x")
     monkeypatch.setattr(opencode, "USAGE", tmp_path / "usage.json")
     monkeypatch.setattr(work, "crops", lambda item: [(f["frame"], np.zeros((9, 9), np.uint8)) for f in item["frames"]])
     return monkeypatch
