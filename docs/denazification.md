@@ -9,7 +9,7 @@ conclusions about anyone.
 
 ## Sources
 
-Entries of six collections, from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/)
+Entries of six collections come from the [Deutsche Digitale Bibliothek](https://www.deutsche-digitale-bibliothek.de/)
 (API version 2, metadata CC0):
 
 | Archive | Entries (December 2026) | What they give |
@@ -26,8 +26,35 @@ Many files of Schleswig-Holstein and Brandenburg, and some of Berlin, are about 
 **The Reichskulturkammer files are not denazification files.** Artists, writers, musicians and journalists had to
 be members of this chamber to work. Such a link is shown separately and has its own column in the public data.
 
-The archives leave out people born too recently. Hesse has files in Arcinsys, but offers no list to download.
-We fetch the whole lists and compare them here, so no names from the cards are sent anywhere.
+More lists come straight from the archives' own catalogues, all started in January 2027:
+
+| Archive | Entries | Link |
+|---|---|---|
+| Hessisches Landesarchiv, fonds 520 (29 tribunals) | being counted | entry in Arcinsys |
+| Niedersächsisches Landesarchiv (Aurich, Hildesheim, Oldenburg, Osnabrück, Stade, Wolfenbüttel) | up to about 440,000 | entry in Arcinsys |
+| Staatsarchiv Bremen, 4.66 - I. | about 12,000 | entry in Arcinsys |
+| Landeshauptarchiv Koblenz, 856 | about 83,000 | entry in APERTUS |
+| Landesarchiv Speyer, R 18 | about 44,000 | entry in APERTUS |
+| Landesarchiv des Saarlandes, StKpolS | 5,803, naming about 6,000 people | none, only the signature to ask for |
+
+Hannover and Lüneburg are not online (June 2026). A list counts only once it is fetched completely.
+
+The archives leave out people born too recently. We fetch the whole lists, one page a second, and compare them here,
+so no names from the cards are sent anywhere.
+
+### Adding a list
+
+`kartei files` takes every folder in `lists/` with a `source.json`, so another list from one of these systems needs no new code:
+
+```
+python tools/fetch_arcinsys.py arcinsys.hessen.de data/denazification/lists/hessen b5489 b5490   # holdings or nodes of the tree
+python tools/fetch_apertus.py "R 18" "" data/denazification/lists/speyer                         # holding, first classes
+```
+
+Both can be stopped and go on with the same command, and end when the server refuses. Never run `fetch_apertus.py` twice at a
+time: its server mixes up answers to simultaneous requests. The list of the Saarland is an XML file from the archive's website,
+beside `{"system": "saarland", "archive": "Landesarchiv des Saarlandes"}`. Another kind of catalogue needs a reader in
+`client/src/kartei/lists.py`.
 
 ## When an entry fits
 

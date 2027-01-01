@@ -36,6 +36,7 @@ test cards, and images that turned out to show no card front. One image can show
 | `reel_pdf`, `frame_tiff` | The scans at the US National Archives |
 | `denazification_files` | Links to denazification files that are [probably about the same person](denazification.md) |
 | `reichskulturkammer_files` | The same for files of the Reich Chamber of Culture, which are no denazification files |
+| `denazification_files_offline` | Archive and signature of such files where the archive has no page to link to |
 
 Values are written as on the card, with its abbreviations and spelling. In the CSV, a value that a
 spreadsheet would run as a formula has an apostrophe in front.

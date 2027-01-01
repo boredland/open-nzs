@@ -1,6 +1,6 @@
 """Denazification and some other files of the people on the cards, from the archives' finding aids (docs/denazification.md).
 
-`tools/fetch_denazification.py` fetches the entries, `build` makes one SQLite file of them and
+`tools/fetch_denazification.py` fetches the entries of the Deutsche Digitale Bibliothek, lists.py knows others; `build` makes one SQLite file of them and
 `Files` finds those of a card. A link only says "probably the same person"; it changes no value.
 """
 
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
+from . import lists
 from .books import key, plain
 from .fields import parse_date
 
@@ -53,6 +54,11 @@ def people(archive: str, label: str, view: list[str]) -> list[tuple[str, str, st
             rf"(?:verfahren|\bzu|\bund|\bNr\. [\dIVX/]+) ((?:{WORD} ){{1,5}}?)((?:(?:von|van|de|der) )*{WORD})(?: geb\. [^(]+)? \(\*({DATE})", text)]
     else:  # rkk: "Beispiel, Karl Geburtsdatum: 19.9.1906"
         found = re.findall(rf"^([^,\n]+), ([^\n]+?) Geburtsdatum: ({DATE})", text, re.M)
+    return tidy(found)
+
+
+def tidy(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """Each person once, with the birth date as year-month-day; those without a usable name or whole date are left out."""
     out = {}
     for last, first, born in found:
         last = re.sub(r"\s*(?:\(.*|\bgeb\..*|\bverw\..*)", "", last).strip(" -.")
@@ -63,11 +69,13 @@ def people(archive: str, label: str, view: list[str]) -> list[tuple[str, str, st
 
 
 def build(entries: Path, out: Path) -> dict[str, int]:
-    """`entries` holds a folder per archive with the fetched pieces."""
+    """`entries` holds a folder per archive with the fetched pieces, and more lists in `lists` (lists.py).
+
+    A list that is still being fetched is left out, so it holds up nothing."""
     tmp = out.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
     db = sqlite3.connect(tmp)
-    db.execute("CREATE TABLE files (born TEXT, surname TEXT, first TEXT, id TEXT, archive TEXT, scan INTEGER, people INTEGER)")
+    db.execute("CREATE TABLE files (born TEXT, surname TEXT, first TEXT, id TEXT, archive TEXT, scan INTEGER, people INTEGER, ref TEXT, url TEXT)")
     count = {}
     for archive in ARCHIVES:
         if not json.loads((entries / archive / "cursor.json").read_text())["done"]:
@@ -79,10 +87,22 @@ def build(entries: Path, out: Path) -> dict[str, int]:
                 seen += 1
                 if re.fullmatch(r"[0-9A-Z]{32}", d["id"]):
                     who = people(archive, d["label"][0], d.get("view", []))
-                    rows += [(born, last, first, d["id"], archive, d.get("digitalisat") == "true", len(who)) for last, first, born in who]
-            db.executemany("INSERT INTO files VALUES (?,?,?,?,?,?,?)", rows)
+                    rows += [(born, last, first, d["id"], archive, d.get("digitalisat") == "true", len(who), None, None) for last, first, born in who]
+            db.executemany("INSERT INTO files VALUES (?,?,?,?,?,?,?,?,?)", rows)
             named += len(rows)
         count |= {f"{archive} entries": seen, f"{archive} people": named}
+    for folder in sorted(p.parent for p in (entries / "lists").glob("*/source.json")):
+        if not lists.complete(folder):
+            count[f"{folder.name} (incomplete, left out)"] = 0
+            continue
+        seen = named = 0
+        for found, ref, url, archive in lists.read(folder):
+            seen += 1
+            who = tidy(found)
+            db.executemany("INSERT INTO files VALUES (?,?,?,?,?,?,?,?,?)",
+                           [(born, last, first, url or f"{archive}, {ref}", archive, False, len(who), ref, url) for last, first, born in who])
+            named += len(who)
+        count |= {f"{folder.name} entries": seen, f"{folder.name} people": named}
     db.execute("CREATE INDEX by_born ON files (born)")
     db.commit()
     db.close()
@@ -114,9 +134,10 @@ class Files:
         date = parse_date(settled("geb_datum"), birth=True) if settled("geb_datum") else None
         if not date or None in date:
             return []
-        rows = self.db.execute("SELECT surname, first, id, archive, scan, people FROM files WHERE born = ? ORDER BY archive = 'rkk', scan DESC, id",
+        rows = self.db.execute("SELECT surname, first, id, archive, scan, people, ref, url FROM files WHERE born = ? ORDER BY archive = 'rkk', scan DESC, id",
                                ("-".join(f"{x:02d}" for x in date),))
-        found = {i: {"id": i, "archive": archive, "scan": bool(scan), "several": people > 1}
-                 for last, first, i, archive, scan, people in rows
+        # files of the Deutsche Digitale Bibliothek have an id there, others a signature and mostly an address
+        found = {i: ({"ref": ref} | ({"url": url} if url else {}) if ref else {"id": i}) | {"archive": archive, "scan": bool(scan), "several": people > 1}
+                 for last, first, i, archive, scan, people, ref, url in rows
                  if same_surname(last, settled("nachname")) and same_first(first, settled("vorname"))}
         return list(found.values())[:MOST]

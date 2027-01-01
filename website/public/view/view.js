@@ -254,11 +254,17 @@ async function cards() {
 		el("h2", {}, title(c), el("button", { type: "button", textContent: `☆ ${T.mark}`, onclick: () => editMark({ reel, image, card: c.card, title: title(c) }) })),
 		el("dl", {}, ...Object.keys(T.names).filter((f) => read(c, f)).map((f) => line(c, f, undecided))),
 		...[c.files?.filter((a) => a.archive !== "rkk"), c.files?.filter((a) => a.archive === "rkk")].map((list, k) => list?.length ? el("p", { className: "akte" }, `${k ? T.rkk : T.akte}: `, ...list.flatMap((a, i) => [i ? " · " : "",
-			el("a", { href: `https://www.deutsche-digitale-bibliothek.de/item/${a.id}`, target: "_blank", rel: "noopener", textContent: `${T.archive[a.archive]} (${[a.scan ? T.scan : T.noscan, a.several && T.several].filter(Boolean).join(", ")})` })])) : ""),
+			akte(a)])) : ""),
 		...(c.fields.wohnort?.[0] ? [el("p", { className: "akte" }, el("a", { href: `/books/?${new URLSearchParams({ lang, q: c.fields.wohnort[0] })}`, target: "_blank", rel: "noopener", textContent: T.books(c.fields.wohnort[0]) }))] : []),
 		...((none) => none.length ? [el("details", {}, el("summary", { textContent: T.empties(none.length) }), el("dl", {}, ...none.map((f) => line(c, f, undecided))))] : [])(Object.keys(T.names).filter((f) => !read(c, f))))),
 	el("p", { className: "dim", textContent: T.warn }));
 	$("cards").scrollTop = 0;
+}
+/** Link to a file in an archive; some archives only give a signature to ask for. */
+function akte(a) {
+	const href = a.id ? `https://www.deutsche-digitale-bibliothek.de/item/${a.id}` : a.url;
+	const textContent = `${T.archive[a.archive] ?? a.archive}${a.ref ? `, ${a.ref}` : ""} (${[a.scan ? T.scan : T.noscan, a.several && T.several].filter(Boolean).join(", ")})`;
+	return href ? el("a", { href, target: "_blank", rel: "noopener", textContent }) : el("span", { textContent });
 }
 const read = (c, f) => c.fields[f] && c.fields[f][1] !== "empty";
 /** One field with its state and a way to correct it. */
