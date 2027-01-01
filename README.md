@@ -9,7 +9,7 @@ Plain text of historical German-language address books, used by
 - `note` marks books whose Fraktur the library misread throughout ("ftr." for "str."). Names
   with s, k or ch are often wrong there, so a missing name proves nothing.
 - Very large books continue in `.part2.txt` and so on.
-- From 1956 on, the list has only a few books.
+- The books go up to 1965.
 - The folder `compgen/` is not our work. Volunteers of CompGen typed these entries: **CompGen - Verein für
   Computergenealogie**, address books of [Lübeck 1933](https://opendata.schleswig-holstein.de/data/compgen/luebeck1933.csv),
   [Lübeck 1939](https://opendata.schleswig-holstein.de/data/compgen/luebeck1939.csv) and
