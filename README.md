@@ -286,7 +286,8 @@ What a match may and may not decide: `docs/address-books.md`.
 - **Membership cards:** [US National Archives](https://catalog.archives.gov/id/12044361), microfilm A3340.
 - **Kern & Vanberg:** Holger Kern and Georg Vanberg, [The Nazi Party Membership Dataset](https://doi.org/10.7910/DVN/POLB8B), Harvard Dataverse, 2026, [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **Address books:** scans from more than 50 libraries, archives and collections. Most come from SLUB Dresden, DigiBib of the genealogy society CompGen, Martin-Opitz-Bibliothek Herne, findbuch.at, the Silesian Digital Library and Zentral- und Landesbibliothek Berlin. We found many of them through [GenWiki](https://wiki.genealogy.net/Kategorie:Online-Adressbuch). [Every published text with its source](https://github.com/boredland/open-nzs/blob/address-books/index.csv)
-- **Books we only use here:** 12 address books from Potsdam, Frankfurt (Oder) and the districts of Calau, Luckau, Spremberg and Zauch-Belzig, from the [Stadt- und Landesbibliothek Potsdam](https://opus4.kobv.de/opus4-slbp/), and Nürnberg 1938 from [FamilySearch](https://www.familysearch.org/ark:/61903/3:1:3Q9M-C9R1-W8HZ). They help to decide as well, but we do not publish their text.
+- **Typed address books:** Lübeck 1933 and 1939 and Kreis Eckernförde 1937, typed by volunteers of [CompGen - Verein für Computergenealogie](https://opendata.schleswig-holstein.de/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). We publish them in a changed form, under the same licence.
+- **A book we only use here:** Nürnberg 1938 from [FamilySearch](https://www.familysearch.org/ark:/61903/3:1:3Q9M-C9R1-W8HZ). It helps to decide as well, but we do not publish its text.
 - **Reich telephone directory:** 1932, 1934, 1935 and 1938, [university library of Humboldt-Universität zu Berlin](https://www.digi-hub.de/viewer/resolver?urn=urn:nbn:de:kobv:11-712066). The library states that the copyright status is unclear or has not been checked.
 - **Müllers Großes Deutsches Ortsbuch:** 7th edition, 1938, [DigiBib](https://www.digibib.genealogy.net/viewer/image/130918628D_1938/1/) of CompGen.
 - **Official list of municipalities:** Amtliches Gemeindeverzeichnis für das Deutsche Reich, part I, 1939, Elbląg digital library, through the [Internet Archive](https://archive.org/details/dlibra.bibliotekaelblaska.pl.012434-1939.43657794).
@@ -305,4 +306,5 @@ The terms of each source apply; please cite the library or archive that holds a 
 - **Readings and corrections by contributors:** [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **pdf.js** in `website/public/view/pdfjs/`: Apache-2.0, its decoders have their own licences next to them.
 - **Not covered by either:** the scans, which come from the National Archives, and the address book texts on the
-  branch `address-books`, which were made from the scans of the libraries and archives named there.
+  branch `address-books`, which were made from the scans of the libraries and archives named there. Its folder `compgen/`
+  is CC BY-SA 4.0.

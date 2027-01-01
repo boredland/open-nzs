@@ -167,7 +167,7 @@ def main():
     ap.add_argument("--model", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--batch", type=int, default=64, help="lines at once; a fast card with much memory is faster with 256")
-    ap.add_argument("--last", type=int, default=1955, help="skip later books: they may still be under copyright")
+    ap.add_argument("--last", type=int, default=1965, help="skip later books")
     ap.add_argument("--limit", type=int, default=10**9, help="stop after so many books")
     ap.add_argument("--sensor", type=Path, help="file with the card's temperature in thousandths of a degree")
     ap.add_argument("--private", action="store_true", help="only books that must not be published")
