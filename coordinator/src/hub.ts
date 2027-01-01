@@ -13,6 +13,7 @@ export interface Env {
 	GITHUB_URL?: string; // tests point these at a fake GitHub
 	GITHUB_API_URL?: string;
 	DEV_LOGIN?: string;
+	OWNER?: string; // handle of the one person who may read a card again with a model of another family
 	LEASE_SECONDS?: string; // tests shorten the lease
 }
 
@@ -433,15 +434,20 @@ export class Hub extends DurableObject<Env> {
 		});
 	}
 
+	/** The project owner's second reading counts, marked in the results. Everybody else needs another person to confirm them. */
+	private owns(handle: string): boolean {
+		return !!this.env.OWNER && handle.toLowerCase() === this.env.OWNER.toLowerCase();
+	}
+
 	private pickRead(user: User, family: string, strong: boolean, count: number): Work[] {
 		// Handwriting goes to strong models first. Others help with it only as a third voice,
 		// choosing between values that strong models read. Disputes come before new cards.
 		const rows = this.all<{ id: string; reel: string; frames: string; hand: number }>(
 			`SELECT id, reel, frames, hand FROM tasks t WHERE kind = 'read' AND open_slots > 0
 			 AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.task_id = t.id
-			                 AND (c.user_id = ? OR c.family = ?))
+			                 AND (c.family = ? OR (c.user_id = ? AND NOT ?)))
 			 AND (? OR hand = 0 OR needed > 2)
-			 ORDER BY priority, ${strong ? "hand DESC," : ""} shuffle LIMIT ?`, user.id, family, strong ? 1 : 0, count);
+			 ORDER BY priority, ${strong ? "hand DESC," : ""} shuffle LIMIT ?`, family, user.id, this.owns(user.handle) ? 1 : 0, strong ? 1 : 0, count);
 		const work: Work[] = rows.map((t) => ({ id: id(), reel: t.reel, frames: JSON.parse(t.frames), task: t.id }));
 		if (!work.length) return work;
 		// About one group in six is a test, and nobody gets the same test twice.
@@ -594,8 +600,8 @@ export class Hub extends DurableObject<Env> {
 		return this.all<{ id: string; reel: string; frames: string; needed: number; leases: string; final: number }>(
 			`WITH r AS MATERIALIZED (
 			   SELECT t.id, t.reel, t.frames, t.needed, json_group_array(json_object(
-			     'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
-			   FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+			     'lease', c.lease_id, 'user', c.user_id, 'family', c.family, 'handle', u.handle)) leases
+			   FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted' JOIN users u ON u.id = c.user_id
 			   WHERE t.kind = 'read' AND t.status = 'open' AND t.open_slots = 0
 			   GROUP BY t.id HAVING count(*) >= t.needed),
 			 reels AS (SELECT reel, count(*) n, sum(json_array_length(frames)) read FROM r GROUP BY reel)
@@ -606,7 +612,7 @@ export class Hub extends DurableObject<Env> {
 		).map((t) => ({
 			...t,
 			frames: JSON.parse(t.frames) as FrameRef[],
-			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[],
+			leases: this.refs(t.leases),
 		}));
 	}
 
@@ -634,14 +640,20 @@ export class Hub extends DurableObject<Env> {
 		return this.groups(reel).filter((t) => t.status === "human").map(({ id, frames, leases }) => ({ id, frames, leases }));
 	}
 
+	/** Who read a group. `owner` lets two readings of the same person count as two. */
+	private refs(leases: string): { lease: string; user: string; family: string; owner: boolean }[] {
+		return (JSON.parse(leases) as { lease: string; user: string; family: string; handle: string }[])
+			.map(({ handle, ...l }) => ({ ...l, owner: this.owns(handle) }));
+	}
+
 	private groups(reel: string) {
 		return this.all<{ id: string; status: string; frames: string; crops: string; leases: string }>(
 			`SELECT t.id, t.status, t.frames, t.crops, json_group_array(json_object(
-			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family)) leases
-			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted'
+			   'lease', c.lease_id, 'user', c.user_id, 'family', c.family, 'handle', u.handle)) leases
+			 FROM tasks t JOIN claims c ON c.task_id = t.id AND c.state = 'accepted' JOIN users u ON u.id = c.user_id
 			 WHERE t.reel = ? AND t.kind = 'read' GROUP BY t.id`, reel,
 		).map((t) => ({ id: t.id, status: t.status, frames: JSON.parse(t.frames) as FrameRef[], crops: JSON.parse(t.crops) as FrameRef[],
-			leases: JSON.parse(t.leases) as { lease: string; user: string; family: string }[] }));
+			leases: this.refs(t.leases) }));
 	}
 
 	/** Those of the given frames that are finished, by group, with the version a person last handed in. */

@@ -37,3 +37,26 @@ def test_test_cards_are_scored_and_errors_reopened(tmp_path):
     work = [{"id": "x", "reel": ID[:-6], "task": None}, {"id": "y", "reel": "r", "task": "t1"}]
     data = {"results": {"x": rows(A | {"vorname": "Fritz"}), "y": {"1": {"error": "timeout"}}}}
     assert judge.check_read(work, data, store) == {"redo": ["t1"], "gold_right": 3, "gold_total": 4}
+
+
+def test_two_models_of_the_owner_count_but_are_marked():
+    name = lambda out: out[200]["cards"][0]["nachname"]
+    out = judge.compare([200], [("o+anthropic", "anthropic", rows(A)), ("o+qwen", "qwen", rows(A))])
+    assert out[200]["agreed"] and name(out)["status"] == "agreed" and name(out)["one_person"]
+    assert set(name(out)["readings"]) == {"o+anthropic", "o+qwen"} and out[200]["cards"][0]["nsdap_mitgl_nr"]["one_person"]
+    assert not judge.compare([200], [("o", "anthropic", rows(A)), ("o", "qwen", rows(A))])[200]["agreed"]  # anybody else
+    out = judge.compare([200], [("o+anthropic", "anthropic", rows(A)), ("o+qwen", "qwen", rows(A)), ("u", "glm", rows(A))])
+    assert "one_person" not in name(out)  # another person confirms it
+    young = A | {"geb_datum": "14.4.32"}  # implausible values need three people
+    out = judge.compare([200], [("o+anthropic", "anthropic", rows(young)), ("o+qwen", "qwen", rows(young)), ("u", "glm", rows(young))])
+    assert out[200]["cards"][0]["geb_datum"]["one_person"]
+
+
+def test_only_the_owner_gets_two_voices():
+    def api(path):
+        return {"work": [{"id": "x", "task": "t"}], "data": {"results": {"x": rows(A)}}}
+    group = lambda owner: {"id": "t", "frames": [{"frame": 200}], "leases": [
+        {"lease": "1", "user": "o", "family": "anthropic", "owner": owner}, {"lease": "2", "user": "o", "family": "qwen", "owner": owner},
+        {"lease": "3", "user": "u", "family": "glm", "owner": False}]}
+    assert [r[0] for r in judge.fetch(api, group(True), {})[1]] == ["o+anthropic", "o+qwen", "u"]
+    assert [r[0] for r in judge.fetch(api, group(False), {})[1]] == ["o", "o", "u"]

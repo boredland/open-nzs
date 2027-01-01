@@ -24,13 +24,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import gold
-from .fields import FIELDS, flags, parse_date
+from .fields import FIELDS, flags, parse_date, person
 from .nara import reel_url, tiff_url
 from .review import SETTLED
 
 ITEM = "https://www.deutsche-digitale-bibliothek.de/item/"  # page of a denazification file
 KEEP_DAYS = 30  # after that, the first copy of each month stays
-SURE = (*SETTLED, "checked")
+SURE = (*SETTLED, "agreed_one_person", "checked")
 
 
 def raw(api, path: str, data: bytes | None = None) -> bytes:
@@ -141,12 +141,29 @@ def age(name: str) -> tuple[int, int]:
     return int(m[1]), int(m[3] or bool(m[2]))
 
 
+def told(c: dict) -> str:
+    """The status as published: two models of one person are no independent readers."""
+    return "agreed_one_person" if c["status"] == "agreed" and c.get("one_person") else c["status"]
+
+
 def cards(folder: Path, hidden: set[str], places=None, akten=None):
     """Finished cards, one dict each, in film order. The list of `places` also decides cards that were finished before it existed."""
     tables = load(latest(folder))
     final = {r["reel"] for r in tables["finals"]} - hidden
     people = {u["id"]: u["handle"] for u in tables["users"]}
     models = {l["user_id"]: l["model"] for l in tables["leases"] if l["kind"] == "read"}
+    lease = {l["id"]: l for l in tables["leases"] if "id" in l}
+    claims = defaultdict(list)
+    for c in tables.get("claims", ()):
+        if c["state"] == "accepted" and c["lease_id"] in lease:
+            claims[c["task_id"], c["user_id"]].append(lease[c["lease_id"]])
+
+    def model(task: str, reader: str) -> str:
+        """What somebody read this group with. Their first model, unless the reading names the family."""
+        user, _, family = reader.partition("+")
+        mine = [l for l in claims[task, user] if family in ("", l["family"])]
+        return min(mine, key=lambda l: l["created_at"])["model"] if mine else models.get(user, "?")
+
     results = defaultdict(list)
     for p in (folder / "files" / "compared").glob("*.json"):
         results[p.name[:15]].append(p)
@@ -168,9 +185,9 @@ def cards(folder: Path, hidden: set[str], places=None, akten=None):
                 if places:
                     places.settle(card)
                 out.append({"reel": t["reel"], "frame": n, "card": i, "fields": {
-                    name: {"status": c["status"], "value": c["value"] if c["status"] in SURE else None,
+                    name: {"status": told(c), "value": c["value"] if c["status"] in SURE else None,
                            **({"by": c["by"]} if c["status"] in ("checked", "unreadable", "arbitrated") else {}),
-                           "readings": [{"reader": people.get(u, "?"), "model": models.get(u, "?"), "value": v} for u, v in c["readings"].items()]}
+                           "readings": [{"reader": people.get(person(u), "?"), "model": model(t["id"], u), "value": v} for u, v in c["readings"].items()]}
                     for name in FIELDS if (c := card.get(name))}})
     for c in out if akten else ():
         c["files"] = akten.find(c["fields"])
@@ -215,7 +232,7 @@ def iso(born: str | None) -> str | None:
 
 def found(frame: int, card: int, fields: dict, files: list[dict] | None = None) -> dict:
     """A card as the viewer's search keeps it."""
-    show = {f: [c["value"] if c["status"] in SURE else None, c["status"]] for f in FIELDS if (c := fields.get(f))}
+    show = {f: [c["value"] if c["status"] in SURE else None, told(c)] for f in FIELDS if (c := fields.get(f))}
     return {"frame": frame, "card": card, "born": iso(show.get("geb_datum", [None])[0]), "fields": show, "files": files or []}
 
 
