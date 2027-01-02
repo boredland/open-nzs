@@ -182,7 +182,10 @@ def crops(item: dict) -> list:
 
 
 def _crops(item: dict) -> list:  # by name, so that another process can find it
-    return crops(item)
+    try:
+        return crops(item)
+    except urllib.error.HTTPError as e:  # holds an open connection, so it cannot go back to this process
+        raise OSError(f"{item['reel']}: {e}") from None
 
 
 def fetch_all(items: list[dict]) -> dict:

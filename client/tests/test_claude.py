@@ -1,4 +1,7 @@
+import io
 import json
+import pickle
+import urllib.error
 
 import numpy as np
 import pytest
@@ -101,3 +104,14 @@ def test_scans_of_several_groups_keep_their_places(monkeypatch):
     monkeypatch.setattr(work, "crops", lambda item: 1 / 0)
     with pytest.raises(ZeroDivisionError):  # so that the work is given back
         work.fetch_all([{"id": "a", "frames": [1]}])
+
+
+def _missing(item):
+    raise urllib.error.HTTPError("http://x/", 404, "Not Found", {}, io.BytesIO())
+
+
+def test_an_error_of_the_archive_can_leave_its_process(monkeypatch):
+    monkeypatch.setattr(work, "crops", _missing)
+    with pytest.raises(OSError, match="R: .*404") as e:
+        work._crops({"id": "a", "reel": "R", "frames": []})
+    assert "404" in str(pickle.loads(pickle.dumps(e.value)))  # an HTTPError itself cannot be pickled
