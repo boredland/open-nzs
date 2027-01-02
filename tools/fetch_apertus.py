@@ -25,7 +25,8 @@ if not (folder / "source.json").exists():
     (folder / "source.json").write_text(json.dumps({"system": "apertus", "holding": HOLD, "archive": "Landesarchivverwaltung Rheinland-Pfalz"}))
 db = sqlite3.connect(folder / "list.sqlite", timeout=60)
 db.executescript("""create table if not exists klass(id text, start int, done int default 0, primary key(id,start));
-create table if not exists files(id text primary key, klass text, sig text, title text, body text);""")
+create table if not exists files(id text primary key, klass text, sig text, title text, body text);
+create table if not exists state(done text);""")
 db.executemany("insert or ignore into klass(id,start) values(?,0)", [(k,) for k in classes.split(",")]); db.commit()
 last = 0
 def post(p, **d):

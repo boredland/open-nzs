@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
+from multiprocessing import get_context
 from pathlib import Path
 
 import pypdfium2
@@ -22,6 +23,7 @@ from .nara import USER_AGENT, HttpRangeFile, reel_url
 
 CONFIG = Path(os.environ.get("KARTEI_CONFIG", Path.home() / ".config" / "kartei" / "config.json"))
 CLIENT = "kartei/0.1.0"
+FETCH = 4  # groups whose scans are fetched at the same time
 
 
 class ApiError(Exception):
@@ -179,6 +181,21 @@ def crops(item: dict) -> list:
             for f in item["frames"]]
 
 
+def _crops(item: dict) -> list:  # by name, so that another process can find it
+    try:
+        return crops(item)
+    except urllib.error.HTTPError as e:  # holds an open connection, so it cannot go back to this process
+        raise OSError(f"{item['reel']}: {e}") from None
+
+
+def fetch_all(items: list[dict]) -> dict:
+    """The cards of all groups by (group, frame). Most of the time goes into waiting for the
+    archive, so a few groups are fetched side by side; processes, because pdfium is
+    not thread safe, and new ones, because a copy of this one may hang (the heartbeat is a thread)."""
+    with ProcessPoolExecutor(min(FETCH, len(items)), get_context("spawn")) as pool:
+        return {(i["id"], n): img for i, found in zip(items, pool.map(_crops, items)) for n, img in found}
+
+
 def groups_within(images: int) -> int:
     """How many groups to ask for so that, with the hidden tests added, at most
     `images` images come back."""
@@ -193,7 +210,7 @@ def run_read(api: Api, kind: str, model: str, base_url: str | None, groups: int,
     if not lease:
         return 0
     with held(api, lease):
-        images = {(i["id"], n): img for i in lease["items"] for n, img in crops(i)}
+        images = fetch_all(lease["items"])
         print(f"reading {len(images)} card images in {len(lease['items'])} groups", flush=True)
         results: dict = {}
         limit = lambda: getattr(getattr(backend, "client", None), "limit", None)
