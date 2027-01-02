@@ -1,6 +1,7 @@
 import gzip
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -176,3 +177,19 @@ def test_signatures_without_an_address_have_their_own_column(tmp_path, monkeypat
     monkeypatch.setattr(backup, "cards", lambda *a: [row])
     head, line = backup.export(tmp_path, tmp_path)["cards.csv"].decode("utf-8-sig").splitlines()
     assert "denazification_files,reichskulturkammer_files,denazification_files_offline," in head and ',https://a/b,,"Landesarchiv, StKpolS 7",' in line
+
+
+def test_apertus_list_ends_as_complete(tmp_path):
+    """Everything is fetched already, so the tool sends nothing and only marks the end."""
+    import sqlite3
+    import subprocess
+    import sys
+    tool = Path(__file__).parents[2] / "tools/fetch_apertus.py"
+    db = sqlite3.connect(tmp_path / "list.sqlite")
+    db.executescript("""create table klass(id text, start int, done int default 0, primary key(id,start)); insert into klass values('',0,1);
+        create table files(id text primary key, klass text, sig text, title text, body text); insert into files values('x','','Nr. 1','t','b');""")
+    db.close()
+    (tmp_path / "source.json").write_text('{"system": "apertus"}')
+    assert not lists.complete(tmp_path)
+    subprocess.run([sys.executable, tool, "R 18", "", tmp_path], check=True, timeout=60)
+    assert lists.complete(tmp_path)

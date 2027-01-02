@@ -92,3 +92,12 @@ def test_warning_stops_further_calls():
 
 def test_card_limit_includes_hidden_tests():
     assert [work.groups_within(n) for n in (4, 8, 50, 500)] == [0, 1, 10, 12]
+
+
+def test_scans_of_several_groups_keep_their_places(monkeypatch):
+    monkeypatch.setattr(work, "crops", lambda item: [(n, f"{item['id']}{n}") for n in item["frames"]])
+    got = work.fetch_all([{"id": g, "frames": [1, 2]} for g in "abcdef"])
+    assert got == {(g, n): f"{g}{n}" for g in "abcdef" for n in (1, 2)}
+    monkeypatch.setattr(work, "crops", lambda item: 1 / 0)
+    with pytest.raises(ZeroDivisionError):  # so that the work is given back
+        work.fetch_all([{"id": "a", "frames": [1]}])
