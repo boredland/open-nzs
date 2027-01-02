@@ -123,8 +123,7 @@ more: that counts for the day, but not for `--max-cards`.
 - Only models that start with `opencode-go/` are accepted; other providers in OpenCode bill every card.
 - If "Extra Usage" is turned on in the OpenCode Console, cards beyond the plan's limit cost money, and the
   command cannot see that.
-- Handwritten cards go to models in `client/src/kartei/strong.json` first. `qwen4-max` is not in it yet, so it
-  gets typed cards, and handwritten ones only as a third voice.
+- Handwritten cards go to models in `client/src/kartei/strong.json` first. `qwen4-max` is one of them.
 - Nobody reads the same card twice, not even with another model, so a second reading has to come from another person.
   The one exception is the project owner (`OWNER` in `coordinator/wrangler.toml`), with a model of another family.
   Fields that rest on this alone are published as `agreed_one_person`.

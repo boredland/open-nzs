@@ -214,7 +214,7 @@ test("handwriting goes to strong models first", async () => {
 	assert.ok(!mine(weak).includes(4)); // the handwritten group is not offered
 	const strong = await lease(g, { kind: "read", model: "claude-sonnet-5-6", groups: 12 });
 	assert.ok(mine(strong).includes(4));
-	const second = await lease(h, { kind: "read", model: "kimi-k3", groups: 12 });
+	const second = await lease(h, { kind: "read", model: "opencode-go/qwen4-max", groups: 12 });
 	assert.ok(mine(second).includes(4));
 	for (const [l, who] of [[weak, f], [strong, g], [second, h]]) { // a small reel is judged once nothing is outstanding
 		await call(`/api/lease/${l.json.lease}/submit`, { token: who, body: readBody(l.json.items) });
